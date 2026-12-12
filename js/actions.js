@@ -945,7 +945,7 @@ async function startCapture(src) {
     markThumb(src);
     renderSrcList(); renderRight();
   } catch (e) {
-    toast(e && e.name === 'NotAllowedError' ? 'Screen capture was blocked or cancelled. It works when nouPix is opened from noupix.py in a desktop browser.' : 'Screen capture is not available in this browser.', 'warn');
+    toast(e && e.name === 'NotAllowedError' ? 'Screen capture was blocked or cancelled. It works when JGPix is opened from noupix.py in a desktop browser.' : 'Screen capture is not available in this browser.', 'warn');
   }
 }
 function stopCapture(src) {

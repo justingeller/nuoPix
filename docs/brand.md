@@ -1,4 +1,7 @@
-# nouPix: the look
+# JGPix: the look
+
+JGPix keeps the look and the icon of nouPix, which it is based on. This page is nouPix's, by nouled studio: where it says nouPix, the rule
+holds for JGPix too, except for the name (section 7) and the wordmark (section 8), which JGPix doesn't use.
 
 The look of the interface, the login page and the phone remote, and the logo. It began as the restyle brief of the
 nouPix brand kit; this is what the app does (checked against 1.6.6), with the choices made while mocking it up. `css/app.css` and
@@ -135,7 +138,7 @@ same without the internet; the bridge serves them. They are under the SIL Open F
   then a slider of its own under it, Background alpha, aluminium as every slider; a colour that is see-through shows
   over a checkerboard, so no colour is ever read as black.
 - **Windows of their own** (MIDI, Scenes, Cue lists, Timeline, Channel monitor, Interact) are dressed like the main
-  window (`dressWindow`): the same tokens, fonts and look, the window's name then "· nouPix".
+  window (`dressWindow`): the same tokens, fonts and look, the window's name then "· JGPix".
 - **Where a panel goes:** four small place icons (bottom, left, right, a window of its own: a frame with the part it
   takes filled grey), always in the same spot: at the right of the bottom panel's tab row, or after the open tab beside
   the stage. The place in use is white with the short red line under it.
@@ -187,13 +190,17 @@ another font: use an icon.
 
 ## 7. The name
 
-**nouPix**: lowercase n, capital P. It is the app's name everywhere: the windows, the bridge (`noupix.py`,
-`noupix.spec`), the desktop app (`studio.nouled.noupix`), the phone app, files (`.noupix`, format
-`noupix-project`), the browser's storage (`noupix.*`) and the settings folder (`~/.noupix`). What openLedMapper kept
-carries over once (its files open, its storage and window profile move, the desktop app's data folder is renamed).
+**JGPix**: capital J, G and P. It is the app's name wherever the user sees it: the windows, the bridge's messages, the
+desktop app (`io.github.justingeller.jgpix`), the phone app. The names underneath stay nouPix's, so projects and
+settings keep working and its versions merge easily: the bridge (`noupix.py`, `noupix.spec`), files (`.noupix`, format
+`noupix-project`), the browser's storage (`noupix.*`), the settings folder (`~/.noupix`) and the `NOUPIX_*` variables.
+What openLedMapper kept carries over once (its files open, its storage and window profile move).
 `window.olm` and the popups' window names (`olm-midi`, `olm-scenes`) are internal and stay.
 
 ## 8. Logo and icons
+
+The icon has no letters and serves JGPix as it is. The wordmark (8d to 8f) and the lockup spell nouPix: JGPix has no wordmark yet,
+so the top bar and the login page write its name as text, in Chakra Petch 600 (`.brand-word`).
 
 Wordmark: monoline square letters with 45° cuts on the top-left and bottom-right corners (like PCB traces). The x is
 nine rounded pixels, and the dot of the i is the one red "lit" pixel. The letters are low and wide: x-height 10.5
@@ -249,8 +256,8 @@ Aspect ratio 77.5 : 17.5. Stroke 1.25, pixels 1.85.
 
 ### 8e. Wordmark on dark, small (the top bar, 15 px tall)
 
-Aspect ratio 78.6 : 18.6 (about 4.2 : 1). Heavier line (1.8) and larger pixels (2.3) so it stays crisp. The top bar and
-the login page draw it inline at 63.4 × 15 px, in the page's colours (`currentColor`, `var(--accent)`).
+Aspect ratio 78.6 : 18.6 (about 4.2 : 1). Heavier line (1.8) and larger pixels (2.3) so it stays crisp. nouPix's top bar and
+login page draw it inline at 63.4 × 15 px, in the page's colours (`currentColor`, `var(--accent)`).
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.8 7.2 78.6 18.6" role="img" aria-label="nouPix">
@@ -272,7 +279,7 @@ Aspect ratio 77.9 : 17.9. Ink `#0A0A0A`, red `#C8141A` (5.3:1 on `#F2F2F2`), str
 
 - `icons/noupix.svg` (8a), `noupix-32.svg` (the 32 px cut of 8a), `noupix-small.svg` (8b), `noupix-favicon.svg` (8c),
   `noupix-wordmark.svg` (8d), `noupix-wordmark-small.svg` (8e), `noupix-wordmark-light.svg` (8f), `noupix-lockup.svg`.
-- The top bar draws 8b and 8e inline, in the page's colours (`currentColor`, `--accent`, `--bg0`), so they follow the
+- The top bar draws 8b inline, in the page's colours (`currentColor`, `--accent`, `--bg0`), so they follow the
   look; the login page and the phone remote the same. The browser tab icon is 8c.
 - Raster: `noupix-256.png`, `noupix.ico` (16 from 8c, 32 from the 32 px cut, 48 and 256 from 8a), `noupix.icns`, and the
   phone app's `remote-192.png`, `remote-512.png` and `remote-maskable-512.png` (black square, the symbol at 70%, inside

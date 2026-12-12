@@ -313,7 +313,7 @@ function playVideo(src, el) {
   el.play().catch(e => {   // browsers may refuse sound before a click: play it silent, say so once
     if (e && e.name === 'NotAllowedError' && !el.muted) {
       el.muted = true; el.play().catch(() => {});
-      if (!el._audioWarned) { el._audioWarned = true; toast(`${src ? src.name : 'Video'}: the browser blocked its sound until you click in nouPix. It plays silent for now.`, 'warn'); }
+      if (!el._audioWarned) { el._audioWarned = true; toast(`${src ? src.name : 'Video'}: the browser blocked its sound until you click in JGPix. It plays silent for now.`, 'warn'); }
     }
   });
 }
@@ -354,7 +354,7 @@ function mediaKindOf(file) {
 function probeMedia(file, timeout = 20000) {
   return new Promise((resolve, reject) => {
     const kind = mediaKindOf(file);
-    if (!kind) return reject(new Error(`${file.name} is not a video or image file nouPix can play. ${MEDIA_FORMATS}`));
+    if (!kind) return reject(new Error(`${file.name} is not a video or image file JGPix can play. ${MEDIA_FORMATS}`));
     const url = file.url || URL.createObjectURL(file);
     let el, timer = null;
     const end = (ok, v) => {
@@ -449,7 +449,7 @@ function libraryPut(path, file, onProgress) {
     x.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not JSON */ }
       if (x.status === 200 && r) resolve(r); else reject(new Error((r && r.error) || 'the bridge said ' + x.status)); };
-    x.onerror = () => reject(new Error('nouPix lost its bridge (noupix.py)'));
+    x.onerror = () => reject(new Error('JGPix lost its bridge (noupix.py)'));
     x.send(file);
   });
 }

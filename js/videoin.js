@@ -92,7 +92,7 @@ async function startDevice(src) {
   } catch (e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     const n = e && e.name;
-    st.err = n === 'NotAllowedError' ? 'nouPix may not use cameras: allow it in the browser (or the system’s settings), then Start.'
+    st.err = n === 'NotAllowedError' ? 'JGPix may not use cameras: allow it in the browser (or the system’s settings), then Start.'
       : n === 'NotFoundError' || n === 'OverconstrainedError' ? (src.kind === 'capture' && !src.device && !src.label ? 'No video input found: connect one, or choose a device.' : 'Its device isn’t connected.')
       : n === 'NotReadableError' ? 'Its device is busy: another program may be using it.' : 'It couldn’t be opened.';
     if (n === 'NotAllowedError') st.off = true;   // not asked again by itself

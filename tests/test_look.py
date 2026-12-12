@@ -34,8 +34,8 @@ try:
     css = lambda sel, prop: ev(f"getComputedStyle(document.querySelector({json.dumps(sel)})).{prop}")
 
     # ---------- the name
-    check("the window says nouPix, with the version", pg.title() == "nouPix" and ev("document.querySelector('.brand').title").startswith("nouPix ")
-          and pg.locator(".brand-word[aria-label=nouPix]").count() == 1)
+    check("the window says JGPix, with the version", pg.title() == "JGPix" and ev("document.querySelector('.brand').title").startswith("JGPix ")
+          and pg.locator(".brand-word").inner_text() == "JGPix")
 
     # ---------- black by default
     check("black by default", ev("ui.theme") == "dark" and css("body", "backgroundColor") == "rgb(0, 0, 0)" and not ev("document.documentElement.dataset.theme === 'light'"))

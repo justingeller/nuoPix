@@ -26,7 +26,7 @@ button { cursor: pointer; }
 .logo { display: flex; align-items: center; gap: 12px; color: var(--text); }
 .logo > svg { width: 30px; height: 30px; flex: none; }
 .logo .lword { display: inline-flex; align-items: center; }
-.logo .lword svg { width: 74px; height: auto; }
+.logo .brand-word { font: 600 20px/1 var(--label); letter-spacing: .06em; }
 .logo small { color: var(--muted); font: 400 11px var(--mono); margin-left: 10px; }
 
 /* ---------- login ---------- */

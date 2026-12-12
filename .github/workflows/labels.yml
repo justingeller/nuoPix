@@ -23,8 +23,8 @@ jobs:
         run: |
           label() { gh label create "$1" --color "$2" --description "$3" --force; }
           # what it is
-          label "request: feature"      7057ff "Something new nouPix could do"
-          label "request: improvement"  a28bff "Making something nouPix does better"
+          label "request: feature"      7057ff "Something new JGPix could do"
+          label "request: improvement"  a28bff "Making something JGPix does better"
           label "bug"                   d73a4a "Something isn't working"
           # where it stands (one at a time)
           label "status: new"           d4d4d4 "Received, not looked at yet"
@@ -32,4 +32,4 @@ jobs:
           label "status: planned"       1d76db "Accepted: it will be done (see its milestone for the version)"
           label "status: in progress"   fbca04 "Being worked on now"
           label "status: released"      0e8a16 "Done, in a release (the closing comment says which)"
-          label "status: not planned"   6a737d "Thanks, but not for nouPix (the comment says why)"
+          label "status: not planned"   6a737d "Thanks, but not for JGPix (the comment says why)"

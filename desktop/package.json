@@ -1,11 +1,11 @@
 {
-  "name": "noupix-desktop",
-  "productName": "nouPix",
+  "name": "jgpix-desktop",
+  "productName": "JGPix",
   "version": "1.6.6",
-  "description": "nouPix desktop app: the interface in its own window, with the Art-Net bridge inside",
+  "description": "JGPix desktop app: the interface in its own window, with the Art-Net bridge inside",
   "license": "AGPL-3.0-only",
   "author": "nouled studio",
-  "repository": "github:nouled-studio/openLEDmapper",
+  "repository": "github:justingeller/nuoPix",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -17,8 +17,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "studio.nouled.noupix",
-    "productName": "nouPix",
+    "appId": "io.github.justingeller.jgpix",
+    "productName": "JGPix",
     "copyright": "Copyright © 2026 nouled studio. AGPL-3.0",
     "directories": {
       "output": "dist",
@@ -41,12 +41,12 @@
       "identity": null,
       "minimumSystemVersion": "12.0",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "nouPix listens to the music to find its beat (Settings → Tempo).",
-        "NSCameraUsageDescription": "nouPix plays a camera or a capture card (Camera input, Video input) on your fixtures.",
-        "UTExportedTypeDeclarations": [
+        "NSMicrophoneUsageDescription": "JGPix listens to the music to find its beat (Settings → Tempo).",
+        "NSCameraUsageDescription": "JGPix plays a camera or a capture card (Camera input, Video input) on your fixtures.",
+        "UTImportedTypeDeclarations": [
           {
             "UTTypeIdentifier": "studio.nouled.noupix.project",
-            "UTTypeDescription": "nouPix project",
+            "UTTypeDescription": "JGPix project",
             "UTTypeConformsTo": [
               "public.data"
             ],
@@ -62,7 +62,7 @@
           },
           {
             "UTTypeIdentifier": "studio.nouled.noupix.package",
-            "UTTypeDescription": "nouPix package",
+            "UTTypeDescription": "JGPix package",
             "UTTypeConformsTo": [
               "public.data"
             ],
@@ -88,26 +88,26 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "artifactName": "nouPix-${version}-windows-setup.${ext}"
+      "artifactName": "JGPix-${version}-windows-setup.${ext}"
     },
     "fileAssociations": [
       {
         "ext": "noupix",
-        "name": "nouPix project",
-        "description": "nouPix project",
+        "name": "JGPix project",
+        "description": "JGPix project",
         "role": "Editor",
         "icon": "noupix",
         "mimeType": "application/x-noupix-project",
-        "rank": "Owner"
+        "rank": "Alternate"
       },
       {
         "ext": "noupixpkg",
-        "name": "nouPix package",
-        "description": "nouPix package (a project and its media)",
+        "name": "JGPix package",
+        "description": "JGPix package (a project and its media)",
         "role": "Editor",
         "icon": "noupixpkg",
         "mimeType": "application/x-noupix-package",
-        "rank": "Owner"
+        "rank": "Alternate"
       }
     ]
   }

@@ -287,7 +287,7 @@ function connectBridge() {
     else if (m.t === 'error') { toast(m.msg, 'warn'); }
     else if (m.t === 'vin') streamMessage(m);
     else if (m.t === 'player') playerMessage(m);
-    else if (m.t === 'takeover' && ui.outputOn) { ui.outputOn = false; keepAwake(false); updateBridgeUI(); toast(`${outName()} was switched on in another nouPix window, so this window stopped sending.`, 'warn'); }
+    else if (m.t === 'takeover' && ui.outputOn) { ui.outputOn = false; keepAwake(false); updateBridgeUI(); toast(`${outName()} was switched on in another JGPix window, so this window stopped sending.`, 'warn'); }
     else remoteHostMessage(m);
   };
   ws.onclose = () => {

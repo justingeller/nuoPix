@@ -1,4 +1,4 @@
-# Builds the nouPix desktop apps (Windows, macOS Apple silicon, macOS Intel): the Art-Net bridge is packed
+# Builds the JGPix desktop apps (Windows, macOS Apple silicon, macOS Intel): the Art-Net bridge is packed
 # with PyInstaller (noupix.spec), then wrapped with the interface window in an Electron app (desktop/).
 #   - Push a tag named after the version in noupix.py (git tag v1.0.0 && git push origin v1.0.0):
 #     the apps are built, tested and attached to a new GitHub release.
@@ -84,7 +84,7 @@ jobs:
         run: |
           # Without a Developer ID certificate the app still needs an ad hoc signature: Apple silicon Macs
           # don't run unsigned code at all. The bridge's files first, then the whole app.
-          app=$(ls -d dist/mac*/nouPix.app)
+          app=$(ls -d dist/mac*/JGPix.app)
           find "$app/Contents/Resources/bridge" -type f | while read -r f; do
             if file -b "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi
           done
@@ -93,8 +93,8 @@ jobs:
 
       - name: Check the app starts its bridge, and stops it when killed
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then app=desktop/dist/win-unpacked/nouPix.exe
-          else app="$(ls -d desktop/dist/mac*/nouPix.app)/Contents/MacOS/nouPix"; fi
+          if [ "$RUNNER_OS" = Windows ]; then app=desktop/dist/win-unpacked/JGPix.exe
+          else app="$(ls -d desktop/dist/mac*/JGPix.app)/Contents/MacOS/JGPix"; fi
           "$app" &
           pid=$!
           up=
@@ -102,7 +102,7 @@ jobs:
             if curl -fsS -o page.html http://127.0.0.1:8080/ && grep -q "<title>" page.html && curl -fsS -o app.js http://127.0.0.1:8080/js/app.js; then up=1; break; fi
             sleep 1
           done
-          if [ "$RUNNER_OS" = Windows ]; then taskkill //IM nouPix.exe //F || true; else kill -9 "$pid" || true; fi
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //IM JGPix.exe //F || true; else kill -9 "$pid" || true; fi
           stopped=
           for i in $(seq 1 15); do
             sleep 1
@@ -114,17 +114,17 @@ jobs:
 
       - name: Package
         run: |
-          name="nouPix-${{ steps.version.outputs.version }}-${{ matrix.suffix }}"
+          name="JGPix-${{ steps.version.outputs.version }}-${{ matrix.suffix }}"
           mkdir out
           if [ "$RUNNER_OS" = Windows ]; then
-            cp desktop/dist/nouPix-*-windows-setup.exe "out/$name-setup.exe"
+            cp desktop/dist/JGPix-*-windows-setup.exe "out/$name-setup.exe"
           else
             # A disk image with the app and a shortcut to Applications to drag it onto
             mkdir dmg
-            ditto "$(ls -d desktop/dist/mac*/nouPix.app)" dmg/nouPix.app
+            ditto "$(ls -d desktop/dist/mac*/JGPix.app)" dmg/JGPix.app
             ln -s /Applications dmg/Applications
             for i in 1 2 3; do  # hdiutil sometimes fails with "resource busy" on GitHub's Macs
-              hdiutil create -volname nouPix -srcfolder dmg -ov -format UDZO "out/$name.dmg" && break
+              hdiutil create -volname JGPix -srcfolder dmg -ov -format UDZO "out/$name.dmg" && break
               sleep 5
             done
             [ -f "out/$name.dmg" ]
@@ -165,11 +165,11 @@ jobs:
           if [ -f "$f" ]; then { cat "$f"; printf '\n\n'; } >> notes.md; else echo "::warning::No $f: the release has only the downloads and the list of changes"; fi
           cat >> notes.md <<'DOWNLOADS'
           **Download** the file for your computer:
-          - **Windows:** `…-windows-setup.exe`, then run it. It installs nouPix for you and adds it to the Start menu.
+          - **Windows:** `…-windows-setup.exe`, then run it. It installs JGPix for you and adds it to the Start menu.
           - **Mac with Apple silicon (M1 or newer):** `…-macos-apple-silicon.dmg`
           - **Mac with an Intel processor:** `…-macos-intel.dmg`
 
-            Open the disk image and drag nouPix onto Applications.
+            Open the disk image and drag JGPix onto Applications.
           - **Linux, or any computer with Python 3.8+:** the source code below, then `python3 noupix.py`
 
           The apps aren't signed yet, so Windows and macOS warn the first time you open them. See *Download* in the README for what to click.
@@ -177,7 +177,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v3
         with:
-          name: nouPix ${{ github.ref_name }}
+          name: JGPix ${{ github.ref_name }}
           files: out/*
           fail_on_unmatched_files: true
           generate_release_notes: true

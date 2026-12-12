@@ -1,6 +1,6 @@
-# nouPix: detailed reference
+# JGPix: detailed reference
 
-Everything nouPix 1.6.6 does, in detail (the version shows next to the app name, top left). Up to 0.9 it was called openLedMapper. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
+Everything JGPix 1.6.6 does, in detail (the version shows next to the app name, top left). JGPix is based on nouPix 1.6.6 by nouled studio, called openLedMapper up to 0.9. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
 
 A basic pixel-mapping tool: draw or import LED fixtures (lines, matrices, circles, free paths), split the canvas into zones, layer generators, ISF shaders, images, video or a screen capture in each zone, store looks as scenes to play live or in playlists, follow the music's beat or a finger on a pad, patch the fixtures to controller outputs, and send it out over Art-Net, sACN or DDP.
 
@@ -10,17 +10,17 @@ The interface runs in your browser. `noupix.py` is a small local server that sen
 
 **The app (Windows and macOS).** Download it from the [Releases](https://github.com/nouled-studio/openLEDmapper/releases) page. Nothing else to install, and you don't need Chrome. It needs Windows 10 or newer, or macOS 12 (Monterey) or newer.
 
-- **Windows:** `…-windows-setup.exe`. Run it: it installs nouPix and adds it to the Start menu and the desktop.
-- **Mac:** `…-macos-apple-silicon.dmg` (Macs with an M1 or newer) or `…-macos-intel.dmg`. Open it and drag nouPix onto Applications.
+- **Windows:** `…-windows-setup.exe`. Run it: it installs JGPix and adds it to the Start menu and the desktop.
+- **Mac:** `…-macos-apple-silicon.dmg` (Macs with an M1 or newer) or `…-macos-intel.dmg`. Open it and drag JGPix onto Applications.
 
 The apps aren't signed yet, so the first time you open one:
 
 - **Windows:** SmartScreen says it protected your PC. Click **More info → Run anyway**.
-- **macOS:** it says the app can't be checked. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to nouPix.
+- **macOS:** it says the app can't be checked. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to JGPix.
 
 The app is one window with the Art-Net bridge inside it. It keeps running when you minimise or cover it. Closing the window quits it (it asks first while Art-Net is on), and opening the app again while it runs brings its window to the front. The bridge's messages go to `~/.noupix/noupix.log` (on Windows, `C:\Users\<you>\.noupix\noupix.log`); **Help → Show log file** opens its folder. To send from a specific network card, start the app with `--bind-ip=2.0.0.10` (the other bridge options work the same way: `--port=`, `--bind-port=`, `--host=`).
 
-The app keeps its own copy of the current project, separate from the browser window used when running from the source. The openLedMapper app's copy carries over to nouPix the first time it starts. To move a project between them, use **Project → Save** in one and open that file in the other.
+The app keeps its own copy of the current project, separate from the browser window used when running from the source. What the original nouPix app kept (or openLedMapper) is copied into JGPix the first time JGPix starts; quit nouPix before that. To move a project between them, use **Project → Save** in one and open that file in the other.
 
 **From the source (any system, including Linux).** You need Python 3.8 or newer. Nothing else to install.
 
@@ -28,14 +28,14 @@ The app keeps its own copy of the current project, separate from the browser win
 - **macOS:** double-click `start-noupix.command` (the first time, right-click → Open)
 - **Any system:** `python3 noupix.py` (add `--background` to run it without a terminal: it then stops by itself about 10 seconds after its window closes, and logs to the file above)
 
-nouPix opens in its own window at `http://127.0.0.1:8080/`, using Chrome or Edge (or Chromium or Brave) started with the switches that stop the browser from slowing down or pausing a hidden window. You can minimise it or cover it with other windows and the output keeps running. Run from the source, keep the terminal window open: closing it stops the Art-Net output. Closing the nouPix window stops it too, which is why it asks before it closes while Art-Net is on.
+JGPix opens in its own window at `http://127.0.0.1:8080/`, using Chrome or Edge (or Chromium or Brave) started with the switches that stop the browser from slowing down or pausing a hidden window. You can minimise it or cover it with other windows and the output keeps running. Run from the source, keep the terminal window open: closing it stops the Art-Net output. Closing the JGPix window stops it too, which is why it asks before it closes while Art-Net is on.
 
-The nouPix window has its own browser profile (in `~/.noupix/browser-profile`), so it doesn't share settings or storage with your normal browser. The project kept by openLedMapper (or Weft), as this app was called before, carries over: the first time, its profile folder `~/.openledmapper` (or `~/.weft`) is renamed to `~/.noupix`. If you have a project from an earlier version open in your normal browser, save it there with **Project → Save project file** and open that file in the nouPix window.
+The JGPix window has its own browser profile (in `~/.noupix/browser-profile`), so it doesn't share settings or storage with your normal browser. The project kept by openLedMapper (or Weft), as nouPix was called before, carries over: the first time, its profile folder `~/.openledmapper` (or `~/.weft`) is renamed to `~/.noupix`. If you have a project from an earlier version open in your normal browser, save it there with **Project → Save project file** and open that file in the JGPix window.
 
 - `--default-browser` opens your normal browser instead (output can then slow down when that window is hidden).
 - `--browser-path PATH` picks the browser if it isn't found automatically.
 
-On Windows, allow nouPix (or Python) through the firewall on private networks when asked, otherwise node discovery won't receive replies.
+On Windows, allow JGPix (or Python) through the firewall on private networks when asked, otherwise node discovery won't receive replies.
 
 ## The look
 
@@ -52,7 +52,7 @@ The interface is black, so the light on the stage is the brightest thing on scre
 3. **Patch.** In the Patch panel, add a controller with **+ Controller**, or find it with **Discovery…**: its IP address, its protocol (Art-Net, sACN or DDP) and its **Patch mode**, set as the device's own setup page is: **Unis** (universes per output), **Pix** (pixels per output) or **Man** (each fixture at its own universe and channel). Then drag fixtures from the list onto an output, or onto a Manual controller. Fixtures chained on one output are addressed in order, automatically (see *How addressing works*).
 4. **Content.** Click a generator in Sources to play it in the selected layer of the selected zone. Add zones, layers, blend modes and parameters in the Content tab (see below). You can also add your own ISF shader, an image, a video, a window capture (for example Resolume's output) or an NDI or OMT stream.
 5. **Scenes.** When a zone's look is right, press **+ Store** on its row in the Scenes panel. Put scenes in a **playlist** to have the zone play them one after another by itself.
-6. **Art-Net, sACN and DDP** go out from the start, every time nouPix opens, each controller on its own protocol (see *Art-Net, sACN and DDP*). The status bar's right end shows how many packets go out each second, or what is wrong. **Output settings** (the button at the right of the Patch tab) → **Art-Net/sACN enabled** switches it off (for example while another console drives the lights) and on again. **Blackout** (the slashed sun at the right of the top bar, or `B`) turns every light off at once; it breathes red until you press it again.
+6. **Art-Net, sACN and DDP** go out from the start, every time JGPix opens, each controller on its own protocol (see *Art-Net, sACN and DDP*). The status bar's right end shows how many packets go out each second, or what is wrong. **Output settings** (the button at the right of the Patch tab) → **Art-Net/sACN enabled** switches it off (for example while another console drives the lights) and on again. **Blackout** (the slashed sun at the right of the top bar, or `B`) turns every light off at once; it breathes red until you press it again.
 
 **Dots.** A **Dot** (`D`, or **+ Add → Dot**) is one pixel standing for a bigger light: a PAR, a wall washer, a big pixel module. Each click places one, until **Esc** or another tool. It is drawn as big as its **Size** (Inspector → Geometry, 24 by default), so it looks like the light it is, and takes the colour at its centre. It is patched as one pixel (3 channels, or 4 with white). It moves, aligns and turns with other fixtures, and keeps its size when they are resized.
 
@@ -68,7 +68,7 @@ With **Wiring** on, the stage also draws the data cable between fixtures chained
 
 **Right-click** anything for its options: a fixture (patch it to an output, group, lock, reverse, bring to front…), the empty stage (add a fixture there, paste there), a zone, a layer, a scene, a source, a controller or a patched fixture in the Patch panel. A right-drag on the stage still pans.
 
-**Ctrl C** / **Ctrl X** / **Ctrl V** copy, cut and paste fixtures, with their groups. They go through the system clipboard, so they also paste into another project or another nouPix window. A paste lands where the copies were, moved down and right if that place is taken; **Paste here** (right-click on the stage) puts them where you clicked. Pasted fixtures aren't patched: right-click → **Patch to**.
+**Ctrl C** / **Ctrl X** / **Ctrl V** copy, cut and paste fixtures, with their groups. They go through the system clipboard, so they also paste into another project or another JGPix window. A paste lands where the copies were, moved down and right if that place is taken; **Paste here** (right-click on the stage) puts them where you clicked. Pasted fixtures aren't patched: right-click → **Patch to**.
 
 **Lock** (the padlock beside the Group button above the fixture list, or **Ctrl L**) locks everything selected: one fixture, several, or a whole group. Locked fixtures can't be moved, nudged, aligned or deleted, and the stage and Ctrl A skip them; a locked group shows a padlock on its row. With everything selected already locked, the same button (amber then) unlocks.
 
@@ -180,9 +180,9 @@ Layers are mixed on the GPU, and the stage preview shows the same mix that is se
 
 ## Tempo and the music
 
-nouPix can listen to a sound input and find the beat, or you tap it. Effects that follow the music, and the Fixture Chase, use it. It is in **Settings → Tempo**.
+JGPix can listen to a sound input and find the beat, or you tap it. Effects that follow the music, and the Fixture Chase, use it. It is in **Settings → Tempo**.
 
-- **Beat from: Audio or Tap.** With **Audio**, switch **Listen** on and choose the **Input** (a sound card's input, or the computer's microphone); the browser, or the app, asks once whether nouPix may listen. The names of the inputs show once it is allowed. Set the **Trim** so the meter reaches its upper part on the loud beats, short of red.
+- **Beat from: Audio or Tap.** With **Audio**, switch **Listen** on and choose the **Input** (a sound card's input, or the computer's microphone); the browser, or the app, asks once whether JGPix may listen. The names of the inputs show once it is allowed. Set the **Trim** so the meter reaches its upper part on the loud beats, short of red.
 - **The BPM** shows with a small red dot that lights on each beat, and lines that count the bar's beats, 1 on the downbeat. **Bar: 4/4** or **2/4** sets how many beats a bar has. **Downbeat** makes the beat nearest now beat 1 of the bar.
 - **What it listens to.** A small spectrum shows the sound, with the **beat band** on it: the range where it looks for the beat, the kick drum (40–150 Hz) at first. Drag its edges, or the whole band, to fit the music; double-click it, or **Reset**, to put it back. Under it, the hits in the band over the last 4 seconds, with a tick on each beat (red on 1).
 - It follows the kick, keeps the tempo through breaks and filtered build-ups (it says **Holding: no clear beat** meanwhile, and the beat runs on), and moves to a new track's tempo after a few seconds.
@@ -200,7 +200,7 @@ nouPix can listen to a sound input and find the beat, or you tap it. Effects tha
 - **Fade**: at 0 each step stays lit until the next; higher, it fades out over its step. **Color**: the colour of the lit fixtures.
 - **As a mask:** put it above other content with **Blend: Multiply**, and that content shows only on the fixtures whose turn it is.
 
-**Your own shaders.** An ISF shader follows the music through float inputs named `bpm`, `beatCount`, `beatPhase` (0 to 1 through each beat), `barBeat`, `barPhase`, `beatsPerBar`, `audioKick`, `audioBass`, `audioMid`, `audioHigh` and `audioLevel` (0 to 1, in the music's range), and an image input named `audioSpectrum` (64 bands, low to high). nouPix fills them and hides them from the Parameters.
+**Your own shaders.** An ISF shader follows the music through float inputs named `bpm`, `beatCount`, `beatPhase` (0 to 1 through each beat), `barBeat`, `barPhase`, `beatsPerBar`, `audioKick`, `audioBass`, `audioMid`, `audioHigh` and `audioLevel` (0 to 1, in the music's range), and an image input named `audioSpectrum` (64 bands, low to high). JGPix fills them and hides them from the Parameters.
 
 ## Interactive content
 
@@ -231,13 +231,13 @@ Each zone has its own scenes. A scene stores the zone's layers: sources, paramet
 - With a zone's master at 0 you can still recall its scenes; they just don't show until you bring the master up.
 - The fade crossfades the zone's picture, so any two looks fade smoothly into each other. Starting another scene in the middle of a fade continues from what the zone shows at that moment.
 - **The fade time** shows on each scene's button (◢ 2 s, or **cut**). Drag it sideways to change it (**Shift** for bigger steps), click it to type one, or select it and use **↑ ↓**. It works on the scene playing too, so you can try a fade and change it straight away. 0 cuts.
-- **⋯** on a scene: add it to a playlist, update it with the zone's current layers, rename it, change its fade time or colour, duplicate or delete it. **Play when the project opens** (one scene per zone, marked with ⏻ on its button) plays it at once whenever the project opens, and when nouPix starts with it (see *Starting by itself*); a playlist set to play on open goes first. Drag scenes to reorder them, or onto another zone's row (even one with no scenes yet) to move them there.
+- **⋯** on a scene: add it to a playlist, update it with the zone's current layers, rename it, change its fade time or colour, duplicate or delete it. **Play when the project opens** (one scene per zone, marked with ⏻ on its button) plays it at once whenever the project opens, and when JGPix starts with it (see *Starting by itself*); a playlist set to play on open goes first. Drag scenes to reorder them, or onto another zone's row (even one with no scenes yet) to move them there.
 - **The scene playing keeps what you change live.** Change a speed, a colour or a layer's opacity (in the Content tab, or from MIDI) while a scene plays, and the scene keeps it: recall it later and it comes back as you left it. **Ctrl Z** takes the change back from both. Not while the zone is still fading in.
 - **edited** on the scene playing means its contents changed: other content loaded in a layer, or a layer added or removed. Click **edited** to save the change into the scene; recall the scene without saving and it comes back as it was stored.
 - New scenes get the fade time set in **Settings → Scenes → Default fade** (2 s at first). Scenes are saved in the project; **Ctrl Z** undoes a delete.
 - When a zone has more scenes than fit, its row scrolls sideways (the zone stays on the left): **‹ ›** at its ends move it a few scenes at a time, and its edges fade where there are more. The same goes for a playlist's steps. Playing a scene leaves the panel where you scrolled it.
 - **The X-Fader.** **X-Fader**, at the bottom left of the Scenes panel, turns it on: one fader between two zones, **A** and **B**, in the middle of the panel's bottom edge. A and B start as the first two zones; choose others in the lists next to the two previews, which show what each zone plays, even while it is faded out. Its mode is the small button next to it, which shows a graph of A's and B's levels from the fader's left to its right; click it to choose one of three: **Mix** (an X) fades A into B (left all A, the middle both at 50 %, right all B; where the two zones cover the same lights, as bright all the way, with no dip in the middle), **Dip** (a V) fades A to black by the middle and then B in, **Cut** (a step) shows A until the middle and then B. While it is on, the Scenes panel puts A's scenes on the left and B's on the right, side by side, each zone with a one-line head (its **A** or **B** tag, name, level, playlist button and **+ Store**) and its scenes in 4 columns that share the width; other zones stay in rows below, and the X-Fader stays at the bottom. An open playlist under A or B takes its column's whole width. Turned off, the panel is as before. Each zone's own level stays live (its slider, MIDI, the Remote page, an HTTP trigger): it is the most that zone reaches, and the X-Fader mixes within it. A MIDI fader can drive it (learn it by touching the fader, or choose **X-Fader** in a mapping's list), whether it is on or off. It is saved in the project, and Ctrl Z undoes turning it on or off and changing its mode. Turning it on says in one line what it is for and, when A or B doesn't cover the whole canvas, suggests that they do, as the fade then goes from one to the other on every light: **Make both full size** does it (Ctrl Z undoes), or do it yourself with **Z** (the Zone tool): select the zone and set its area in the right panel, under Zones. For special occasions, the Remote page can show it too (Settings → Remote control → **X-Fader on the Remote page**).
-- **Open in a window** (the ⧉ button, bottom right of the Scenes panel) puts the scenes and playlists in a window of their own, to put on another screen: everything works there as in the panel (its menus, dialogs and messages show in that window), keys **1–9** play the selected zone's scenes, **B** blacks out, and **Ctrl Z** undoes. Meanwhile the Scenes tab says where they are, with **Show the window** and **Back here**; **Back to the panel** in the window, or closing it, brings them back. It closes with nouPix.
+- **Open in a window** (the ⧉ button, bottom right of the Scenes panel) puts the scenes and playlists in a window of their own, to put on another screen: everything works there as in the panel (its menus, dialogs and messages show in that window), keys **1–9** play the selected zone's scenes, **B** blacks out, and **Ctrl Z** undoes. Meanwhile the Scenes tab says where they are, with **Show the window** and **Back here**; **Back to the panel** in the window, or closing it, brings them back. It closes with JGPix.
 
 **Snapshots.** A scene's button can show a snapshot of what it plays: ⋯ → **Take snapshot** takes one of its zone as it shows at that moment (so play the scene first); **Retake snapshot** and **Remove snapshot** replace or remove it. With **Settings → Scenes → Auto snapshot** on (off by default), storing a scene, or ⋯ → **Update**, takes its snapshot too. Snapshots are small and saved in the project.
 
@@ -274,17 +274,17 @@ A playlist plays some of a zone's scenes one after another, by itself: Evening, 
 
 ## Keeping the output running
 
-- The nouPix window keeps rendering when minimised or covered (see Start). While Art-Net is on, the page also holds a browser lock that stops Chrome from freezing it, and videos the browser pauses in the background are restarted.
+- The JGPix window keeps rendering when minimised or covered (see Start). While Art-Net is on, the page also holds a browser lock that stops Chrome from freezing it, and videos the browser pauses in the background are restarted.
 - If the page still stops sending, the bridge repeats the last frame every half second so the LEDs hold their look. The terminal (or the app's log file) shows when that starts and when frames come back.
-- Only one nouPix window sends at a time. A second nouPix window opened on this computer starts sending and the first one stops.
-- If the graphics driver resets (after a driver update, or when a laptop switches graphics chips), the output holds its last colours until the browser restores the GPU, then nouPix carries on by itself.
+- Only one JGPix window sends at a time. A second JGPix window opened on this computer starts sending and the first one stops.
+- If the graphics driver resets (after a driver update, or when a laptop switches graphics chips), the output holds its last colours until the browser restores the GPU, then JGPix carries on by itself.
 - The stage preview is redrawn at most 30 times a second for moving content (60 while you drag or zoom), and less often on very large projects or with a slow GPU, so the Art-Net frame rate holds, up to 100 a second. Moving the mouse redraws it only when what is under the mouse changes. The status bar shows the output frame rate.
 
 ## How addressing works
 
 - **Patch mode.** Each controller is patched the way the device is set up: next to its protocol, **Unis**, **Pix** or **Man** (the **i** beside them opens *How patching works*). Set it as the device's own setup page is.
   - **Unis** (universes per output): type how many universes each output has. Output 1 starts at the controller's start; each next output starts on a new universe at channel 1, after the one before. With **Start typed**, each output's first universe and channel are typed on its line (▴ ▾ step them), and the outputs after it follow.
-  - **Pix** (pixels per output): type the pixels each output drives and the **Pixel** type (Mono, Tunable white, RGB, RGBW, RGB 16-bit, RGBW 16-bit); nouPix works out the universes each output needs. **Next out** sets where each next output starts: **Next ch** right after the last one (two outputs can then share a universe), **Next uni** on a new universe, or **Manual**, typed on each output's line (**Follow** and **New U** set it from the output before). A fixture that goes past an output's pixels overflows (shown in red).
+  - **Pix** (pixels per output): type the pixels each output drives and the **Pixel** type (Mono, Tunable white, RGB, RGBW, RGB 16-bit, RGBW 16-bit); JGPix works out the universes each output needs. **Next out** sets where each next output starts: **Next ch** right after the last one (two outputs can then share a universe), **Next uni** on a new universe, or **Manual**, typed on each output's line (**Follow** and **New U** set it from the output before). A fixture that goes past an output's pixels overflows (shown in red).
   - **Man** (Manual): no outputs. One list of the controller's fixtures, each with its own universe and channel. Drop fixtures on the controller: each takes the next free address. Change one (in its row or in the Inspector) and the others stay put; two fixtures on the same channels are shown in red. Into Manual every fixture keeps its address; back to outputs they go on OUT 1, in address order.
 - **Each its own count.** **same for all** (ticked at first) gives every output one count. Untick it and each output has its own, on its line, for devices whose ports differ.
 - Adding a device from **Discovery** suggests a patch mode for it. Some devices patch by pixels only. Projects from before 1.6.5 patch exactly as they did.
@@ -294,8 +294,8 @@ A playlist plays some of a zone's scenes one after another, by itself: Evening, 
 - **Skip ch 511–512** (on by default, always shown, but on DDP) never splits a pixel across universes: 170 RGB pixels per universe, channels 511 and 512 left empty, as nearly every pixel controller expects (the ⓘ beside it explains). Turn it off only for a controller set to continuous addressing: then all 512 channels are used. RGBW pixels fill a universe exactly (128), so nothing is skipped either way. 16-bit pixels take twice the channels (85 RGB or 64 RGBW per universe).
 - The **Output ON/OFF** switch of a controller stops or starts sending to it. The bin at the right of the selected controller's name, in the list, deletes it, after asking (Ctrl Z brings it back).
 - Pixels that don't fit in an output's universes are not sent. They show in red in the Patch panel and Inspector.
-- Universe numbers are Art-Net 15-bit port addresses, starting at 0. The Channel monitor also shows them as net / subnet / universe. A device that numbers its universes from 1 (its setup page shows universe 0 as 1): **Output settings → Universe numbers → From 1** for that controller, so nouPix shows them as the device does; what is sent doesn't change. On an sACN controller they are shown, typed and sent from 1 (see *Art-Net, sACN and DDP*). A DDP controller has no universes: its channels are counted from 1.
-- **Channel monitor** (the button at the right of the Patch tab) opens in a window of its own, like the MIDI window: put it beside the main one or on another screen and watch the values while you work. Pick a universe on the left to see its 512 channels live, and point at a channel to see which fixture and pixel drive it. It closes with nouPix; the button brings it to the front.
+- Universe numbers are Art-Net 15-bit port addresses, starting at 0. The Channel monitor also shows them as net / subnet / universe. A device that numbers its universes from 1 (its setup page shows universe 0 as 1): **Output settings → Universe numbers → From 1** for that controller, so JGPix shows them as the device does; what is sent doesn't change. On an sACN controller they are shown, typed and sent from 1 (see *Art-Net, sACN and DDP*). A DDP controller has no universes: its channels are counted from 1.
+- **Channel monitor** (the button at the right of the Patch tab) opens in a window of its own, like the MIDI window: put it beside the main one or on another screen and watch the values while you work. Pick a universe on the left to see its 512 channels live, and point at a channel to see which fixture and pixel drive it. It closes with JGPix; the button brings it to the front.
 - Each output's header shows where it **starts and ends**: the universe and channel of its first and last channel.
 - **Set universe and channel** (Inspector → Output, one fixture): set the universe and channel the fixture starts at, inside its output's universes, for example to leave a gap of channels on purpose. The fixtures after it on that output carry on from its last channel. A start that overlaps the fixture before it is flagged, and a set start is dropped when the fixture moves to another output.
 - Every packet is a full 512-channel ArtDmx packet with a sequence number, sent unicast to the controller's IP. ArtSync is optional (Output settings), and goes to Art-Net controllers only.
@@ -342,7 +342,7 @@ Circles, arcs, lines and paths become fixtures, fitted into the composition. Cir
 - **Flip upside down** if the layout comes in upside down.
 - It is one step of undo. It's a beta: check it against the original before a show.
 
-MadMapper is a trademark of GarageCUBE. nouPix is not affiliated with or endorsed by GarageCUBE; it reads the project files you made.
+MadMapper is a trademark of GarageCUBE. JGPix is not affiliated with or endorsed by GarageCUBE; it reads the project files you made.
 
 ## Videos and images
 
@@ -359,21 +359,21 @@ Add one with **+ Add → Image or video file…** in Sources, or drop the file o
 
 ## NDI and OMT
 
-Video from other programs and computers on the network: Resolume, TouchDesigner, OBS, vMix, NDI Tools' Screen Capture, cameras… sent with **NDI** or **OMT** (Open Media Transport, the open-source alternative). Add a stream with **+ Add → NDI or OMT stream…** in Sources: the window lists every source nouPix finds on the network (sources from other computers can take a few seconds to appear). Click one to add it; it plays in the selected layer like any other source.
+Video from other programs and computers on the network: Resolume, TouchDesigner, OBS, vMix, NDI Tools' Screen Capture, cameras… sent with **NDI** or **OMT** (Open Media Transport, the open-source alternative). Add a stream with **+ Add → NDI or OMT stream…** in Sources: the window lists every source JGPix finds on the network (sources from other computers can take a few seconds to appear). Click one to add it; it plays in the selected layer like any other source.
 
-- **NDI needs NDI Tools.** nouPix uses the NDI library that NDI Tools installs (free, from ndi.video) and doesn't include it. Without it, the window says so. Install NDI Tools and restart nouPix. To use a library somewhere else: `python3 noupix.py --ndi-lib /path/to/libndi.so` (or the environment variable `NOUPIX_NDI_LIB`).
-- **OMT needs libomt.** Download the release of `libomtnet` from github.com/openmediatransport for your computer and put `libomt` and `libvmx` (`.dylib` on a Mac, `.dll` on Windows) in the folder `.noupix/omt` in your home folder, then restart nouPix. On a Mac, files downloaded from the internet are blocked until you run `xattr -dr com.apple.quarantine ~/.noupix/omt` in Terminal. Or name it: `--omt-lib /path/to/libomt.dylib` (or `NOUPIX_OMT_LIB`).
+- **NDI needs NDI Tools.** JGPix uses the NDI library that NDI Tools installs (free, from ndi.video) and doesn't include it. Without it, the window says so. Install NDI Tools and restart JGPix. To use a library somewhere else: `python3 noupix.py --ndi-lib /path/to/libndi.so` (or the environment variable `NOUPIX_NDI_LIB`).
+- **OMT needs libomt.** Download the release of `libomtnet` from github.com/openmediatransport for your computer and put `libomt` and `libvmx` (`.dylib` on a Mac, `.dll` on Windows) in the folder `.noupix/omt` in your home folder, then restart JGPix. On a Mac, files downloaded from the internet are blocked until you run `xattr -dr com.apple.quarantine ~/.noupix/omt` in Terminal. Or name it: `--omt-lib /path/to/libomt.dylib` (or `NOUPIX_OMT_LIB`).
 - **Quality.** **Light** (the default) takes the source's small preview stream (NDI's is about 640 pixels wide, OMT's 1/8 of the picture): little network and processor, and plenty for most fixtures. **Full** takes the whole picture, cut down to 1920 wide at most. Either way the picture is cut down by taking every n-th pixel, so a 4K source never costs 4K.
 - **Fit** is **Stretch** by default, so an output made for the canvas (Resolume's output, a TouchDesigner window) lands on it exactly.
 - **Choose source…** in the Content tab (or **Choose stream…** in the source's right-click menu) points it at another stream; layers and scenes that play it follow.
-- When the source stops sending, the source shows **OFF** and nouPix keeps trying: it plays again as soon as the source is back.
+- When the source stops sending, the source shows **OFF** and JGPix keeps trying: it plays again as soon as the source is back.
 - Streams are received by the bridge (`noupix.py`), on the main computer: devices on Remote control show them on the fixtures, not in their own window.
 
 ## Remote control
 
-Phones, tablets and other computers on the same network can use nouPix too, while this computer keeps sending the Art-Net.
+Phones, tablets and other computers on the same network can use JGPix too, while this computer keeps sending the Art-Net.
 
-**Switching it on.** In **Settings → Remote control**: set a **password** for programmers, choose a **port** if 8090 is taken, and switch it **ON**. Settings then shows the address to open on the other devices (for example `http://192.168.1.20:8090/`), and so does the remote button in the top bar (the phone icon, with the number of devices connected). It switches itself on again the next time nouPix starts. On a Mac, allow nouPix to accept incoming connections if macOS asks.
+**Switching it on.** In **Settings → Remote control**: set a **password** for programmers, choose a **port** if 8090 is taken, and switch it **ON**. Settings then shows the address to open on the other devices (for example `http://192.168.1.20:8090/`), and so does the remote button in the top bar (the phone icon, with the number of devices connected). It switches itself on again the next time JGPix starts. On a Mac, allow JGPix to accept incoming connections if macOS asks.
 
 **Logging in.** The address opens a page that asks who you are:
 
@@ -385,7 +385,7 @@ Phones, tablets and other computers on the same network can use nouPix too, whil
 
 **The remote as an app on a phone.** The Remote page can be installed like an app: an icon on the home screen that opens without the browser's address bar.
 
-- **Android (Chrome):** Chrome only installs pages from a secure address, and nouPix's address on your network is plain `http://`. Tell Chrome to trust it, once per phone: open `chrome://flags`, search for **Insecure origins treated as secure**, enable it, type the address from Settings (for example `http://192.168.1.20:8090`) and tap **Relaunch**. Then open the address, choose **Remote**, and use **Install** on the page or **⋮ → Install app** in Chrome. The app is called **LED Remote**.
+- **Android (Chrome):** Chrome only installs pages from a secure address, and JGPix's address on your network is plain `http://`. Tell Chrome to trust it, once per phone: open `chrome://flags`, search for **Insecure origins treated as secure**, enable it, type the address from Settings (for example `http://192.168.1.20:8090`) and tap **Relaunch**. Then open the address, choose **Remote**, and use **Install** on the page or **⋮ → Install app** in Chrome. The app is called **LED Remote**.
 - **Without that setting**, **⋮ → Add to Home screen** still adds an icon, but it opens in Chrome with the address bar. Tap the **full screen** button at the top of the Remote page to hide the bars; after switching to another app, the next tap brings full screen back. The Back gesture leaves it.
 - **iPhone and iPad (Safari):** **Share → Add to Home Screen**.
 - The app opens the address it was installed from, so give the computer a fixed address on the network (a DHCP reservation in the router), or install it again when the address changes.
@@ -430,7 +430,7 @@ An effect's control follows a macro by its name: `color`, `colorA` or `tint` fol
 
 A MIDI controller (faders, knobs, buttons, pads: a nanoKONTROL, an APC, a Launchpad…) can play the project: the master, blackout, the X-Fader, each zone's level, its scenes and its playlists, the macros, and any control of an effect.
 
-**Turning it on.** The MIDI button in the top bar (three faders, next to the remote button) turns MIDI on and opens the **MIDI window**: a window of its own, big, to put beside the main one or on another screen. The browser may ask once whether nouPix can use your MIDI devices: allow it. MIDI stays on the next time nouPix starts; **Turn off** in the MIDI window stops it. The MIDI window closes with nouPix; the MIDI button opens it again, or brings it to the front, also when it is minimised or behind the main window. In the app, **Window → MIDI window** (`Ctrl Shift M`, `⌘⇧M` on a Mac) and **Window → Scenes window** do the same. MIDI works in Chrome, Edge and the nouPix app (Safari and Firefox have no MIDI).
+**Turning it on.** The MIDI button in the top bar (three faders, next to the remote button) turns MIDI on and opens the **MIDI window**: a window of its own, big, to put beside the main one or on another screen. The browser may ask once whether JGPix can use your MIDI devices: allow it. MIDI stays on the next time JGPix starts; **Turn off** in the MIDI window stops it. The MIDI window closes with JGPix; the MIDI button opens it again, or brings it to the front, also when it is minimised or behind the main window. In the app, **Window → MIDI window** (`Ctrl Shift M`, `⌘⇧M` on a Mac) and **Window → Scenes window** do the same. MIDI works in Chrome, Edge and the JGPix app (Safari and Firefox have no MIDI).
 
 **Learning.** Press **Learn** in the MIDI window. A bar at the top of the main window says what to do, and everything a control can drive is outlined in yellow, in both windows:
 
@@ -473,12 +473,12 @@ Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the def
 - **Universe numbers.** sACN counts universes from 1, Art-Net from 0. On an sACN controller every universe is shown as sACN counts it: the first universe, 0 in Art-Net, is sACN universe 1, the next is 2, and so on. The Patch panel, the start universe (typed from 1), the menus, the Inspector, the Channel monitor and the CSV all use these numbers, and they are the numbers on the wire. Switching a controller's protocol never moves the patch: only the numbers shown change by one. Controllers that speak both protocols usually count the same way (Art-Net 0 = sACN 1).
 - **Priority** (0 to 200, 100 by default): a receiver that gets the same universe from two sources takes the higher priority. Give a lighting desk a higher one to let it take over.
 - **Send to: Unicast** sends each universe to its controller's IP address, as Art-Net does. **Multicast** sends each universe to its multicast group (239.255.0.1 for universe 1, 239.255.0.2 for 2…), which any receiver on the network can join. With multicast a universe is one for the whole network, so two sACN controllers using the same universe are flagged as a clash.
-- Every packet is a full 512-channel E1.31 packet with a sequence number per universe, the source name *nouPix* and this computer's name, and the same source ID (CID) every time. Every 10 seconds nouPix also lists the universes it sends on the sACN discovery group, which tools like sACNView show.
-- When nouPix stops sending a universe (output switched off, a controller back to Art-Net, the window closed, a universe unpatched), it sends the three *stream terminated* packets E1.31 asks for, so receivers let go at once instead of after 2.5 seconds.
+- Every packet is a full 512-channel E1.31 packet with a sequence number per universe, the source name *JGPix* and this computer's name, and the same source ID (CID) every time. Every 10 seconds JGPix also lists the universes it sends on the sACN discovery group, which tools like sACNView show.
+- When JGPix stops sending a universe (output switched off, a controller back to Art-Net, the window closed, a universe unpatched), it sends the three *stream terminated* packets E1.31 asks for, so receivers let go at once instead of after 2.5 seconds.
 - **Discovery** uses Art-Net's ArtPoll: sACN has no way to find controllers, and most sACN controllers also answer ArtPoll. Each device is tagged with what it receives (Art-Net or sACN, and *can switch* when it can be set to either in its own settings); **Add as controller** adds it on that protocol, an sACN device even when it reports no Art-Net universes.
 - ArtSync is Art-Net's: it goes to Art-Net controllers only.
 
-**DDP** (Distributed Display Protocol) is taken by many pixel controllers. It has no universes: a DDP controller counts its channels from 1, in one run, its outputs (by pixels) following on from each other with no channels skipped. So a DDP controller patches by pixels (**Pix**) or by hand (**Man**), and the Patch tab hides its start universe and **Skip ch 511–512**, and shows each output's and each fixture's channels; the Channel monitor shows the channels of what it receives too. **Set its channel** in the Inspector (Output) sets where a fixture starts, as one channel, past 512 too. nouPix sends only the channels used, in packets of up to 1440 bytes to port 4048, RGB or RGBW. A WLED set to DDP is found by Discovery (see *Network notes*); a device found by ArtPoll is set to DDP by hand in the Patch tab, and **Refresh** keeps it on DDP.
+**DDP** (Distributed Display Protocol) is taken by many pixel controllers. It has no universes: a DDP controller counts its channels from 1, in one run, its outputs (by pixels) following on from each other with no channels skipped. So a DDP controller patches by pixels (**Pix**) or by hand (**Man**), and the Patch tab hides its start universe and **Skip ch 511–512**, and shows each output's and each fixture's channels; the Channel monitor shows the channels of what it receives too. **Set its channel** in the Inspector (Output) sets where a fixture starts, as one channel, past 512 too. JGPix sends only the channels used, in packets of up to 1440 bytes to port 4048, RGB or RGBW. A WLED set to DDP is found by Discovery (see *Network notes*); a device found by ArtPoll is set to DDP by hand in the Patch tab, and **Refresh** keeps it on DDP.
 
 ## Network notes
 
@@ -486,31 +486,41 @@ Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the def
 
 - **WLED.** A WLED set to E1.31 (sACN) or DDP doesn't hear ArtPoll, so **Discover** also looks for WLED devices by their network name (mDNS) and reads how each is set up. **Add as controller** fills a WLED in completely: its protocol, universe, start channel, number of LEDs and whether they are RGB or RGBW. The window says when a WLED isn't set to receive.
 - To send from a specific network card (for example a 2.x.x.x Art-Net network), use `python3 noupix.py --bind-ip 2.0.0.10`.
-- Discovery listens on UDP 6454. If another Art-Net program is running, nouPix still sends, but discovery is off. The Discovery window says so.
+- Discovery listens on UDP 6454. If another Art-Net program is running, JGPix still sends, but discovery is off. The Discovery window says so.
 - The Discovery window lists one row per device (one IP), with all the universes it reported, even when it answers once per port. **Add as controller** makes one controller for it with its IP and name. Discovery can't tell how a device spreads those universes over its physical outputs (2 outputs of 3 universes, 3 of 2…): it suggests a **Patch mode**, and you set the outputs as the device's setup page has them in the Patch tab. Pointing at the controller's IP shows the universes the device reported, as a reminder. For a device that is already a controller (same IP) the button is **Refresh**: it updates that reminder and nothing else.
 - To reach the interface from a tablet on the same network: `python3 noupix.py --host 0.0.0.0`.
 - Other options: `--port 9000` (web port), `--no-browser`, `--bind-port 0`.
 
 ## New versions
 
-Every time it starts, and once a day while it keeps running, nouPix asks GitHub for its latest release. If there is a newer version, a window says so, with what's new. **Download**, in the app, fetches the installer for your computer into your Downloads folder, with a progress bar, without opening a web browser; when it is there, **Install now** closes nouPix and installs the new version over it (on a Mac, **Open installer** opens the disk image: drag nouPix onto Applications). Your projects and settings stay. Running from the source, the window shows the terminal commands to update instead. **Download** works this way from 1.6.5 on, for the updates after it. **Later** tells you again the next time nouPix starts (or tomorrow), and **Skip this version** doesn't tell you of that one again. Nothing is installed by itself, and without internet nothing is said. **Settings → This computer → Look for new versions** turns it off, and **Check now** looks straight away. Only the main computer looks; phones and other devices don't. If nouPix is updated and restarted while its window stays open, the window says so and offers **Reload**; the project is kept.
+Every time it starts, and once a day while it keeps running, JGPix asks GitHub for the latest release of nouPix, which it is based on. If there is a version newer than the one merged into this JGPix, a window says so, with what's new. **Release page** opens it on GitHub, **Later** tells you again the next time JGPix starts (or tomorrow), and **Skip this version** doesn't tell you of that one again.
+
+JGPix only tells you: it never downloads or installs anything. Installing nouPix doesn't update JGPix; the new version has to be merged into JGPix and the app built again (see *Building the apps*). Without internet nothing is said. **Settings → This computer → Look for new nouPix versions** turns it off, and **Check now** looks straight away. Only the main computer looks; phones and other devices don't, nor does Player mode. If JGPix is updated and restarted while its window stays open, the window says so and offers **Reload**; the project is kept.
+
+## Beside the original nouPix
+
+JGPix can be installed on the same computer as nouPix: each has its own app, its own current project and its own settings. Neither installs over the other.
+
+- **Run one at a time.** Both would send to your controllers, and both listen on the same Art-Net port. The second one opened also gets another web address, so it starts without its last project (it is back the next time).
+- **Shared, in `.noupix` in your home folder:** the media library, the project that opens at start, and the log. **Clean up…** in one can remove media that the other's projects use.
+- **Double-clicking a `.noupix` file** on a Mac opens nouPix if it is installed, else JGPix. To change that, choose **Get Info → Open with → JGPix → Change All** on a project file. On Windows, the app installed last opens them; change it with **Open with → Choose another app**.
 
 ## Files
 
 - The current project is kept in the browser automatically.
 - **Project → Save** (`Ctrl S`, `⌘S` on a Mac) writes the project to a `.noupix` file you can open again later or on another computer. The first time it asks where; after that it writes over the same file without asking. **Save as…** (`Ctrl Shift S`) always asks, for a copy under another name. **Project → Autosave** (on or off, kept on this computer) writes every change to that file a moment later. Saving over the same file, and autosave, work in the app and in Chrome or Edge; other browsers download a copy each time. In the app, a project saved, or opened by a double-click, is written back to its file by `Ctrl S` without asking. A `.noupix` file is JSON inside: older `.json` and `.noupix.json` files open too. Files from older versions (`.openledmapper.json` files from openLedMapper and `.weft.json` files from Weft too), or edited by hand, open with defaults for anything missing or unreadable.
-- **In the desktop app**, project files (`.noupix`) and packages (`.noupixpkg`) have their own icons on Mac and Windows, and double-clicking one opens it in nouPix (in the window already open, if there is one).
-- **The project's name is its file's.** Saved as `name2.noupix` (Save as…), the project is called name2, in the top bar and in the file; a file opened takes the file's name. Saving under the name nouPix suggests keeps the name as it is.
+- **In the desktop app**, project files (`.noupix`) and packages (`.noupixpkg`) have their own icons on Mac and Windows, and double-clicking one opens it in JGPix (in the window already open, if there is one).
+- **The project's name is its file's.** Saved as `name2.noupix` (Save as…), the project is called name2, in the top bar and in the file; a file opened takes the file's name. Saving under the name JGPix suggests keeps the name as it is.
 - **Project → Export patch list** writes a CSV with every fixture's controller, output and start/end universe and channel, for the install crew.
-- **The media library.** Images and videos you add are copied once into nouPix's media library (`.noupix/media` in your home folder) and play from there, so a project opens with them on this computer every time, without relinking. The same file added twice is kept once. **Settings → This computer → Media library** shows its size, and **Clean up…** removes what this project doesn't use (other projects that used those files then ask to relink them; your original files aren't touched). This needs nouPix started from `noupix.py` or the app; a page opened straight from disk asks to relink each session, as before.
+- **The media library.** Images and videos you add are copied once into JGPix's media library (`.noupix/media` in your home folder) and play from there, so a project opens with them on this computer every time, without relinking. The same file added twice is kept once. **Settings → This computer → Media library** shows its size, and **Clean up…** removes what this project doesn't use (other projects that used those files then ask to relink them; your original files aren't touched). This needs JGPix started from `noupix.py` or the app; a page opened straight from disk asks to relink each session, as before.
 - **Project → Export package…** writes one file, `name.noupixpkg`, with the project and its images and videos, to take it to another computer. Before writing it shows what goes in, each file's size and the total, and names any file that isn't in the library (relink it first). Shaders and the guide image are inside the project anyway. **Open project…** (or dropping it on the window) opens a package too: its media go into that computer's library and the project opens with them, playing. Save then writes a plain `.noupix` (it asks where).
 - Projects made before 1.2.0 ask to relink their files once; relinked, they go into the library.
 
 ## Starting by itself
 
-For a computer that starts nouPix by itself and plays without anyone at it (a show computer, a Raspberry Pi in an installation):
+For a computer that starts JGPix by itself and plays without anyone at it (a show computer, a Raspberry Pi in an installation):
 
-- **Settings → This computer → Open this project when nouPix starts.** nouPix keeps a copy of the project (in `.noupix/startup.noupix` in your home folder) and opens it in the first window after it starts. Changes to it are kept as you work. Unticking it, or ticking it on another project, changes which one opens.
+- **Settings → This computer → Open this project when JGPix starts.** JGPix keeps a copy of the project (in `.noupix/startup.noupix` in your home folder) and opens it in the first window after it starts. Changes to it are kept as you work. Unticking it, or ticking it on another project, changes which one opens.
 - In that project, choose what plays: a scene per zone with **⋯ → Play when the project opens**, or a playlist with **Play on open**. Without one, each zone shows the layers it had when the project was last changed.
 - From a start-up script: `python3 noupix.py --project /path/to/show.noupix` opens that file instead (and `--background` runs it without a terminal).
 
@@ -529,7 +539,7 @@ Their controllers have made-up 10.0.0.x addresses: set your own in the Patch pan
 
 ## Limits of this version
 
-No Syphon or Spout: use NDI or OMT, or window capture, instead. Rendering lives in the nouPix window, so closing it stops the output. It's been tested in Chromium; Firefox and Safari should work but are less tested and don't get the keep-running switches.
+No Syphon or Spout: use NDI or OMT, or window capture, instead. Rendering lives in the JGPix window, so closing it stops the output. It's been tested in Chromium; Firefox and Safari should work but are less tested and don't get the keep-running switches.
 
 ## Building the apps
 
@@ -538,14 +548,18 @@ The apps are an [Electron](https://www.electronjs.org/) window (`desktop/`) arou
 1. Set `VERSION` in `noupix.py` (and the README title), and commit.
 2. Tag it with the same version and push the tag: `git tag v1.0.0 && git push origin v1.0.0`.
 
+Use versions of JGPix's own for the tags: fetching from nouPix also brings its tags (`v1.6.6`…).
+
 The three apps are built, started once to check that they start the bridge and stop it again, and attached to a new release on the Releases page, in about 10 minutes. The app's version comes from `VERSION`; a tag that doesn't match it fails the build. To build without releasing, run **Build apps** from the Actions tab: the apps are kept as downloads of that run.
+
+**After merging a nouPix release:** set `UPSTREAM_VERSION` in `js/app.js` to that version, and the "based on nouPix" version in the README and this guide. The update check compares new releases with it, so without this JGPix keeps telling you about the version you just merged.
 
 To work on the app: `cd desktop && npm install && npm start` runs it from the source, with `python3 ../noupix.py` as the bridge. To build it yourself: `pyinstaller noupix.spec` in the top folder, then `npm run dist` in `desktop/` (it lands in `desktop/dist/`).
 
-The logo is `icons/noupix.svg` (with its smaller cuts `noupix-small.svg`, `noupix-32.svg` and `noupix-favicon.svg`, and the wordmark `noupix-wordmark*.svg`); [brand.md](brand.md) describes it and the look. The app icons made from it are `noupix.ico` (Windows), `noupix.icns` (macOS), `noupix-256.png` and the phone app's `remote-*.png`. If you change the SVG, export these again.
+The logo is nouPix's, `icons/noupix.svg` (with its smaller cuts `noupix-small.svg`, `noupix-32.svg` and `noupix-favicon.svg`, and the wordmark `noupix-wordmark*.svg`); [brand.md](brand.md) describes it and the look. The app icons made from it are `noupix.ico` (Windows), `noupix.icns` (macOS), `noupix-256.png` and the phone app's `remote-*.png`. If you change the SVG, export these again.
 
 ## Licence and credits
 
-nouPix is © 2026 nouled studio, under the GNU Affero General Public License 3.0 (`LICENSE`): you may use it, change it, share it and sell it; whoever passes it on, or lets others use a changed copy over the network, gives them its full source under the same licence.
+JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix), © 2026 nouled studio, under the GNU Affero General Public License 3.0 (`LICENSE`): you may use it, change it, share it and sell it; whoever passes it on, or lets others use a changed copy over the network, gives them its full source under the same licence.
 
 The fonts are Saira (Omnibus-Type), Chakra Petch (Cadson Demak) and JetBrains Mono (JetBrains), under the SIL Open Font License (`css/OFL.txt`). The ISF renderer is [interactive-shader-format](https://github.com/Vidvox/interactive-shader-format-js) by VIDVOX (ISC licence), bundled as `js/vendor/isf.js`.

@@ -91,8 +91,8 @@
   function conn(ok, text) { $('#conn').classList.toggle('ok', ok); $('#conn span').textContent = text; $('#conn').title = text; $('#conn').setAttribute('aria-label', text); }
   function status() {
     if (bye) { wait(bye); conn(false, 'Disconnected'); return; }
-    if (!ws || ws.readyState !== 1) { wait('Connecting to nouPix…'); conn(false, 'Connecting'); return; }
-    if (!hostOn) { wait('Waiting for nouPix on the main computer.'); conn(false, 'Waiting'); return; }
+    if (!ws || ws.readyState !== 1) { wait('Connecting to JGPix…'); conn(false, 'Connecting'); return; }
+    if (!hostOn) { wait('Waiting for JGPix on the main computer.'); conn(false, 'Waiting'); return; }
     wait(state ? '' : 'Loading…'); conn(true, 'Live');
   }
   const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -123,8 +123,8 @@
 
   // ---- the page
   function render() {
-    $('#pname').textContent = state.name || 'nouPix';
-    document.title = (state.name ? state.name + ' · ' : '') + 'nouPix Remote';
+    $('#pname').textContent = state.name || 'JGPix';
+    document.title = (state.name ? state.name + ' · ' : '') + 'JGPix Remote';
     $('#bo').hidden = !state.blackout;
     renderXfade(state.xfade);
     const zones = $('#zones');
@@ -135,7 +135,7 @@
       updateCard(card, z);
       order.push(card);
     }
-    if (!state.zones.length) order.push(el('p', { class: 'empty' }, 'No zones in this project yet. The programmer adds them in nouPix.'));
+    if (!state.zones.length) order.push(el('p', { class: 'empty' }, 'No zones in this project yet. The programmer adds them in JGPix.'));
     // cards move only when the zones change order: moving a card would stop a finger dragging its dimmer
     if (order.length !== zones.children.length || order.some((c, i) => zones.children[i] !== c)) zones.replaceChildren(...order);
   }

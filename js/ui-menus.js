@@ -26,7 +26,7 @@ function streamPicker(src, only = src ? null : '') {
     const kinds = Object.keys(STREAM_PROTOS).filter(p => !only || p === only);
     const info = streams.info || {}, got = streams.found.filter(s => kinds.includes(s.proto)), ready = kinds.filter(p => info[p] && info[p].ok);
     let empty = null;
-    if (!bridge.connected) empty = 'nouPix isn’t connected to its bridge (noupix.py), which receives the streams.';
+    if (!bridge.connected) empty = 'JGPix isn’t connected to its bridge (noupix.py), which receives the streams.';
     else if (!streams.info) empty = 'Looking…';
     else if (!got.length) empty = ready.length ? `Looking… No ${ready.map(p => STREAM_PROTOS[p]).join(' or ')} source found on the network yet. Sources from other computers can take a few seconds to appear.` : null;
     // what isn't installed, and how to get it
@@ -50,7 +50,7 @@ function streamPicker(src, only = src ? null : '') {
 /* ---------- exporting a package ---------- */
 // What goes in it, and how much it weighs, before it is written; media not in the library are named (relink them)
 async function packageDialog() {
-  if (!libraryOk()) { toast('Packages are made by nouPix started from noupix.py or the app, which keep the media.', 'warn'); return; }
+  if (!libraryOk()) { toast('Packages are made by JGPix started from noupix.py or the app, which keep the media.', 'warn'); return; }
   const list = packageMedia(), names = [...new Set(list.map(s => s.media).filter(Boolean))];
   let sizes = {};
   try { sizes = (await (await fetch('/media-info?names=' + encodeURIComponent(names.join(',')))).json()).sizes || {}; } catch (e) { /* bridge gone: all missing */ }

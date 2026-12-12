@@ -19,7 +19,7 @@ const statusPreset = p => p === 'OFF' ? 'Off' : p;
 function statusView(root) {
   const el = (cls, text = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const part = (label, cls) => { const b = el('pv-part ' + cls), v = el('pv-val'), s = el('pv-sub'); b.append(el('pv-label', label, 'h2'), v, s); root.append(b); return { b, v, s }; };
-  const name = el('pv-name', 'nouPix Player', 'h1');
+  const name = el('pv-name', 'JGPix Player', 'h1');
   root.classList.add('pv');
   root.setAttribute('aria-live', 'polite');
   root.append(name);
@@ -36,7 +36,7 @@ function statusView(root) {
       if (!r.ok) throw new Error(r.status);
       const s = await r.json();
       failed = 0;
-      name.textContent = s.show || 'nouPix Player';
+      name.textContent = s.show || 'JGPix Player';
       set(now, s.preset ? statusPreset(s.preset) : 'Starting…', [s.why, s.since && `since ${statusTime(s.since, s.now)}`].filter(Boolean).join(' · '));
       set(next, s.next ? statusPreset(s.next.preset) : 'None', s.next ? statusTime(s.next.at, s.now) : 'Nothing changes in the next year');
       set(out, s.output.sending ? 'Sending' : 'Not sending', s.output.sending ? `${s.output.fps} frames a second` : '');

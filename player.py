@@ -1,11 +1,11 @@
 """
-nouPix Player mode: a permanent installation that runs by itself (noupix.py --player FOLDER).
+JGPix Player mode: a permanent installation that runs by itself (noupix.py --player FOLDER).
 
 The folder holds one show and its schedule:
 
     show.noupix or show.noupixpkg   the show, only ever read
     schedule.csv                    the rules, also the format for import and export
-    schedule.good.csv               the last schedule that could be used, kept by nouPix
+    schedule.good.csv               the last schedule that could be used, kept by JGPix
     logs/presets-<year>.csv         every preset change
 
 The bridge decides what should play, from the rules and this computer's clock, every second and from nothing else:
@@ -409,7 +409,7 @@ class Player:
                 with open(fn, "r", encoding="utf-8") as f:
                     p = json.load(f)
             if not isinstance(p, dict) or not isinstance(p.get("fixtures"), list):
-                raise ValueError("%s is not a nouPix project." % os.path.basename(fn))
+                raise ValueError("%s is not a JGPix project." % os.path.basename(fn))
         except (OSError, ValueError, KeyError) as e:
             if str(e) != self.show_error:
                 self.log("Player: %s" % e)
@@ -627,7 +627,7 @@ class Player:
                 warn.append("The last good schedule is running, because schedule.csv can't be used.")
             warn += self.schedule_errors[:5]
             if not self.live_windows():
-                bad.append("The nouPix window is not connected.")
+                bad.append("The JGPix window is not connected.")
             elif self.no_gpu:
                 bad.append("This computer's graphics can't draw the show (no WebGL).")
             elif self.show and not sending:
@@ -693,7 +693,7 @@ def local_post(handler, player, path, length):
 
 
 def status_server(player, port, base_handler, server_class, static_types, here, version, urls):
-    """The status page on the network: read only, nothing else of nouPix is reachable there. A port that isn't free is
+    """The status page on the network: read only, nothing else of JGPix is reachable there. A port that isn't free is
     tried again, as another program may let go of it."""
 
     class StatusHandler(base_handler):

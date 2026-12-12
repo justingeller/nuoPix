@@ -1,6 +1,13 @@
-# nouPix: architecture and conventions
+# JGPix: architecture and conventions
 
-A pixel-mapping tool for LED installations (called openLedMapper until 1.0). The interface is a web page; a small Python program, the bridge,
+JGPix is a personal fork of nouPix (remote `upstream`, nouled-studio/nouPix), made to be merged with it again and again.
+**Only the name the user sees is JGPix.** Everything underneath keeps nouPix's: files (`noupix.py`, `noupix.spec`), `.noupix`
+and `.noupixpkg`, the format `noupix-project`, `~/.noupix`, storage keys `noupix.*`, `NOUPIX_*` variables, identifiers, the comments
+in files that come from nouPix, `docs/releases/`, the PDFs and the shaders' `CREDIT`. So don't rename them: each would be a merge conflict, and
+some would lose the user's projects. New text the user reads says JGPix; text from a merge that says nouPix is renamed
+(`git grep nouPix`, see Merging nouPix under Conventions).
+
+A pixel-mapping tool for LED installations (nouPix was called openLedMapper until 1.0). The interface is a web page; a small Python program, the bridge,
 serves it and turns its frames into Art-Net. The desktop apps are an Electron window around the page, with the
 bridge packed inside.
 
@@ -66,7 +73,7 @@ order by `<script src>` tags at the end of `index.html`:
 | `ui-touch.js` | The Interact window (`openTouchPad`: a black pad in its own window, `olm-touch`, drawn by this page; the mouse or fingers to `touchSend`, from a device to the main window as `{op: 'touch'}`; closed, its fingers lift; on a zone that plays Paint, the Paint pad instead, `drawPaintPad`, showing the zone's painting; twice a second it follows what its zone plays and the zone's shape, drawn again when that changed, `touchWants`) and the note with Interact in an effect's Parameters (`touchNote`); Paint's section in the Content tab (`paintSection`: Interact, Clear, Background and its alpha) | `openTouchPad` `touchNote` `touchSend` `paintSection` |
 | `ui-midi.js` | MIDI in the interface: the top-bar button, the MIDI window (a popup this page draws into: Learn, controllers and the macros under them, mappings (while learning, the control just moved at the top with a list to choose its target), monitor, the virtual controller: on-screen faders and pads sent through `midiIn` as port `MIDI_VIRTUAL`), the learn bar, learning by touching anything marked `data-midi` in either window (`midiCapture`; Alt: only that; never a group's arrow), the yellow line and tags on what a control drives, how a mapping moves its target (`midiHow`: Pickup or Jump, Toggle or Hold), the mark a fader on Pickup has to reach | `updateMidiUI` `openMidiWindow` `renderMidiWindow` `midiHow` `midiSlot` `midiButton` `markMidi` `initMidiUI` |
 | `ui-bay.js` | The patch bay, the MIDI window's second view (`ui.midiView`: 'list' or 'bay'): controls, targets (output, zones, macros) and effects' controls (colours too) in three columns, a yellow wire per mapping and aluminium wires from a macro to the effect controls that follow it (`bayLinks`, shown for the macro pointed at or pinned; SVG over the columns; dashed into a folded group or past a column's edge), wires drawn by dragging from a dot (`bayDrawStart`, `bayDropAt`: `midiAddMap`, `setMacroLink`), a wire picked with its settings and Remove (Delete, `bayRemoveSel`), rows that move their target, folding (`ui.bayOpen`), controls forgotten (×, `midiForget`) and put in order by dragging (`project.midi.order`, `midiSetOrder`; the list follows) | `bay` `bayView` `bayWires` `bayUpdate` `bayKeys` `bayLinks` `bayDrawStart` |
-| `app.js` | Top bar and status bar, the look (black or white: `ui.theme`, the top bar's button and Settings), wiring buttons and keys, the frame loop, `boot()`, and `window.olm`; looking for a new version (the latest release on GitHub, at every start and once a day, a window with Download, Later, Skip this version) | `initUI` `setTheme` `applyTheme` `onKey` `renderAll` `boot` `checkUpdates` `newerVersion` |
+| `app.js` | Top bar and status bar, the look (black or white: `ui.theme`, the top bar's button and Settings), wiring buttons and keys, the frame loop, `boot()`, and `window.olm`; telling of a new nouPix version (its latest release on GitHub, at every start and once a day, a window with Release page, Later, Skip this version) | `initUI` `setTheme` `applyTheme` `onKey` `renderAll` `boot` `checkUpdates` `newerVersion` |
 
 ### How the files fit together
 
@@ -236,24 +243,22 @@ while dragging, or when the fixture or pixel under it changes (`hoverPixel` look
 - `ui` holds view and selection state; the part listed in `UI_PREFS` is kept between sessions (`savePrefs`, under
   `noupix.ui`; that includes `ui.theme`, which a script in `index.html`'s head applies before anything is drawn).
   What the browser kept under `openledmapper.*` (or `weft.*`) moves to `noupix.*` once (`carryOverStorage`).
-- The interface updated under an open window (nouPix updated and the bridge restarted while the page stayed open, so it reconnects running its old code while windows it opens, such as Interact, take the new styles): the bridge's `hello` carries `build`, a fingerprint of the interface files' names, sizes and times (`ui_build`); the page keeps the first it saw (`showVersion(v, build)`) and, when it reconnects to another, says nouPix was updated, once, with Reload (`reloadPage`: the project kept in local storage first, no question on leaving).
-- New versions: once the bridge says which version runs (`showVersion`), the main window asks GitHub's API for the latest
-  release (`checkUpdates`, from the page, so the browser's own certificates are used), every time it starts (`checkUpdates(false, true)`) and at most once a day while it runs (`ui.updateAt`),
-  with Settings → Updates on (`ui.updates`); a version skipped (`ui.updateSkip`) isn't told of again by itself. The window's
-  Download fits this computer, which the bridge tells in `hello.platform` (`platform_info`: `os` windows, mac or linux, `arch`
-  x64 or arm64, a Mac's Intel app under Rosetta counted as arm64, `app` when packed, else the source's `dir` and whether
-  it is a `git` clone): in the app, the release's file for it (`updateAsset`: the Windows setup, the Mac disk image for
-  Apple silicon or Intel; only from the repository's own downloads), opened straight away; the release's page when no file
-  fits or the window has been open over 6 hours (`UPDATE_STALE`: a newer one may be out); running from the source (Linux,
-  or `python noupix.py` anywhere), the terminal commands instead (`updateCommands`: `git pull` in its folder, or a clone),
-  with Copy commands and Open GitHub. The desktop app downloads the file itself (it sets `window.noupixApp.download` once
-  the page has loaded): its Download hands the app the file's address (`window.open`; the app takes only nouPix's own
-  release files, `UPDATE_FILE` in `desktop/main.js`, and saves them in Downloads without asking), the window stays open
-  with a thin bar and the megabytes (`updateProgress`), then where the file is and Install now (Open installer on a Mac,
-  with how to install; `updateDownloaded`; `updateFailed` says it couldn't, and Download tries again); closed meanwhile, a
-  small window says it is downloaded (`updateReadyDialog`). Install now sets the address to `#install-update`, and the app
-  starts the setup (Windows) or opens the disk image (Mac) it downloaded, then quits (`installUpdate` in main.js). A browser
-  driven by tests (`navigator.webdriver`) never looks by itself, so the suites stay offline.
+- The interface updated under an open window (nouPix updated and the bridge restarted while the page stayed open, so it reconnects running its old code while windows it opens, such as Interact, take the new styles): the bridge's `hello` carries `build`, a fingerprint of the interface files' names, sizes and times (`ui_build`); the page keeps the first it saw (`showVersion(v, build)`) and, when it reconnects to another, says JGPix was updated, once, with Reload (`reloadPage`: the project kept in local storage first, no question on leaving).
+- New versions: JGPix only tells of new nouPix releases, and never downloads or installs one (nouPix's own update window
+  did, which would put the original app in JGPix's place; don't bring that back in a merge). Once the bridge is there
+  (`showVersion`), the main window asks GitHub's API for nouPix's latest release (`checkUpdates`, from the page, so the
+  browser's own certificates are used), every time it starts (`checkUpdates(false, true)`) and at most once a day while it runs
+  (`ui.updateAt`), with Settings → Updates on (`ui.updates`); a version skipped (`ui.updateSkip`) isn't told of again by
+  itself. It is compared with `UPSTREAM_VERSION` (app.js), the nouPix version merged into this copy, not with `VERSION`,
+  which is JGPix's own. The window (`updateDialog`) has its notes, Release page (that release on GitHub, in the browser), Later and
+  Skip this version. `hello.platform` (`platform_info` in noupix.py), which nouPix's window used, is sent as before and used by
+  nothing here. Player mode never looks, nor does a browser driven by tests (`navigator.webdriver`), so the suites stay offline.
+- The desktop app is an app of its own beside nouPix, so neither replaces the other: its id (`io.github.justingeller.jgpix`:
+  the Mac's permissions, the Windows installer's uninstall key), its package `name` (`jgpix-desktop`: the folder the Windows installer
+  installs into) and its `productName` (the data folder). Its data folder is therefore new: the first time, `main.js` copies
+  nouPix's storage into it (copied, not moved). The file types are declared as nouPix's (`UTImportedTypeDeclarations`, rank
+  Alternate): on a Mac nouPix opens them if it is installed, else JGPix. The bridge answers with `Server: JGPix/…`, so a second
+  `noupix.py` finds a running JGPix (`running_copy`) and not a nouPix.
 
 ## Remote control
 
@@ -353,6 +358,10 @@ pushed.
   title and the user guide's first line together.
   What's new goes in `docs/releases/<version>.md` (Markdown, before the tag): the release workflow puts it at the top of
   the release page, above the downloads and the list of merged pull requests.
+- **Merging nouPix:** `git fetch upstream`, then merge its release. Afterwards set `UPSTREAM_VERSION` in `js/app.js` to the
+  nouPix version merged, and the version after "based on nouPix" in the README and the user guide; `git grep -n nouPix` for new
+  text the user reads, and rename it; keep JGPix's update check and desktop identity (above); then run the tests. Forgotten,
+  `UPSTREAM_VERSION` makes JGPix tell of the version it already has.
 
 ## Tests
 
@@ -383,10 +392,9 @@ A's and B's own levels as the most each reaches (sliders, devices, MIDI), files 
 panel (button at the bottom left that stays put, the modes, strip in the middle, short fader, greyed sliders, A and B tags, previews filling their frames,
 choosing zones, the zone menu), the fade for new scenes in Settings, undo, files, the advice to make both zones full size, and the
 Remote page (the option, the card, moving it both ways).
-`test_update.py` checks the interface updated under an open window (the hello's fingerprint, nothing said reconnecting to the same files, 'nouPix was updated' with Reload when a file changed, the project kept through the reload) and looking for a new version, with GitHub's answer simulated (never asked for real): versions compared,
-the window (notes as plain text, Download, Later, Skip this version), at every start and once a day, nothing by itself in a test browser, when off or
-offline, Settings → Updates and Check now; in the app (its part simulated), Download kept in the window with its bar, not asked twice, Install now asking the app, a small window when it finished closed, a failure, the Mac's Open installer; Download as the file for this computer (Windows, Mac with Apple silicon or Intel, never a file from elsewhere),
-the release's page with no file or from an old window, and from the source the commands (a clone's pull, a clone anew, python on Windows), Copy commands and Open GitHub.
+`test_update.py` checks the interface updated under an open window (the hello's fingerprint, nothing said reconnecting to the same files, 'JGPix was updated' with Reload when a file changed, the project kept through the reload) and looking for a new nouPix version, with GitHub's answer simulated (never asked for real): versions compared,
+with `UPSTREAM_VERSION` and not with JGPix's own, the window (notes as plain text, Release page, Later, Skip this version, nothing to download or install, in the app either), at every start and once a day, nothing by itself in a test browser, when off or
+offline, Settings → Updates and Check now; and that nothing in `desktop/main.js` downloads or starts an installer.
 `test_effects.py` checks the Radar sweep's strong line leading and its glow fading behind it, every effect's colours' alpha (Bars' background see-through over a layer, Solid color at 50%, the picker's Alpha), the Rainbow's colors (the rainbow at first, 1 to 5 each in turn, alpha over a layer below, the Content tab showing as many as it uses, files from before) and the 22 effects added after 1.1.0: they compile, Speed −1..1 on the Speed macro (still at 0, moving at 1, reverse the same
 movement backwards), nothing moving but by speed, colours on Color 1 and 2, the filters, a lit thumbnail; and Rainbow's and Plasma's
 Colors: Rainbow as before, Color A to B between their two colours (on Color 1 and 2).

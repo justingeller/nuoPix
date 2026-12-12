@@ -18,7 +18,7 @@ function openTouchPad(z) {
   const w = window.open('', 'olm-touch', 'popup,width=900,height=560');
   if (!w) { toast('The Interact window could not open: allow pop-up windows for this page.', 'err'); return; }
   touchWin = w; touchZoneId = z.id;
-  dressWindow(w, 'Interact · nouPix', 'touchwin');
+  dressWindow(w, 'Interact · JGPix', 'touchwin');
   w.addEventListener('pagehide', () => { if (touchWin === w) { touchSend(touchZoneId, []); touchWin = null; } });
   drawTouchPad();
 }

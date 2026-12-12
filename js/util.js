@@ -73,7 +73,7 @@ function report(where, e) {
   const key = where + ': ' + ((e && e.message) || e);
   if (reported.has(key)) return;
   reported.add(key);
-  console.error('nouPix, ' + key, e);
+  console.error('JGPix, ' + key, e);
 }
 function download(name, text, type = 'application/json') {
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
