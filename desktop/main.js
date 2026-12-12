@@ -27,6 +27,15 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
+// Player mode (--player=FOLDER, docs/player.md): full screen, no editor, and nobody there to answer a question. What
+// fails is started again instead of being told in a window: the bridge, the page, its process.
+const PLAYER = process.argv.some(a => /^--player=./.test(a));
+const RETRY = 3000;
+if (PLAYER) {
+  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');   // videos with sound start by themselves
+  process.on('uncaughtException', e => console.error(e));   // no error window over the player
+}
+
 let win = null;
 let bridge = null;
 let quitting = false;
@@ -130,15 +139,18 @@ function bridgeCommand() {
 function startBridge() {
   return new Promise((resolve, reject) => {
     fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
-    const log = fs.createWriteStream(LOG_FILE);
+    const log = fs.createWriteStream(LOG_FILE, { flags: startBridge.again ? 'a' : 'w' });   // the player's next bridge adds to it
+    startBridge.again = true;
     const [cmd, pre] = bridgeCommand();
     // The bridge's network options can be given to the app too, written --option=value (e.g. --bind-ip=2.0.0.10).
-    const passed = process.argv.filter(a => /^--(bind-ip|bind-port|port|host)=/.test(a));
+    const passed = process.argv.filter(a => /^--(bind-ip|bind-port|port|host|player|status-port)=/.test(a));
     const args = pre.concat(['--embedded', `--parent-pid=${process.pid}`], passed);
     bridge = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let out = '';
     bridge.stdout.on('data', chunk => {
       log.write(chunk);
+      // the page hangs, though its process answers (player.py)
+      if (PLAYER && /^PLAYER-RELOAD/m.test(chunk.toString())) reloadPlayer();
       if (out === null) return;
       out += chunk.toString();
       const m = out.match(/^READY (\S+)/m);
@@ -151,6 +163,8 @@ function startBridge() {
       if (out !== null) {
         const last = out.trim().split('\n').filter(Boolean).pop() || `exit code ${code}`;
         reject(new Error(`The Art-Net bridge stopped while starting: ${last}`));
+      } else if (!quitting && PLAYER) {
+        setTimeout(restartBridge, RETRY);
       } else if (!quitting) {
         dialog.showErrorBox('nouPix', `The Art-Net bridge stopped unexpectedly. nouPix will close.\n\nDetails are in ${LOG_FILE}`);
         app.quit();
@@ -166,11 +180,25 @@ function stopBridge() {
   setTimeout(() => { try { b.kill(); } catch (e) { /* already gone */ } }, 3000).unref();
 }
 
+// Player mode: the bridge stopped, so another is started, until one runs, and the page loaded from it
+async function restartBridge() {
+  if (quitting) return;
+  try { address = await startBridge(); } catch (e) { setTimeout(restartBridge, RETRY); return; }
+  if (win && !win.isDestroyed()) win.loadURL(address).catch(() => {});
+}
+// Player mode: the page loaded again. A page that hangs can't be reloaded: its process is ended first, and
+// render-process-gone loads it in a new one.
+function reloadPlayer() {
+  if (win && !win.isDestroyed()) win.webContents.forcefullyCrashRenderer();
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+let address = '';   // the interface's, from the bridge
 async function start() {
-  let url;
   try {
-    url = await startBridge();
+    address = await startBridge();
   } catch (e) {
+    if (PLAYER) { await wait(RETRY); if (!quitting) start(); return; }
     dialog.showErrorBox('nouPix', `${e.message}\n\nDetails are in ${LOG_FILE}`);
     quitting = true;
     stopBridge();
@@ -185,7 +213,7 @@ async function start() {
 
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600,
-    title: 'nouPix',
+    title: 'nouPix', kiosk: PLAYER,
     backgroundColor: '#000000',
     show: false,
     icon: app.isPackaged ? undefined : path.join(__dirname, '..', 'icons', 'noupix-256.png'),  // packed: the app's own icon
@@ -200,6 +228,10 @@ async function start() {
   });
 
   const wc = win.webContents;
+  if (PLAYER) {
+    wc.on('render-process-gone', () => { if (!quitting) setTimeout(() => { if (win) win.loadURL(address).catch(() => {}); }, 1000); });
+    wc.on('did-fail-load', (e, code, text, target, main) => { if (main && code !== -3 && bridge) setTimeout(() => { if (win) win.loadURL(address).catch(() => {}); }, RETRY); });
+  }
   // Links leave the app for the default browser; the interface itself stays on the bridge's address. The MIDI,
   // Scenes, Channel monitor and Interact windows, which the page draws itself, are windows of the app.
   wc.setWindowOpenHandler(({ url: target, frameName }) => {
@@ -220,7 +252,7 @@ async function start() {
     return { action: 'deny' };
   });
   wc.on('did-navigate-in-page', (e, target) => { if (/#install-update$/.test(target)) installUpdate(); });
-  wc.on('will-navigate', (e, target) => { if (!target.startsWith(url)) { e.preventDefault(); openOutside(target); } });
+  wc.on('will-navigate', (e, target) => { if (!target.startsWith(address)) { e.preventDefault(); openOutside(target); } });
   // The page can't restore a minimised window, nor always bring one to the front: it asks by setting the window's
   // address to #raise… (an in-page move, which the page's drawing doesn't notice), and the app does it.
   wc.on('did-create-window', (child, { frameName }) => {
@@ -256,7 +288,7 @@ async function start() {
     });
   });
 
-  win.loadURL(url);
+  win.loadURL(address).catch(() => {});
 }
 
 function openOutside(target) {
@@ -302,6 +334,13 @@ function pickSource(sources) {
 
 function setUpMenu() {
   const isMac = process.platform === 'darwin';
+  if (PLAYER) {   // nothing of the editor: quitting, and the log
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      ...(isMac ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit', accelerator: 'Ctrl+Q' }] }]),
+      { role: 'help', submenu: [{ label: 'Show log file', click: () => shell.showItemInFolder(LOG_FILE) }] },
+    ]));
+    return;
+  }
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
     { role: 'fileMenu' },

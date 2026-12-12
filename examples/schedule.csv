@@ -1,0 +1,6 @@
+rule,start,end,preset,on,off,note
+default,,,Warm White,16:30,23:00,Every day unless a lower row matches
+range,*-12-01,*-12-26,Holiday,16:00,00:30,Every year
+range,thanksgiving+1,*-11-30,Winter,,,Empty times are the default's
+holiday,july-4,,Fireworks,20:00,01:00,
+range,2027-02-01,2027-02-05,OFF,,,Maintenance

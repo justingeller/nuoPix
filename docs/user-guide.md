@@ -514,6 +514,8 @@ For a computer that starts nouPix by itself and plays without anyone at it (a sh
 - In that project, choose what plays: a scene per zone with **⋯ → Play when the project opens**, or a playlist with **Play on open**. Without one, each zone shows the layers it had when the project was last changed.
 - From a start-up script: `python3 noupix.py --project /path/to/show.noupix` opens that file instead (and `--background` runs it without a terminal).
 
+For an installation that runs unattended by a date schedule, with no editor, see [Player mode](player.md).
+
 ## Examples
 
 The `examples/` folder has files to try without building a layout (each is described in its [README](../examples/README.md)):

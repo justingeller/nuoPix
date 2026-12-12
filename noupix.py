@@ -1539,6 +1539,8 @@ class MediaHandler:
             return self.send_error(403, "Origin not allowed")
         q = urllib.parse.parse_qs(u.query)
         n = self.body_length()
+        if self.server.player and self.server.player_web.local_post(self, self.server.player, u.path, n):
+            return
         try:
             if u.path == "/media":   # a file added to a project
                 ext = media_ext(q.get("name", [""])[0])
@@ -1823,7 +1825,7 @@ def ui_build():
     """A fingerprint of the interface files (their names, sizes and times): a window that reconnects to a bridge
     serving other files than it runs (nouPix updated while that window stayed open) is told so and offered a reload."""
     h = hashlib.sha1()
-    for top in ("index.html", "remote.html", "css", "js"):
+    for top in ("index.html", "remote.html", "status.html", "css", "js"):
         p = os.path.join(HERE, top)
         files = [p] if os.path.isfile(p) else sorted(os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs)
         for fn in files:
@@ -1885,8 +1887,13 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             return self.websocket()
         if path == "/favicon.ico":
             return self.send_file(os.path.join(HERE, "icons", "noupix.ico"), "image/x-icon")
+        player = self.server.player
+        if player and path in ("/", "/index.html"):   # the page knows from its first line that it is the player
+            return self.send_page(os.path.join(HERE, "index.html"), b'<html lang="en">', b'<html lang="en" data-player>')
         if path in ("/", "/index.html"):
             return self.send_file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
+        if player and self.server.player_web.local_get(self, player, path, VERSION):
+            return
         m = STATIC.match(path)
         if m:
             return self.send_file(os.path.join(HERE, *path.lstrip("/").split("/")), STATIC_TYPES[m.group(1)])
@@ -1903,6 +1910,17 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
         if path.startswith("/media/"):
             return self.media_get(path[len("/media/"):])
         self.send_error(404)
+
+    def send_page(self, fn, old, new):
+        """An HTML page with one piece of it replaced"""
+        with open(fn, "rb") as f:
+            body = f.read().replace(old, new, 1)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
 
     def send_file(self, fn, ctype):
         try:
@@ -1938,7 +1956,8 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
 
         art = self.server.artnet
         ws = WebSocket(self.rfile, self.wfile, self.connection)
-        first = not self.server.seen_window   # the first window since the bridge started opens the startup project
+        player = self.server.player
+        first = not self.server.seen_window and not player   # the first window since the bridge started opens the startup project
         self.server.window_count(+1)
         on_node = lambda msg: ws.send_json(msg)
         art.listeners.add(on_node)
@@ -1951,6 +1970,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             "remote": self.server.remote.status(),
             "startup": self.server.startup.meta(),
             "platform": platform_info(),
+            "player": bool(player),
             **({"startupProject": self.server.startup.first()} if first and self.server.startup.first() else {}),
         })
 
@@ -1977,6 +1997,8 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 op, payload = ws.recv()
                 if op == 2:
                     art.frame_from(ws, payload)
+                elif op == 1 and player and self.player_message(art, ws, payload, player):
+                    pass
                 elif op == 1:
                     self.handle_message(art, ws, payload, self.server.remote, vin_message, self.server.startup)
         except (ConnectionError, OSError, ValueError):
@@ -1990,6 +2012,22 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 art.release(ws)
                 log("The nouPix window closed or disconnected while its output was on.")
             self.server.remote.host_gone(ws)
+
+    @staticmethod
+    def player_message(art, ws, payload, player):
+        """In Player mode: the page's messages about the show, and nothing that would change what drives the lights or
+        open remote control. True when there is nothing more to do."""
+        try:
+            msg = json.loads(payload.decode("utf-8"))
+        except ValueError:
+            return True
+        if not isinstance(msg, dict) or msg.get("t") in ("remote", "rout", "rhttp", "startup"):
+            return True
+        if msg.get("t") == "player":
+            player.message(ws, msg)
+            return True
+        # every window asks to send, again and again: the one that does keeps it until it is gone
+        return msg.get("t") == "output" and bool(msg.get("on")) and art.owner is not None and art.owner.alive
 
     @staticmethod
     def handle_message(art, ws, payload, remote=None, vin=None, startup=None):
@@ -2054,6 +2092,7 @@ class Server(http.server.ThreadingHTTPServer):
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
+        self.player = self.player_web = None   # Player mode (player.py)
         self.windows, self.seen_window, self.windows_changed = 0, False, time.monotonic()
         self.windows_lock = threading.Lock()
 
@@ -2467,6 +2506,19 @@ def process_alive(pid):
         return True
 
 
+def keep_window_open(server, open_ui):
+    """Player mode without the desktop app: a window that closed or crashed is opened again."""
+    while True:
+        time.sleep(1.0)
+        with server.windows_lock:
+            gone, idle = server.windows <= 0, time.monotonic() - server.windows_changed
+        if gone and idle > 30:
+            log("No nouPix window: opening one.")
+            with server.windows_lock:
+                server.windows_changed = time.monotonic()
+            open_ui()
+
+
 def quit_when_closed(server):
     while True:
         time.sleep(1.0)
@@ -2525,10 +2577,12 @@ def profile_dir():
         return old
 
 
-def open_window(exe, url):
+def open_window(exe, url, kiosk=False):
     profile = profile_dir()
     os.makedirs(profile, exist_ok=True)
     args = [exe, "--app=" + url, "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check"] + KEEP_RUNNING
+    if kiosk:   # full screen, and no question about the last time it was cut off by a power failure
+        args += ["--kiosk", "--hide-crash-restore-bubble", "--autoplay-policy=no-user-gesture-required"]
     kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if os.name == "nt":  # keep the browser open when this console window closes or gets Ctrl+C
         kw["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -2551,6 +2605,9 @@ def main():
     ap.add_argument("--embedded", action="store_true", help="run inside the desktop app: no window, prints 'READY <address>' "
                     "once listening, and stops when its input closes (when the app quits)")
     ap.add_argument("--project", help="a .noupix project to open when the first window opens (instead of the one chosen in Settings)")
+    ap.add_argument("--player", metavar="FOLDER", help="Player mode, for a permanent installation: plays the show in this folder by its "
+                    "schedule.csv, with no editor (docs/player.md)")
+    ap.add_argument("--status-port", type=int, default=REMOTE_PORT, help="with --player: the status page's port on the network (default %d, 0 for none)" % REMOTE_PORT)
     ap.add_argument("--ndi-lib", help="the NDI library to use (found automatically where NDI Tools installs it)")
     ap.add_argument("--omt-lib", help="the OMT library, libomt (looked for in ~/.noupix/omt, next to nouPix, and the usual places)")
     ap.add_argument("--omt-helper", action="store_true", help=argparse.SUPPRESS)   # OMT's own process (OmtProcess)
@@ -2561,6 +2618,8 @@ def main():
         return
     if args.embedded:
         args.no_browser, args.background = True, False
+    if args.player and args.background:
+        sys.exit("--player runs until it is stopped: use it without --background.")
     background = args.background
     if background and not args.no_browser and show_running_copy(args):
         return
@@ -2579,6 +2638,19 @@ def main():
             sys.exit(1)
     else:
         run(args, background)
+
+
+def start_player(server, art, args):
+    """Player mode: the folder's show and schedule in charge, and the status page on the network."""
+    import player
+    server.player_web = player
+    server.player = p = player.Player(args.player, art, MediaHandler.package_read, log)
+    if args.status_port:
+        player.status_server(p, args.status_port, Handler, LanServer, STATIC_TYPES, HERE, VERSION,
+                             lambda port: ["http://%s:%d/" % (ip, port) for ip in local_ips() if not ip.startswith("127.")])
+    else:
+        p.status_error = None
+    threading.Thread(target=p.run, daemon=True).start()
 
 
 def show_running_copy(args):
@@ -2616,7 +2688,9 @@ def run(args, background):
     server.artnet = art
     server.remote = Remote()
     server.vin = VideoIn(args.ndi_lib, args.omt_lib)
-    server.startup = Startup(args.project)
+    server.startup = Startup(None if args.player else args.project)
+    if args.player:
+        start_player(server, art, args)
     url = "http://%s:%d/" % (shown_host(args), server.server_address[1])
 
     exe = None if args.no_browser or args.default_browser else (args.browser_path or find_browser())
@@ -2634,6 +2708,8 @@ def run(args, background):
     else:
         print("  Discovery   off - %s" % art.discovery_note)
     print("  This PC     %s" % ", ".join(local_ips()))
+    if args.player:
+        print("  Player      %s" % server.player.folder)
     if args.embedded:
         print("  Stops       when the nouPix app quits")
     elif background and not args.no_browser:
@@ -2645,7 +2721,7 @@ def run(args, background):
     def open_ui():
         if exe:
             try:
-                return open_window(exe, url)
+                return open_window(exe, url, kiosk=bool(args.player))
             except OSError as e:
                 log("Could not start %s (%s). Opening the default browser instead." % (exe, e.strerror or e))
         webbrowser.open(url)
@@ -2656,7 +2732,9 @@ def run(args, background):
             threading.Thread(target=stop_when_parent_ends, args=(server, args.parent_pid), daemon=True).start()
     if not args.no_browser:
         threading.Timer(0.6, open_ui).start()
-        if background:
+        if args.player:
+            threading.Thread(target=keep_window_open, args=(server, open_ui), daemon=True).start()
+        elif background:
             threading.Thread(target=quit_when_closed, args=(server,), daemon=True).start()
     try:
         server.serve_forever(poll_interval=0.25)

@@ -80,6 +80,7 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 - **[Getting started guide (PDF)](docs/nouPix-getting-started.pdf):** from an empty project to a running show, step by step, with pictures.
 - **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
 - **[User guide](docs/user-guide.md):** everything nouPix does, in detail.
+- **[Player mode](docs/player.md):** permanent installations that run by themselves, on a date schedule.
 - To see it working first: **Project ▾ → Load demo layout**, or open one of the [examples](examples/).
 
 ## For developers

@@ -203,7 +203,7 @@ function tick() {
   sizeContent();
   if (ui.outputMode === 'content' || ui.showContent) try { renderContent(); } catch (e) { report('content', e); }
   if (ui.outputMode !== 'content') testPattern(ui.outputMode);
-  try { updateThumbs(); } catch (e) { report('thumbnails', e); }
+  if (!PLAYER) try { updateThumbs(); } catch (e) { report('thumbnails', e); }
   if (now - mediaChecked > 1000) { mediaChecked = now; syncMedia(); syncStreams(); }
   try { videoTick(); } catch (e) { report('video', e); }
   buildOutput();
@@ -275,7 +275,7 @@ function connectBridge() {
   ws.onmessage = ev => {
     if (typeof ev.data !== 'string') { streamFrame(ev.data); return; }   // a frame of an NDI or OMT stream (streams.js)
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-    if (m.t === 'hello') { bridge.hello = m; if (usesDdp()) markPatch(); showVersion(m.version, m.build); (m.nodes || []).forEach(n => bridge.nodes.set(n.ip + '#' + n.bindIndex, n)); updateBridgeUI(); updateDiscoveryUI(); remoteHello(m.remote); if (m.startupProject) openStartupProject(m.startupProject); }
+    if (m.t === 'hello') { bridge.hello = m; if (usesDdp()) markPatch(); showVersion(m.version, m.build); (m.nodes || []).forEach(n => bridge.nodes.set(n.ip + '#' + n.bindIndex, n)); updateBridgeUI(); updateDiscoveryUI(); if (PLAYER) playerHello(); else remoteHello(m.remote); if (m.startupProject) openStartupProject(m.startupProject); }
     else if (m.t === 'stats') { bridge.stats = m; updateBridgeUI(); }
     else if (m.t === 'node') { bridge.nodes.set(m.node.ip + '#' + m.node.bindIndex, m.node); updateDiscoveryUI(); }
     else if (m.t === 'nodegone') { (m.keys || []).forEach(k => bridge.nodes.delete(k)); updateDiscoveryUI(); }
@@ -286,6 +286,7 @@ function connectBridge() {
     }
     else if (m.t === 'error') { toast(m.msg, 'warn'); }
     else if (m.t === 'vin') streamMessage(m);
+    else if (m.t === 'player') playerMessage(m);
     else if (m.t === 'takeover' && ui.outputOn) { ui.outputOn = false; keepAwake(false); updateBridgeUI(); toast(`${outName()} was switched on in another nouPix window, so this window stopped sending.`, 'warn'); }
     else remoteHostMessage(m);
   };

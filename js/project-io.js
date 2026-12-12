@@ -376,7 +376,7 @@ function redo() { if (hist.idx < hist.stack.length - 1) { hist.idx++; restore(hi
 // under its own key and written only when it changes, not with every edit or scene change.
 let saveWarned = false, guideKept;
 const saveSoon = debounce(() => {
-  if (REMOTE_CLIENT) return;   // on a device the project belongs to the main computer
+  if (REMOTE_CLIENT || PLAYER) return;   // on a device the project belongs to the main computer; the player keeps nothing
   const g = project.guide && project.guide.src ? project.guide : null;
   if ((g && g.src) !== guideKept) {
     guideKept = g && g.src;
@@ -470,7 +470,7 @@ async function saveProjectFile(as = false) {
 }
 // With autosave on, a change reaches the file a moment after the last one; quietly, and only once it may be written
 const autosaveFile = debounce(() => {
-  if (!ui.autosave || REMOTE_CLIENT) return;
+  if (!ui.autosave || REMOTE_CLIENT || PLAYER) return;
   if (projectFile) writeProjectFile(projectFile, false).catch(() => {});
   else if (projectPath && bridge.connected) writeProjectPath(true).catch(() => {});
 }, 1500);
@@ -562,6 +562,7 @@ async function openPackage(file) {
 // app passes on (desktop/main.js). The bridge reads it.
 let openedByPath = false;
 async function openPath(path) {
+  if (PLAYER) return;   // the player plays its own show only
   openedByPath = true;
   const name = String(path).split(/[\\/]/).pop();
   try {

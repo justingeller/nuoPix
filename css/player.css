@@ -1,0 +1,41 @@
+/* nouPix · css/player.css: Player mode. The status view, on the player's own screen and on a phone (status.html), and
+   the interface hidden under it. Always black: it runs unattended, often in the dark. */
+.pv, .pv-body {
+  --bg0: #000000; --bg1: #0a0a0a; --line2: #2c2c2c; --line3: #3a3a3a;
+  --text: #f0f0f0; --text2: #bdbdbd; --muted: #8e8e8e; --live: #ffffff; --warn: #ff7a1a; --danger: #ff3b3b;
+  --ui: "Saira", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --label: "Chakra Petch", "Saira", system-ui, sans-serif;
+  color-scheme: dark;
+}
+.pv-body { margin: 0; background: var(--bg0); }
+.pv { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 22px 28px;
+  display: flex; flex-direction: column; justify-content: center; gap: 26px; background: var(--bg0); color: var(--text); font: 300 16px/1.4 var(--ui); }
+.pv-name { margin: 0; color: var(--text2); font: 300 16px/1.3 var(--ui); overflow-wrap: anywhere; }
+.pv-part { border-left: 2px solid var(--line2); padding-left: 14px; }
+.pv-label { margin: 0; color: var(--muted); font: 500 12px/1.3 var(--label); letter-spacing: .08em; text-transform: uppercase; }
+.pv-val { font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
+.pv-now .pv-val { font-size: 40px; line-height: 1.15; }
+.pv-sub { color: var(--text2); }
+.pv[data-level="ok"] .pv-out { border-color: var(--live); }
+.pv[data-level="warn"] .pv-out { border-color: var(--warn); }
+.pv[data-level="bad"] .pv-out { border-color: var(--danger); }
+.pv-problems { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pv-problems:empty { display: none; }
+.pv-problems li { color: var(--warn); overflow-wrap: anywhere; }
+.pv[data-level="bad"] .pv-problems li { color: var(--danger); }
+
+/* the player's own window */
+[data-player] body { background: #000000; overflow: auto; }
+[data-player] #app, [data-player] .toasts { display: none !important; }
+.pv-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.pv button { padding: 8px 14px; border: 1px solid var(--line2); border-radius: 0; background: var(--bg1); color: var(--text); font: 500 13px/1.3 var(--label); cursor: pointer; }
+.pv button:hover, .pv button:focus-visible { border-color: var(--text2); outline: none; }
+.pv button:disabled { color: var(--muted); cursor: default; }
+.pv-import { display: grid; gap: 12px; }
+.pv-import p { margin: 0; color: var(--text2); }
+.pv-import .bad { color: var(--danger); }
+.pv-import .warn { color: var(--warn); }
+.pv-nights { max-height: 300px; overflow: auto; border: 1px solid var(--line2); }
+.pv-nights table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pv-nights td { padding: 4px 10px; border-bottom: 1px solid var(--line2); }
+.pv-nights td:first-child, .pv-nights td:last-child { color: var(--text2); white-space: nowrap; }

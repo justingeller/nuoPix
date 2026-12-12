@@ -146,6 +146,8 @@ SUITES = [   # name, function, part of --quick
     ("tlkeys", simple("test_timeline_keys.py", 8262, 300), True),
     ("tlmore", simple("test_timeline_more.py", 8264, 300), True),
     ("startup", simple("test_startup.py", 8216, 300), True),
+    ("schedule", simple("test_schedule.py", 0, 60), True),
+    ("player", simple("test_player.py", 8280, 300), True),
     ("media", simple("test_media.py", 8218, 400), True),
     ("stability", simple("test_stability.py", 8210, 900, ("5",)), False),
     ("profile", last_line("test_profile_move.py", [], 60, lambda l: "ALL PASS" in l), True),

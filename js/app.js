@@ -20,13 +20,14 @@ function showVersion(v, build) {
     if (!showVersion.build) showVersion.build = build;
     else if (build !== showVersion.build && !showVersion.told) {
       showVersion.told = true;
+      if (PLAYER) { reloadPage(); return; }   // nobody is there to answer
       confirmBox('nouPix was updated', 'The bridge now serves a newer interface than this window runs, so some parts may look wrong. Reload to use the new version: the project is kept.', 'Reload', reloadPage);
     }
   }
   $('.brand').title = v ? 'nouPix ' + v : 'nouPix';
   // once the version running is known, a look for a newer one a little later, every time nouPix starts; then once a
   // day while it keeps running (a show computer may never be restarted)
-  if (v && !REMOTE_CLIENT && !showVersion.looked) {
+  if (v && !REMOTE_CLIENT && !PLAYER && !showVersion.looked) {
     showVersion.looked = true;
     setTimeout(() => checkUpdates(false, true), 4000);
     setInterval(() => checkUpdates(false), 3600e3);
@@ -34,7 +35,7 @@ function showVersion(v, build) {
 }
 // A reload asked for (the interface updated under this page): the project kept first, and no question on leaving
 function reloadPage() {
-  if (!REMOTE_CLIENT) store.set('noupix.project', serialize(false));
+  if (!REMOTE_CLIENT && !PLAYER) store.set('noupix.project', serialize(false));
   reloadPage.now = true;
   location.reload();
 }
@@ -379,9 +380,9 @@ function initUI() {
     else if (mediaKindOf(f)) { mediaTarget = null; addMediaFile(f); }
     else toast(`${f.name}: nouPix opens projects (.noupix), shaders (.fs), SVG layouts, videos and images. ${MEDIA_FORMATS}`, 'warn');
   });
-  window.addEventListener('keydown', onKey);
+  if (!PLAYER) window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; cv.style.cursor = ''; } });
-  window.addEventListener('beforeunload', e => { if (ui.outputOn && !reloadPage.now) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (ui.outputOn && !reloadPage.now && !PLAYER) { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('pagehide', () => { if (ui.outputOn) sendFrame(true); });
 }
 function toggleBlackout() {
@@ -456,6 +457,7 @@ function onKey(e) {
 // - in the gap after an output frame, not just before the next one is due.
 let stageDirty = true, drawnFrame = -1, drawCost = 0, drawnAt = 0;
 function frameLoop(now) {
+  if (PLAYER) return;   // the player shows its status only (js/status.js)
   requestAnimationFrame(frameLoop);
   if (!project) return;
   try {
@@ -488,8 +490,8 @@ const redrawStage = () => { stageDirty = true; };
 function boot() {
   carryOverStorage();
   initUI();
-  const saved = REMOTE_CLIENT ? null : store.get('noupix.project', null);   // a device gets the project from the main computer
-  let p = REMOTE_CLIENT ? blankProject('Connecting…') : null;
+  const saved = REMOTE_CLIENT || PLAYER ? null : store.get('noupix.project', null);   // a device gets the project from the main computer
+  let p = REMOTE_CLIENT || PLAYER ? blankProject('Connecting…') : null;   // the player is dark until its show is there
   if (saved && Array.isArray(saved.fixtures)) p = saved;
   if (p && p.guide && !p.guide.src) { // the guide image is saved on its own (see saveSoon)
     const g = store.get('noupix.guide', null);
@@ -505,7 +507,8 @@ function boot() {
   setTool('select');
   connectBridge();
   remoteOverlay(); updateRemoteUI();
-  if (ui.midiOn && !REMOTE_CLIENT) startMidi();
+  if (ui.midiOn && !REMOTE_CLIENT && !PLAYER) startMidi();
+  if (PLAYER) initPlayer();
   initTempo();
   new ResizeObserver(() => { resizeView(); redrawStage(); }).observe(stageEl);
   // The X-Fader and the zones' levels change only the content, which the stage follows each output frame anyway:
