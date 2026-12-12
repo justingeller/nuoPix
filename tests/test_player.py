@@ -56,6 +56,12 @@ def lights():
     d = node.last(0)
     return (d[0:3].hex(), d[12:15].hex()) if d and len(d) >= 24 else None
 near = lambda a, b: bool(a) and all(abs(int(x[i:i + 2], 16) - int(y[i:i + 2], 16)) <= 3 for x, y in zip(a, b) for i in (0, 2, 4))
+# the picture of the lights on the player's screen: the colours in the middle of its dots (its brightest), and how many points
+PIC = """(() => { const c = document.querySelector('.pv-lights'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = {}; let top = 0, all = 0;
+  for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i] + d[i + 1] + d[i + 2]);
+  for (let i = 0; i < d.length; i += 4) if (top && d[i] + d[i + 1] + d[i + 2] === top) { const k = [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join(''); n[k] = 1; all++; }
+  return [Object.keys(n), all]; })()"""
+pic = lambda pg: pg.evaluate(PIC)
 shows = lambda l, r, t=10.0: bool(wait(lambda: near(lights(), (l, r)), t))
 b = None
 def start(): return start_bridge(PORT, ("--player", folder, "--status-port", str(LAN)))
@@ -85,6 +91,7 @@ try:
         set_clock("2026-12-13T00:29:57")
         check("past midnight it is still the evening before's", near(lights(), ("ff0000", "00ff00")))
         check("off at 00:30: black, still sent", shows("000000", "000000", 12) and (lambda t: (time.sleep(1), node.count(t, time.time()))[1] > 5)(time.time()) and status()["output"]["sending"], lights())
+        check("off: the picture shows the fixtures, faint and grey", wait(lambda: pic(pg)[0] == ["222222"] and pic(pg)[1] > 50), pic(pg))
         check("logged as the schedule's", wait(lambda: logged()[-1]["to"] == "OFF") and logged()[-1]["reason"] in ("schedule", "clock changed"), logged()[-1])
         set_clock("2027-01-05T16:29:57"); time.sleep(1)
         check("on at 16:30 by itself: Warm White on both, by a name in other letters", shows("ff8000", "ff8000", 12) and logged()[-1]["reason"] == "schedule", (lights(), logged()[-1]))
@@ -156,6 +163,10 @@ try:
         check("an empty folder: dark, saying what is missing", status()["level"] == "bad" and any("show.noupix" in x for x in status()["problems"]) and any("schedule.csv" in x for x in status()["problems"]), status())
         put(RULES); put(show, "Harbour Hall.noupix")
         check("its files arriving late (a disk that mounts late) start it, whatever the show's name", shows("ff8000", "ff8000", 15), (lights(), status()))
+        check("the picture of the lights: their colours, and fixtures only", wait(lambda: pic(pg)[0] == ["ff8000"]), pic(pg))
+        pg.click("text=Edit schedule"); pg.wait_for_selector("#schedule h1"); check("the schedule editor covers it", not pg.locator(".pv-lights").is_visible())
+        pg.keyboard.press("Escape"); pg.wait_for_selector(".pv-lights"); pg.set_viewport_size({"width": 800, "height": 900}); time.sleep(0.5)
+        check("a narrow window has it above the status", pg.evaluate("document.querySelector('.pv-lights').getBoundingClientRect().bottom <= document.querySelector('.pv-name').getBoundingClientRect().top") and pic(pg)[0] == ["ff8000"])
 
         # Quit player, and the editor started on the same address under a window left open
         pg.click("text=Quit player"); time.sleep(0.5)

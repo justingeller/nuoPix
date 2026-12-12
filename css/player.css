@@ -27,6 +27,13 @@
 /* the player's own window */
 [data-player] body { background: #000000; overflow: auto; }
 [data-player] #app, [data-player] .toasts { display: none !important; }
+/* the lights as they are now: beside the status, or above it on a narrow window */
+#playerView { --pv-side: 460px; width: var(--pv-side); max-width: none; margin: 0 0 0 auto; }
+.pv-lights { position: fixed; left: 0; top: 0; width: calc(100vw - var(--pv-side)); height: 100vh; }
+@media (max-width: 1000px) {
+  #playerView { width: auto; max-width: 560px; margin: 0 auto; }
+  .pv-lights { position: static; flex: none; width: 100%; height: 40vh; }
+}
 .pv-tools { display: flex; flex-wrap: wrap; gap: 10px; }
 .pv button { padding: 8px 14px; border: 1px solid var(--line2); border-radius: 0; background: var(--bg1); color: var(--text); font: 500 13px/1.3 var(--label); cursor: pointer; }
 .pv button:hover, .pv button:focus-visible { border-color: var(--text2); outline: none; }

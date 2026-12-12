@@ -61,6 +61,7 @@ function initPlayer() {
   const root = h('main', { id: 'playerView' });
   document.body.append(root);
   statusView(root);
+  playerLights(root);
   const file = h('input', { type: 'file', accept: '.csv,text/csv', hidden: true });
   const box = h('div', { class: 'pv-import', hidden: true });
   // Quitting asks first, here in the page: a window.confirm would stop the output
@@ -75,6 +76,78 @@ function initPlayer() {
   // a file dropped on the window doesn't open in the show's place
   for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
   setInterval(playerReport, 5000);
+}
+// The lights as they are now, beside the status: every fixture's pixels in the colours they get (as on the editor's
+// stage), all of them fitted in the space. Which points of the picture each pixel lights, and how much, is worked out
+// once for a layout and size, so a drawing only fills colours in: canvas shapes are drawn after the script is done,
+// where their cost can't be seen, and thousands of them stalled the output. The output comes first: at most 30
+// drawings a second, and fewer, down to one, while frames go out slower than the show asks.
+const LIGHTS_AREA = 5e5, LIGHTS_POINTS = 1.5e6;   // the picture's points, and how many are lit in all, at most
+function playerLights(root) {
+  const c = h('canvas', { class: 'pv-lights', role: 'img', 'aria-label': 'The lights as they are now' }), g = c.getContext('2d', { willReadFrequently: true });
+  root.prepend(c);
+  let map = null, at = 0, frame = -1, gap = 33, seen = null;
+  // { key, img, runs: per fixture, for each pixel where its points start (first), their place (to) and strength (much) }
+  const layout = (key, W, H, scale) => {
+    const fx = project.fixtures.filter(f => f._n && f._disp), w = Math.max(1, Math.round(W * scale)), hh = Math.max(1, Math.round(H * scale));
+    const m = { key, w, h: hh, img: g.createImageData(w, hh), runs: [] };
+    if (!fx.length) return m;
+    const b = fx.map(fixtureBounds), min = k => b.reduce((v, q) => Math.min(v, q[k]), Infinity), max = k => b.reduce((v, q) => Math.max(v, q[k]), -Infinity);
+    const x0 = min('x0'), y0 = min('y0'), x1 = max('x1'), y1 = max('y1'), pad = Math.min(w, hh) * 0.08;
+    const z = Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (hh - 2 * pad) / Math.max(1, y1 - y0)), ox = (w - (x0 + x1) * z) / 2, oy = (hh - (y0 + y1) * z) / 2;
+    let points = 0;
+    for (const f of fx) {
+      const r = clamp(f._pitch * z * 0.36, 0.6, pad * 0.45), far = r * 2.1 + 0.5, first = new Uint32Array(f._n + 1), to = [], much = [];
+      for (let i = 0; i < f._n; i++) {
+        const x = f._pts[2 * i] * z + ox, y = f._pts[2 * i + 1] * z + oy;
+        first[i] = to.length;
+        for (let py = Math.max(0, Math.floor(y - far)); py <= Math.min(hh - 1, y + far); py++) for (let px = Math.max(0, Math.floor(x - far)); px <= Math.min(w - 1, x + far); px++) {
+          const d = Math.hypot(px + 0.5 - x, py + 0.5 - y), dot = clamp(r + 0.5 - d, 0, 1), glow = d < far ? 0.3 * (1 - d / far) ** 2 : 0, v = Math.max(dot, glow);
+          if (v > 0.01) { to.push((py * w + px) * 4); much.push(v); }
+        }
+        if ((points += to.length - first[i]) > LIGHTS_POINTS && scale > 0.1) return layout(key, W, H, scale * 0.7);   // smaller, then
+      }
+      first[f._n] = to.length;
+      m.runs.push({ f, first, to: Uint32Array.from(to), much: Float32Array.from(much) });
+    }
+    return m;
+  };
+  const paint = (W, H) => {
+    const key = `${geomVersion} ${W} ${H}`;
+    if (!map || map.key !== key) { map = layout(key, W, H, Math.min(devicePixelRatio, Math.sqrt(LIGHTS_AREA / (W * H)))); c.width = map.w; c.height = map.h; }
+    const px = map.img.data;
+    new Uint32Array(px.buffer).fill(0);
+    for (const { f, first, to, much } of map.runs) {
+      const D = f._disp;
+      for (let i = 0; i < f._n; i++) {
+        const lit = D[3 * i] + D[3 * i + 1] + D[3 * i + 2] > 6;   // a dark one stays just visible, grey
+        const R = lit ? D[3 * i] : 34, G = lit ? D[3 * i + 1] : 34, B = lit ? D[3 * i + 2] : 34;
+        for (let k = first[i], end = first[i + 1]; k < end; k++) {
+          const o = to[k], v = much[k];
+          if (!lit && v <= 0.3) continue;   // and have no glow
+          const a = R * v, e = G * v, u = B * v;
+          if (a > px[o]) px[o] = a;
+          if (e > px[o + 1]) px[o + 1] = e;
+          if (u > px[o + 2]) px[o + 2] = u;
+          px[o + 3] = 255;
+        }
+      }
+    }
+    g.putImageData(map.img, 0, 0);
+  };
+  const draw = now => {
+    requestAnimationFrame(draw);
+    if (!seen || now - seen.t > 1000) {   // a second on: did the frames go out as fast as asked?
+      if (seen) gap = clamp((frameIndex - seen.n) * tickPeriod / (now - seen.t) < 0.9 ? gap * 2 : gap * 0.9, 33, 1000);
+      seen = { t: now, n: frameIndex };
+    }
+    if (!player.show || frame === frameIndex || now - at < gap - 4 || geomDirty) return;
+    const W = c.clientWidth, H = c.clientHeight;
+    if (!W || !H) return;   // the schedule editor is open over it
+    at = now; frame = frameIndex;
+    try { paint(W, H); } catch (e) { report('the picture of the lights', e); }
+  };
+  requestAnimationFrame(draw);
 }
 // The program stops and the window closes. Where the browser keeps the window, a plain page takes this one's place: left
 // as it is, it would connect to the next nouPix started on this address and send to its lights.

@@ -17,6 +17,8 @@ It isn't in the nouPix downloads on GitHub. Build the app from this repository (
 
 5. Press **Edit schedule** and choose what plays every night. Until there is a schedule, the lights stay off.
 
+The player's screen shows your fixtures live, in the colours they get. When the schedule has them off, they show as faint grey dots. The picture never holds the lights up: on a slow computer it updates less often instead.
+
 To change the show, replace its file and start the player again. The player never writes to it. To get out, press **Quit player** on its screen. Run from the source, the player opens its window again when you only close it. Don't run the normal nouPix at the same time: both would send to the lights.
 
 | Option | What it does |
