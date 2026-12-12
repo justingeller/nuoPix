@@ -33,6 +33,10 @@ A preset is one look for the whole installation. Preset `Holiday` plays the scen
 
 `OFF` fades every zone to black and keeps sending black, so controllers don't hold the last frame.
 
+### Recordings
+
+A weak computer can play recordings instead of drawing. Put a recording named `Holiday` in a folder named `recordings` inside the player's folder, and it plays whenever the schedule asks for `Holiday`. The schedule stays as it is, and presets without a recording play live. [Recording](recording.md) says how to make them.
+
 ## The schedule
 
 **Edit schedule**, on the player's own screen, has everything:
@@ -85,7 +89,7 @@ The line beside Output is white when all is well, orange for something to look a
 
 ## The log
 
-`logs/presets-<year>.csv` gets a line for every preset change: the time with its offset from UTC, the preset before and after, the rule, and the reason (`start`, `schedule`, `schedule edited` or `clock changed`). Technical messages are in `.noupix/noupix.log` in your home folder, from the last start only.
+`logs/presets-<year>.csv` gets a line for every preset change: the time with its offset from UTC, the preset before and after, the rule, and the reason (`start`, `schedule`, `schedule edited`, `clock changed`, `recordings changed` or `recording stopped`). Technical messages are in `.noupix/noupix.log` in your home folder, from the last start only.
 
 ## Start with the computer
 

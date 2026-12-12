@@ -28,6 +28,8 @@ import socket
 import threading
 import time
 
+import recording
+
 COLUMNS = ["rule", "start", "end", "preset", "on", "off", "note"]
 OFF = "OFF"
 NIGHTS = 30             # how many nights an import shows before it replaces the schedule
@@ -429,6 +431,7 @@ class Player:
         self.lock = threading.RLock()
         self.windows = set()       # the pages that asked for the show
         self.show = self.show_key = None
+        self.chose_for = None
         self.show_error, self.show_tried = "The show has not been read yet.", -1e9
         self.schedule, self.schedule_errors, self.schedule_stamp = None, [], None
         self.want, self.why, self.reason, self.seq = None, "", "start", 0
@@ -443,6 +446,11 @@ class Player:
         self.status_error = "The status page has not started yet."
         self.status_port = 0
         self.quit = None           # stops the program; the bridge sets it (noupix.py)
+        # recordings (recording.py): one named as a preset plays in its place, by the bridge itself
+        self.shelf = recording.Shelf(self.path("recordings"), log)
+        self.playback = art.playback = recording.Playback(art, self.picture, log)
+        self.rec = self.rec_name = None
+        self.broken, self.stale = set(), False
 
     def path(self, *names):
         return os.path.join(self.folder, *names)
@@ -487,7 +495,14 @@ class Player:
         self.tell(self.show_message())
 
     def show_presets(self):
-        """The names a schedule can use: every zone's scenes, and its playlists with something in them."""
+        """The names a schedule can use: the show's, and the recordings'"""
+        seen = {}
+        for n in self.show_scenes() + self.shelf.names():
+            seen.setdefault(n.lower(), n)
+        return list(seen.values())
+
+    def show_scenes(self):
+        """Every zone's scenes, and its playlists with something in them"""
         names = []
         for z in (self.show or {}).get("zones") or []:
             if isinstance(z, dict):
@@ -629,11 +644,62 @@ class Player:
             now = wall_time(ts)
             want, why = self.schedule.at(now) if self.schedule else (OFF, "No schedule")
             self.why = why
-            if want != self.want:
-                self.reason = "start" if self.want is None else "schedule edited" if edited else "clock changed" if jumped else "schedule"
-                self.want, self.seq = want, self.seq + 1
-                self.tell(self.play_message())
+            shelf, failed = self.shelf.look(), self.playback.error
+            if failed:   # it can't be read: the preset plays live until the file is another one
+                self.broken.add((failed, self.shelf.files.get(failed, (None,))[0]))
+                self.playback.error = self.rec = None
+            if want != self.want or shelf or failed or self.show_key != self.chose_for:
+                if want != self.want:
+                    self.reason = "start" if self.want is None else "schedule edited" if edited else "clock changed" if jumped else "schedule"
+                elif failed:
+                    self.reason = "recording stopped"
+                elif shelf:
+                    self.reason = "recordings changed"
+                changed, self.want, self.chose_for = want != self.want, want, self.show_key
+                self.choose(changed)
             self.measure(mono)
+
+    def recorded(self, name):
+        r = self.shelf.get(name)
+        return r if r and (r.fn, self.shelf.files[r.fn][0]) not in self.broken else None
+
+    def choose(self, changed):
+        """The preset wanted: its recording if there is one, else live in the window. One that is in neither: the
+        default's. Off after a recording is the bridge's too, so the lights go dark with no window there."""
+        want, missing, rec, dark = self.want, None, None, False
+        if want == OFF:
+            rec, dark = self.rec or (next((r for _, r in self.shelf.files.values()), None) if not self.live_windows() else None), True
+            if rec and rec.fn not in self.shelf.files:
+                rec = None
+        else:
+            rec = self.recorded(want)
+            if not rec and self.show and want.lower() not in {n.lower() for n in self.show_scenes()}:
+                fallback = self.schedule.default.preset if self.schedule else OFF
+                rec = self.recorded(fallback) if fallback != OFF else None
+                if rec:
+                    want, missing = fallback, self.want
+        name = (want, dark) if rec else None
+        if not changed and rec is self.rec and name == self.rec_name:
+            return
+        was, self.rec, self.rec_name = self.rec, rec, name
+        self.seq += 1
+        if rec or was:
+            self.playback.play(rec, dark)
+        self.tell(self.map_message())
+        self.tell(self.play_message())
+        if rec:
+            self.stale = False
+            self.played(want, missing)
+
+    def map_message(self):
+        """What the window needs to show a recording: where each fixture's pixels are in a frame"""
+        r = self.rec
+        return {"t": "player", "op": "recording", "patch": r.header.get("patch"), "fixtures": r.header.get("fixtures")} if r else {"t": "player", "op": "recording", "fixtures": None}
+
+    def picture(self, raw):
+        for w in list(self.windows):
+            if w.alive:
+                w.send(b"NPXR" + raw, 2)
 
     def measure(self, mono):
         frames, errors = self.art.frames, self.art.errors
@@ -673,7 +739,7 @@ class Player:
 
     def play_message(self):
         fallback = self.schedule.default.preset if self.schedule else OFF
-        return {"t": "player", "op": "play", "seq": self.seq, "preset": self.want, "fallback": fallback}
+        return {"t": "player", "op": "play", "seq": self.seq, "preset": self.want, "fallback": fallback, "recorded": bool(self.rec)}
 
     def message(self, ws, msg):
         op = msg.get("op")
@@ -683,13 +749,14 @@ class Player:
                 if self.show and msg.get("have") != self.show_key:
                     ws.send_json(self.show_message())
                 if self.want is not None:
+                    ws.send_json(self.map_message())
                     ws.send_json(self.play_message())
-            elif op == "playing" and msg.get("seq") == self.seq:
+            elif op == "playing" and msg.get("seq") == self.seq and not self.rec:
                 self.played(str(msg.get("playing")), str(msg["missing"]) if msg.get("missing") else None)
             elif op == "report":
                 gone = msg.get("media")
                 self.media_gone = [str(n) for n in gone[:20]] if isinstance(gone, list) else []
-                self.no_gpu = msg.get("gpu") is False
+                self.no_gpu, self.stale = msg.get("gpu") is False, msg.get("stale") is True
 
     def played(self, playing, missing):
         if (playing, missing) == (self.playing, self.missing):
@@ -729,14 +796,22 @@ class Player:
             sending = self.frames_at is not None and mono - self.frames_at < 3
             bad, warn = [], []
             if self.show_error:
-                bad.append(self.show_error)
+                (warn if self.rec else bad).append(self.show_error)
             if not self.schedule:
                 bad.append("No schedule can be used, so the lights stay off.")
             elif self.schedule_errors:
                 warn.append("The last good schedule is running, because schedule.csv can't be used.")
             warn += self.schedule_errors[:5]
             if not self.live_windows():
-                bad.append("The nouPix window is not connected.")
+                if self.rec:
+                    warn.append("The nouPix window is not connected. Recordings play without it.")
+                else:
+                    bad.append("The nouPix window is not connected.")
+            elif self.rec and not sending:
+                bad.append("No frames are going out.")
+            elif self.rec:
+                if self.stale:
+                    warn.append("The show's patch or layout changed since “%s” was recorded. Record it again." % self.rec.name)
             elif self.no_gpu:
                 bad.append("This computer's graphics can't draw the show (no WebGL).")
             elif self.show and not sending:
@@ -749,13 +824,16 @@ class Player:
                     warn.append("Not in the show: %s." % ", ".join(lost))
             if mono - self.errors_at < 60:
                 warn.append("Some packets could not be sent: %s" % (self.art.last_error or "unknown error"))
+            warn += self.shelf.errors()
+            if self.broken:
+                warn.append("Can't be read, so it plays live: %s." % ", ".join(os.path.basename(fn) for fn, _ in self.broken))
             if self.media_gone:
                 warn.append("Media missing: %s." % ", ".join(self.media_gone))
             warn += [e for e in (self.log_error, self.status_error) if e]
             nxt = self.next_change(now)
             return {
                 "version": version, "show": (self.show or {}).get("name") or "", "now": now.isoformat(timespec="seconds"),
-                "preset": self.playing, "why": self.why, "since": self.since.isoformat(timespec="seconds") if self.since else None,
+                "preset": self.playing, "why": self.why, "recorded": bool(self.rec and not self.playback.dark), "since": self.since.isoformat(timespec="seconds") if self.since else None,
                 "next": {"at": nxt[0].isoformat(timespec="seconds"), "preset": nxt[1]} if nxt else None,
                 "output": {"sending": sending, "fps": round(self.fps, 1) if sending else 0},
                 "level": "bad" if bad else "warn" if warn else "ok", "problems": bad + warn,

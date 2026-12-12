@@ -284,6 +284,7 @@ function initUI() {
   if (ui.dockTab === 'nodes' || ui.dockTab === 'monitor') ui.dockTab = 'patch';
   applyTheme();
   $('#btnTheme').addEventListener('click', () => setTheme(ui.theme === 'light' ? 'dark' : 'light'));
+  initRecUI();
   $('#btnRemote').addEventListener('click', e => remoteMenu(e.currentTarget));
   $('#btnOutSet').addEventListener('click', () => openOutputSettings());
   $('#btnMon').addEventListener('click', () => openMonitor());

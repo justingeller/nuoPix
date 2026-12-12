@@ -5,7 +5,7 @@
 // project in this browser's storage is the editor's, and stays as it was.
 
 const PLAYER = document.documentElement.hasAttribute('data-player');   // the bridge marks the page it serves
-const player = { show: '', preset: null, fallback: null, done: null };
+const player = { show: '', preset: null, fallback: null, done: null, recorded: false, map: null };
 
 // Preset: one look for the whole installation. Each zone plays its scene with that name, or its playlist with it when
 // it has no such scene; a zone with neither fades to black, as every zone does for OFF.
@@ -27,6 +27,11 @@ function playPreset(name) {
 }
 // Plays what the bridge asked for, once the show is there, and says so. Asked for what plays already, it only says so.
 function playerPlay(seq) {
+  if (player.recorded) {   // the bridge plays a recording: nothing is drawn here
+    if (player.done !== null || project.zones.some(z => z.layers.length)) { for (const z of project.zones) { z._play = null; z._fade = null; z.layers = []; z.scene = null; } syncMedia(); }
+    player.done = null;
+    return;
+  }
   if (!player.show || player.preset == null) return;
   const missing = player.preset !== 'OFF' && !presetExists(player.preset);
   const playing = !missing ? player.preset : player.fallback !== 'OFF' && presetExists(player.fallback) ? player.fallback : 'OFF';
@@ -45,7 +50,22 @@ function playerMessage(m) {
   if (m.op === 'show') {
     try { playerOpen(m.key, m.project); } catch (e) { report('opening the show', e); player.show = ''; return; }
     if (player.seq) playerPlay(player.seq);
-  } else if (m.op === 'play') { Object.assign(player, { preset: m.preset, fallback: m.fallback, seq: m.seq }); playerPlay(m.seq); }
+  } else if (m.op === 'recording') player.map = m.fixtures ? m : null;
+  else if (m.op === 'play') { Object.assign(player, { preset: m.preset, fallback: m.fallback, seq: m.seq, recorded: !!m.recorded }); playerPlay(m.seq); }
+}
+// A recording's frame, 15 a second, for the picture of the lights: each pixel's channels as the colour they make
+function playerPicture(buf) {
+  const u8 = new Uint8Array(buf);
+  if (u8[0] !== 78 || u8[1] !== 80 || u8[2] !== 88 || u8[3] !== 82) return false;   // NPXR
+  if (!player.map || !player.recorded) return true;
+  if (geomDirty) rebuildGeometry();
+  for (const m of player.map.fixtures) {
+    const f = fxById(m.id), n = m.ch.length;
+    if (!f || f._n !== n) continue;   // laid out otherwise since
+    for (let i = 0; i < n; i++) recColor(u8, m.ch[i] < 0 ? -1 : 4 + m.ch[i], m, f._disp, i * 3);
+  }
+  frameIndex++;
+  return true;
 }
 // Every 5 seconds: what the bridge can't see, and the output asked for again (another window may have had it)
 function playerReport() {
@@ -53,7 +73,7 @@ function playerReport() {
   bridgeSend({ t: 'output', on: true });
   const used = new Set(project.zones.flatMap(z => z.layers.map(L => L.src)));
   const media = project.sources.filter(s => used.has(s.id) && (s.kind === 'image' || s.kind === 'video') && !s.builtin && !mediaEls.get(s.id) && (!s.media || s._mediaGone === s.media)).map(s => s.name);
-  bridgeSend({ t: 'player', op: 'report', media, gpu: mixer.ok });
+  bridgeSend({ t: 'player', op: 'report', media, gpu: mixer.ok, stale: !!player.map && recMap().patch !== player.map.patch });
 }
 
 /* ---------- the window ---------- */
@@ -138,7 +158,7 @@ function playerLights(root) {
   const draw = now => {
     requestAnimationFrame(draw);
     if (!seen || now - seen.t > 1000) {   // a second on: did the frames go out as fast as asked?
-      if (seen) gap = clamp((frameIndex - seen.n) * tickPeriod / (now - seen.t) < 0.9 ? gap * 2 : gap * 0.9, 33, 1000);
+      if (seen) gap = clamp(!player.recorded && (frameIndex - seen.n) * tickPeriod / (now - seen.t) < 0.9 ? gap * 2 : gap * 0.9, 33, 1000);
       seen = { t: now, n: frameIndex };
     }
     if (!player.show || frame === frameIndex || now - at < gap - 4 || geomDirty) return;

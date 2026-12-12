@@ -369,6 +369,7 @@ function sceneMenu(anchor, z, sc) {
     [`Update with ${z.name}'s current layers`, () => updateScene(z, sc)],
     [sc.thumb ? 'Retake snapshot' : 'Take snapshot', () => takeSceneShot(z, sc), { title: `What ${z.name} shows now, on the scene's button` }],
     sc.thumb && ['Remove snapshot', () => { delete sc.thumb; commit(); }],
+    !REMOTE_CLIENT && ['Record…', () => recordDialog({ look: sc.name.trim() }), { title: 'This look into a file, for Player mode and Falcon Player' }],
     ['Rename, fade time, colour…', () => editScene(sc)],
     [(sc.onOpen ? '✓ ' : '') + 'Play when the project opens', () => setSceneOnOpen(z, sc, !sc.onOpen), { title: 'One scene per zone; a playlist set to play on open goes first' }],
     ['Duplicate', () => { const c = Object.assign(JSON.parse(JSON.stringify(sc)), { id: uid(), name: nextCopyName(sc.name, new Set(z.scenes.map(x => x.name))) }); z.scenes.splice(z.scenes.indexOf(sc) + 1, 0, c); commit(); }],

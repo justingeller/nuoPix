@@ -70,6 +70,7 @@ def start_bridge(port=8099, extra=()):
     env = dict(os.environ)
     env.setdefault("NOUPIX_STARTUP_FILE", os.path.join(tempfile.gettempdir(), "noupix-test-startup-%d.noupix" % port))
     env.setdefault("NOUPIX_MEDIA_DIR", os.path.join(tempfile.gettempdir(), "noupix-test-media-%d" % port))   # never this computer's library
+    env.setdefault("NOUPIX_RECORDINGS_DIR", os.path.join(tempfile.gettempdir(), "noupix-test-recordings-%d" % port))
     if "NOUPIX_STARTUP_FILE" not in os.environ:
         try: os.remove(env["NOUPIX_STARTUP_FILE"])
         except OSError: pass

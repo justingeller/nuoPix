@@ -1,0 +1,71 @@
+# Recording: the output in a file
+
+nouPix can record what it sends to the lights, frame by frame, every universe. A recording plays back with nothing to draw: no effects, no video, no graphics card. Use one so a small computer can run an installation in [Player mode](player.md), or export it for Falcon Player (FPP) or an Advatek PixLite.
+
+Patch your fixtures first. Without a controller in the Patch tab nothing goes out, so there is nothing to record.
+
+## Record
+
+Press **Rec** in the top bar, or choose **Project → Record…**. While one is made, the same button shows its time. Press it to stop.
+
+**A video.** Plays the video from its first frame, records the lights with it, and stops when the video ends. It is also on the video itself: **Record this video…** in the Content tab, and in its right-click menu under Sources. The recording is as long as the video, to the frame, with its start and end trims and its speed. If the video isn't playing, the selected zone shows it meanwhile and then goes back to what it played. Other zones are recorded as they play.
+
+**Live.** Records what goes out, whatever you do meanwhile, until you press Stop. It ends by itself after an hour. Use this for anything that follows music, a camera, a stream or a finger.
+
+**Render.** Draws a scene frame by frame, each in its own time, at the length you give. Nothing is dropped, even on a slow computer. **Loop blend** fades the last seconds into the first, so it loops without a jump. Use 0 for a look that already loops, or a whole video. The lights hold still until it is done.
+
+The frame rate is 20, 25, 40 (the usual) or 50 a second. The master's level is part of the recording, and so are dimmers, gamma and white.
+
+If nouPix stops in the middle, the file is kept up to its last second. It shows in the list as cut short: press **Recover**. nouPix won't record with less than 2 GB free on the disk.
+
+## Check a recording
+
+Press **Play** on a recording in the Record window. It shows one universe at a time, a square for each pixel in the order of its channels, in the colours the lights get. Choose the universe, pause, or drag the slider to any moment. This is on the screen only: nothing goes to the lights.
+
+## Where recordings go
+
+The folder is in the Record window. At first it is `nouPix Player/recordings` in your home folder if you have a `nouPix Player` folder there, otherwise `.noupix/recordings`. A recording replaces the one with the same name.
+
+## Play them in Player mode
+
+1. Put the recording in a folder named `recordings` inside the player's folder.
+2. Name it like the preset it stands for. A recording named `Holiday` plays whenever the schedule asks for `Holiday`.
+
+The schedule doesn't change. Presets with no recording still play live. A recording can also be a preset of its own: its name is in the schedule editor's list, whether the show has such a scene or not.
+
+Recordings loop, and fade over one second from one to the next. The player's bridge plays them itself, so the lights go on even when its window is closed. You can add, replace or remove one while the player runs.
+
+A recording belongs to the patch and layout it was made with. It plays to the controllers as they were then. Change either in the show, and the status page tells you to record again.
+
+A recording that can't be read is left out: its preset plays live, and the status page names the file.
+
+## Export for Falcon Player (.fseq)
+
+In the Record window, press **Export** on a recording and choose **Falcon Player (.fseq)**. Tick the controllers that FPP drives. The `.fseq` goes next to the recording, with a table, `<name> channels.csv`.
+
+Every universe takes 512 channels in the file, one after another from channel 1: the controllers in their order, then each one's universes in theirs. In FPP, give each universe in **Channel Outputs** the start channel from the table, and 512 channels. The table counts sACN universes from 1 and Art-Net from 0, as the controllers do.
+
+The file is plain by default, the kind every FPP version reads. **Compress** makes it smaller (zlib).
+
+## Export for a PixLite (.scn)
+
+Advatek's PixLite Mk3 controllers play scenes from a microSD card by themselves. The feature is called SHOWTime. Press **Export** on a recording, choose **PixLite (.scn)** and pick the controller. Each controller gets a file of its own, next to the recording. Upload it on the PixLite's own page.
+
+- Patch the controller as the PixLite is: the same outputs, with the same pixels on each. The window lists what is on each output before you export.
+- Pixels have to be 8-bit RGB, at most 1,020 on an output, and patched by universes or pixels (not Man).
+- Colours are saved in the order nouPix sends them.
+
+Advatek doesn't publish this format. It was worked out from a file made by their SHOWTime Studio, and nouPix makes that file again byte for byte. That file has four full outputs of RGB pixels. Try other set-ups on your controller before you count on them.
+
+## The file (.npxrec)
+
+One file, with the pixel map it was made for. All numbers are little endian.
+
+| Part | What is in it |
+|---|---|
+| Start, 40 bytes | `NPXREC` and the bytes 0 and 1, then five numbers: the header's length, a frame's length, frames in a block, frames in all (32 bits each), and where the index is (64 bits). The last 8 bytes are 0. |
+| Header | JSON: the name, `fps`, `universes` (address, number from 0, protocol, controller, how many channels, and where they start in a frame), and `fixtures`, each with its pixels' places on the canvas (`points`), their colour order, and the channel where each pixel starts (`ch`, −1 unpatched). `outputs` has the same channels by controller and output |
+| Blocks | One second each: two 32-bit numbers (frames, length), then the frames, zlib |
+| Index | How many blocks, then for each: where it is (64 bits), its first frame and its frames (32 bits each) |
+
+A frame is every universe's channels, one after another, as they went out. `python3 recording.py FILE` prints what a recording holds.

@@ -652,6 +652,8 @@ function videoControls(src, el) {
     tb('Restart', 'restart', false, 'Restart: play again from its start', () => { el._held = false; restartVideo(src, el); renderRight(); }),
     tb('Play', 'play', playing, 'Play', () => { el._held = false; if (el._done) restartVideo(src, el); else playVideo(src, el); renderRight(); }),
     tb('Pause', 'pause', el && !playing, 'Pause here', () => { el._held = true; el.pause(); renderRight(); })));
+  if (!REMOTE_CLIENT) k.push(tipRow(h('div', { class: 'actions' }, h('button', { class: 'btn sm rec', type: 'button', disabled: !el || recOn(), onclick: () => recordDialog({ video: src.id }) }, h('i'), 'Record this video…')),
+    'Plays it once from its start and records the lights, stopping by itself when it ends: for Player mode, or Falcon Player.'));
   // End shows the real end time; at (or past) the video's end it means "to the end" (0)
   const out = { v: src.trimOut || dur };
   const trimIn = numInput(src, 'trimIn', { min: 0, max: dur || 1e6, step: 0.1, aria: 'Start of the video, in seconds', onCommit: changed });

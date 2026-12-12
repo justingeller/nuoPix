@@ -149,6 +149,8 @@ SUITES = [   # name, function, part of --quick
     ("schedule", simple("test_schedule.py", 0, 60), True),
     ("player", simple("test_player.py", 8280, 300), True),
     ("schededit", simple("test_schedule_edit.py", 8284, 300), True),
+    ("recfile", simple("test_recfile.py", 0, 120), True),
+    ("recording", simple("test_recording.py", 8292, 400), True),
     ("media", simple("test_media.py", 8218, 400), True),
     ("stability", simple("test_stability.py", 8210, 900, ("5",)), False),
     ("profile", last_line("test_profile_move.py", [], 60, lambda l: "ALL PASS" in l), True),

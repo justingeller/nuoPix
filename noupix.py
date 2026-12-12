@@ -47,6 +47,8 @@ import urllib.parse
 import uuid
 import webbrowser
 
+import recording
+
 VERSION = "1.6.6"
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 ARTNET_PORT = 6454
@@ -161,6 +163,7 @@ class ArtNet:
         self.owner = None  # the window allowed to send: the last one that switched Art-Net on
         self.held = None   # last frame from the owner, repeated if the window stalls
         self.holding = False
+        self.playback = None   # Player mode: a recording played in the window's place (recording.py)
         threading.Thread(target=self._recv_loop, daemon=True).start()
         threading.Thread(target=self._hold_loop, daemon=True).start()
 
@@ -176,11 +179,17 @@ class ArtNet:
         """The window stops driving the lights (output off, closed, gone): sACN receivers are told at once."""
         if self.owner is ws:
             self.owner = None
-            self.end_sacn()
+            if not (self.playback and self.playback.rec):   # (a recording goes on without the window)
+                self.end_sacn()
 
     def frame_from(self, ws, payload):
         if ws is not self.owner:
             return
+        if self.playback:
+            payload = self.playback.live(payload)
+            if payload is None:   # a recording plays instead
+                self.held = None
+                return
         self.send_frame(payload, getattr(ws, "sacn_priority", 100))
         self.frames += 1
         self.held, self.held_priority, self.last_frame = payload, getattr(ws, "sacn_priority", 100), time.time()
@@ -1541,6 +1550,8 @@ class MediaHandler:
         n = self.body_length()
         if self.server.player and self.server.player_web.local_post(self, self.server.player, u.path, n):
             return
+        if not self.server.player and recording.web_post(self, self.server.recorder, u.path, n):
+            return
         try:
             if u.path == "/media":   # a file added to a project
                 ext = media_ext(q.get("name", [""])[0])
@@ -1894,6 +1905,8 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             return self.send_file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
         if player and self.server.player_web.local_get(self, player, path, VERSION):
             return
+        if not player and recording.web_get(self, self.server.recorder, urllib.parse.urlparse(self.path)):
+            return
         m = STATIC.match(path)
         if m:
             return self.send_file(os.path.join(HERE, *path.lstrip("/").split("/")), STATIC_TYPES[m.group(1)])
@@ -1995,17 +2008,21 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
         try:
             while True:
                 op, payload = ws.recv()
-                if op == 2:
-                    art.frame_from(ws, payload)
+                if op == 2 and payload:
+                    if not player:
+                        self.server.recorder.feed(ws, payload)
+                    if payload[0] != 2:   # (2: a frame only to be recorded)
+                        art.frame_from(ws, payload)
                 elif op == 1 and player and self.player_message(art, ws, payload, player):
                     pass
                 elif op == 1:
-                    self.handle_message(art, ws, payload, self.server.remote, vin_message, self.server.startup)
+                    self.handle_message(art, ws, payload, self.server.remote, vin_message, self.server.startup, self.server.recorder if not player else None)
         except (ConnectionError, OSError, ValueError):
             pass
         finally:
             ws.alive = False
             vin_closed()
+            self.server.recorder.closed(ws)
             self.server.window_count(-1)
             art.listeners.discard(on_node)
             if art.owner is ws:
@@ -2030,7 +2047,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
         return msg.get("t") == "output" and bool(msg.get("on")) and art.owner is not None and art.owner.alive
 
     @staticmethod
-    def handle_message(art, ws, payload, remote=None, vin=None, startup=None):
+    def handle_message(art, ws, payload, remote=None, vin=None, startup=None, recorder=None):
         try:
             msg = json.loads(payload.decode("utf-8"))
         except ValueError:
@@ -2048,6 +2065,8 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             remote.configure(ws, msg)
         elif msg.get("t") == "vin" and vin:
             vin(msg)
+        elif msg.get("t") == "rec" and recorder:
+            recorder.message(ws, msg)
         elif msg.get("t") == "startup" and startup:
             startup.message(msg)
         elif msg.get("t") == "rout" and remote:
@@ -2093,6 +2112,7 @@ class Server(http.server.ThreadingHTTPServer):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.player = self.player_web = None   # Player mode (player.py)
+        self.recorder = recording.Recorder(log)   # recording.py
         self.windows, self.seen_window, self.windows_changed = 0, False, time.monotonic()
         self.windows_lock = threading.Lock()
 

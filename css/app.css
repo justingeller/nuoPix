@@ -1112,6 +1112,34 @@ input[type=range].grad:focus-visible { outline: 1px solid var(--accent); outline
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* ---------- remote control ---------- */
+/* recording (ui-record.js): the top bar's button, and its window */
+.btn.rec { gap: 6px; }
+.btn.rec i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent); box-sizing: border-box; }
+.btn.rec.on { color: var(--text); }
+.btn.rec.on i { background: var(--accent); }
+.btn.rec.on span { font-family: var(--mono); letter-spacing: 0; text-transform: none; }
+.recform, .reclist { display: grid; gap: 10px; min-width: 0; }
+.recform p, .reclist p { margin: 0; }
+.recrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.recrow > label { flex: 0 0 96px; color: var(--text2); }
+.recrow > input[type="text"], .recrow > select { flex: 1; min-width: 0; }
+.recrow > input[type="number"] { width: 84px; }
+.recrow .unit { color: var(--muted); }
+.reclist { border-top: 1px solid var(--line); padding-top: 10px; gap: 4px; }
+.reclist h4 { margin: 0 0 4px; font: 600 12px var(--label); letter-spacing: .16em; text-transform: uppercase; }
+.recone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--bg2); }
+.recone .nm { flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recone .meta { font: 400 11px var(--mono); color: var(--text2); }
+.recone .meta.warn { color: var(--warn); }
+.recone a.btn { text-decoration: none; color: var(--text); }
+.recone > p { flex-basis: 100%; }
+.recmore { flex-basis: 100%; display: grid; justify-items: start; gap: 6px; padding: 6px 0; }
+.recmore[hidden] { display: none; }
+.recexp { display: grid; justify-items: start; gap: 6px; width: 100%; }
+.recmore .recrow { width: 100%; }
+.recmore .recrow > label { flex: 0 0 auto; }
+.recmore .recrow > input[type="range"] { flex: 1; min-width: 0; }
+.recpic { display: block; width: 100%; background: var(--bg1); }
 .rbtn { position: relative; }
 .rbtn.on { color: var(--live); }
 .rbtn.warn { color: var(--warn); }

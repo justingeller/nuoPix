@@ -188,6 +188,8 @@ let ticker = null;
 let tickPeriod = 25, tickCost = 0, lastTickEnd = 0, lastTickTook = 0, mediaChecked = 0;
 function tick() {
   const now = performance.now();
+  // a recording is drawn frame by frame (record.js), or the bridge plays one itself (player.js): nothing to do here
+  if (rec.offline || (PLAYER && player.recorded)) { lastTick = now; return; }
   // A frame that took longer than its period (a slow GPU, a huge project) would leave the page no time before the
   // next: then the next waits half a period, so the interface has time to answer. Frames that fit their period
   // follow each other on time, up to 100 a second.
@@ -205,9 +207,10 @@ function tick() {
   if (ui.outputMode !== 'content') testPattern(ui.outputMode);
   if (!PLAYER) try { updateThumbs(); } catch (e) { report('thumbnails', e); }
   if (now - mediaChecked > 1000) { mediaChecked = now; syncMedia(); syncStreams(); }
+  try { recordTick(); } catch (e) { report('recording', e); }
   try { videoTick(); } catch (e) { report('video', e); }
   buildOutput();
-  if (ui.outputOn) sendFrame();
+  if (ui.outputOn) sendFrame(); else if (rec.sent) recFrame();
   lastTickEnd = performance.now(); lastTickTook = lastTickEnd - now;
   tickCost = tickCost * 0.9 + lastTickTook * 0.1;
   const el = now - outStats.lastT;
@@ -225,7 +228,7 @@ onmessage = e => {
   else { period = e.data; next = now + period; if (!waiting) arm(); }
 };`;
 function startClock() {
-  const period = 1000 / clamp(project.settings.fps, 1, 100);
+  const period = 1000 / clamp(rec.fps || project.settings.fps, 1, 100);   // (a recording's own rate while it is made)
   tickPeriod = period;
   if (!ticker) {
     try {
@@ -273,7 +276,7 @@ function connectBridge() {
     if (!bridge.started && !REMOTE_CLIENT) { bridge.started = true; setOutput(true); }
   };
   ws.onmessage = ev => {
-    if (typeof ev.data !== 'string') { streamFrame(ev.data); return; }   // a frame of an NDI or OMT stream (streams.js)
+    if (typeof ev.data !== 'string') { if (PLAYER && playerPicture(ev.data)) return; streamFrame(ev.data); return; }   // a frame of an NDI or OMT stream (streams.js)
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     // started again as the other one (the player, or the editor) on the same address: the page it serves now
     if (m.t === 'hello' && !!m.player !== PLAYER && location.protocol !== 'file:') { reloadPage(); return; }
@@ -289,6 +292,7 @@ function connectBridge() {
     else if (m.t === 'error') { toast(m.msg, 'warn'); }
     else if (m.t === 'vin') streamMessage(m);
     else if (m.t === 'player') playerMessage(m);
+    else if (m.t === 'rec') recMessage(m);
     else if (m.t === 'takeover' && ui.outputOn) { ui.outputOn = false; keepAwake(false); updateBridgeUI(); toast(`${outName()} was switched on in another nouPix window, so this window stopped sending.`, 'warn'); }
     else remoteHostMessage(m);
   };
@@ -296,6 +300,7 @@ function connectBridge() {
     const was = bridge.connected;
     bridge.connected = false; bridge.state = 'connecting'; bridge.ws = null;
     if (was) toast(`Lost the connection to the ${outName()} output. Retrying…`, 'warn');
+    if (recOn()) { if (rec.ready) rec.ready(false); recEnded(); toast('The recording ended: the connection to the bridge was lost.', 'err'); }
     remote.status = null; remote.clients.clear();
     updateBridgeUI(); updateRemoteUI();
     bridge.retry = setTimeout(connectBridge, 2000);

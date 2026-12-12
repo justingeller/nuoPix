@@ -81,6 +81,7 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 - **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
 - **[User guide](docs/user-guide.md):** everything nouPix does, in detail.
 - **[Player mode](docs/player.md):** permanent installations that run by themselves, on a date schedule.
+- **[Recording](docs/recording.md):** the output in a file, for Player mode on a small computer for Falcon Player (.fseq) and for Advatek PixLite controllers (.scn).
 - To see it working first: **Project ▾ → Load demo layout**, or open one of the [examples](examples/).
 
 ## For developers

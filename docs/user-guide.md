@@ -516,6 +516,10 @@ For a computer that starts nouPix by itself and plays without anyone at it (a sh
 
 For an installation that runs unattended by a date schedule, with no editor, see [Player mode](player.md).
 
+## Recording
+
+**Rec** in the top bar records the output into a file: live, one video from start to end, or a scene rendered at a length you give. Recordings play in Player mode, and export as `.fseq` for Falcon Player or `.scn` for a PixLite. See [Recording](recording.md).
+
 ## Examples
 
 The `examples/` folder has files to try without building a layout (each is described in its [README](../examples/README.md)):

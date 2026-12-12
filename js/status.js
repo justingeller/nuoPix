@@ -37,7 +37,7 @@ function statusView(root) {
       const s = await r.json();
       failed = 0;
       name.textContent = s.show || 'nouPix Player';
-      set(now, s.preset ? statusPreset(s.preset) : 'Starting…', [s.why, s.since && `since ${statusTime(s.since, s.now)}`].filter(Boolean).join(' · '));
+      set(now, s.preset ? statusPreset(s.preset) : 'Starting…', [s.why, s.recorded && 'recording', s.since && `since ${statusTime(s.since, s.now)}`].filter(Boolean).join(' · '));
       set(next, s.next ? statusPreset(s.next.preset) : 'None', s.next ? statusTime(s.next.at, s.now) : 'Nothing changes in the next year');
       set(out, s.output.sending ? 'Sending' : 'Not sending', s.output.sending ? `${s.output.fps} frames a second` : '');
       root.dataset.level = s.level;
