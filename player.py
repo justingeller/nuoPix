@@ -319,57 +319,6 @@ def parse_schedule(text):
     return (None, errors) if errors else (Schedule(rules), [])
 
 
-def convert_dates(text, default=None):
-    """A list of one preset per date (a column of dates, one of presets: what GeoPix installs use) as rules: days in a
-    row with the same preset become one range, under the default given (a row's cells), or OFF. None when the text isn't
-    such a list; ValueError when it is one that rules can't say."""
-    rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text.lstrip("﻿"))) if any(c.strip() for c in r)]
-    if not rows or "rule" in [c.lower() for c in rows[0]]:
-        return None
-
-    def date(t):
-        try:
-            return Day(t).date
-        except ValueError:
-            return None
-    head = [c.lower() for c in rows[0]]
-    if any(date(c) for c in rows[0]):
-        di, pi, body = 0, 1, rows
-    else:
-        di = next((i for i, c in enumerate(head) if "date" in c), None)
-        pi = next((i for i, c in enumerate(head) if i != di and ("preset" in c or "scene" in c or "look" in c)), None)
-        body = rows[1:]
-        if di is not None and pi is None and len(head) == 2:
-            pi = 1 - di
-        if di is None or pi is None:
-            return None
-        if any(re.search(r"\btime\b|\bhour\b", c) for c in head):
-            raise ValueError("This list has a time column. Only one preset per date can be turned into rules.")
-    days = {}
-    for n, r in enumerate(body, 1):
-        d = date(r[di]) if di < len(r) else None
-        p = r[pi] if pi < len(r) else ""
-        if not d or not p:
-            raise ValueError("Row %d of the list has no date and preset nouPix can read: %s" % (n, ", ".join(r)))
-        if days.get(d, p) != p:
-            raise ValueError("%s is there twice, with different presets. Only one preset per date can be turned into rules." % d)
-        days[d] = OFF if p.upper() == OFF else p
-    default = default or ["default", "", "", OFF, "", "", "Nights the list does not cover"]
-    runs = []
-    for d in sorted(days):
-        if runs and runs[-1][2] == days[d] and d - runs[-1][1] == dt.timedelta(1):
-            runs[-1][1] = d
-        else:
-            runs.append([d, d, days[d]])
-    out = io.StringIO()
-    w = csv.writer(out, lineterminator="\n")
-    w.writerow(COLUMNS)
-    w.writerow(default)
-    for a, b, p in runs:
-        w.writerow(["range", a.isoformat(), "" if a == b else b.isoformat(), p, "", "", ""])
-    return out.getvalue()
-
-
 # --------------------------------------------------------------------------- the clock
 
 def wall_time(ts):
@@ -536,24 +485,13 @@ class Player:
         return True
 
     def check(self, data):
-        """What an import would do: its errors, or the nights ahead. A list of dates is turned into rules first."""
+        """What an import would do: its errors, or the nights ahead."""
         text = decode(data)
-        converted = None
-        try:
-            converted = convert_dates(text, self.default_cells())
-        except ValueError as e:
-            return {"ok": False, "errors": [str(e)]}
-        if converted:
-            text = converted
         schedule, errors = parse_schedule(text)
         if errors:
             return {"ok": False, "errors": errors}
-        return {"ok": True, "converted": bool(converted), "unknown": self.unknown(schedule), "csv": text,
+        return {"ok": True, "unknown": self.unknown(schedule), "csv": text,
                 "nights": schedule.nights(wall_time(clock()).date())}
-
-    def default_cells(self):
-        d = self.schedule.default if self.schedule else None
-        return d and ["default", "", "", d.preset, "" if d.on is None else show_time(d.on), "" if d.off is None else show_time(d.off), d.note]
 
     def replace(self, data):
         r = self.check(data)

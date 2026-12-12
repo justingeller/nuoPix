@@ -120,8 +120,9 @@ try:
         check("a good one: the nights ahead first, and what isn't in the show", "2027-02-03" in t and "16:30 to 23:00" in t and "Nowhere" in t and pg.locator(".pv-nights tr").count() == 30 and not os.path.exists(inside("schedule.csv")), t)
         pg.click("text=Replace schedule")
         check("Replace puts it in charge", shows("ff8000", "ff8000") and open(inside("schedule.csv"), encoding="utf-8").read() == RULES and pg.evaluate("document.querySelector('.pv-import').hidden"))
-        t = choose("Date,Preset\n2/3/2027,Holiday\n2/4/2027,Holiday\n", "geopix.csv"); pg.click("text=Replace schedule")
-        check("a list of dates becomes rules under the default", "turned it into rules" in t and shows("ff0000", "00ff00") and open(inside("schedule.csv"), encoding="utf-8").read() == HEAD + "default,,,Warm White,16:30,23:00,Every day\nrange,2027-02-03,2027-02-04,Holiday,,,\n")
+        second = HEAD + "default,,,Warm White,16:30,23:00,Every day\nrange,2027-02-03,2027-02-04,Holiday,,,\n"
+        choose(second, "second.csv"); pg.click("text=Replace schedule")
+        check("another one takes its place", shows("ff0000", "00ff00") and open(inside("schedule.csv"), encoding="utf-8").read() == second)
         with pg.expect_download() as d: pg.click("text=Export schedule")
         check("Export gives that file", open(d.value.path(), encoding="utf-8").read() == open(inside("schedule.csv"), encoding="utf-8").read() and d.value.suggested_filename == "schedule.csv")
 

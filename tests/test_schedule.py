@@ -1,6 +1,6 @@
 # Player mode's schedule (player.py), with no bridge and no browser: the dates and holidays, which row decides a night,
-# nights past midnight, OFF, the next change, what is refused and how it is told, Excel's way of writing it back, a
-# list of one preset per date turned into rules, and the clock when daylight saving starts and ends.
+# nights past midnight, OFF, the next change, what is refused and how it is told, Excel's way of writing it back,
+# and the clock when daylight saving starts and ends.
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import datetime as dt
@@ -56,18 +56,6 @@ for name, body, word in [("no default", "range,*-12-01,,A,,,\n", "no default"), 
     check(f"refused, saying why: {name}", len(e) == 1 and word in e[0], e)
 check("every wrong row is told, not just the first", len(errs("default,,,A,,,\nrange,nope,,B,,,\nrange,*-13-01,,B,,,\n")) == 2)
 check("a file that is no schedule, and an empty one", "columns" in P.parse_schedule("a,b\n1,2\n")[1][0] and P.parse_schedule("")[1] != [])
-
-dates = "Date,Preset\n12/1/2026,Holiday\n12/2/2026,Holiday\n12/3/2026,Holiday\n12/5/2026,Snow\n12/6/2026,Off\n"
-c = P.convert_dates(dates, ["default", "", "", "Warm White", "16:30", "23:00", ""])
-s = P.parse_schedule(c)[0]
-check("one preset per date becomes ranges under the default", [l.split(",")[1:4] for l in c.splitlines()[2:]] == [["2026-12-01", "2026-12-03", "Holiday"], ["2026-12-05", "", "Snow"], ["2026-12-06", "", "OFF"]]
-      and [at(s, f"2026-12-0{d}T17:00") for d in range(1, 8)] == ["Holiday"] * 3 + ["Warm White", "Snow", "OFF", "Warm White"], c)
-check("the same with no heading row, or no default yet", P.convert_dates("2026-12-01,A\n2026-12-02,A\n").splitlines()[2] == "range,2026-12-01,2026-12-02,A,,," and P.parse_schedule(P.convert_dates("2026-12-01,A\n"))[0].default.preset == "OFF")
-def refuses(t):
-    try: P.convert_dates(t); return ""
-    except ValueError as e: return str(e)
-check("a list rules can't say is refused: two presets on a date, a time column, a row without a date", "twice" in refuses("date,preset\n2026-12-01,A\n2026-12-01,B\n") and "time" in refuses("date,time,preset\n2026-12-01,18:00,A\n") and "Row 2" in refuses("date,preset\n2026-12-01,A\nsoon,B\n"))
-check("a schedule is no list of dates", P.convert_dates(HEAD + "default,,,A,,,\n") is None)
 
 if hasattr(time, "tzset"):
     was = os.environ.get("TZ"); os.environ["TZ"] = "America/New_York"; time.tzset()

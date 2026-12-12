@@ -84,7 +84,6 @@ async function playerImport(f, box) {
   if (!r.ok) return wrong(r);
   show(
     h('p', null, `The next ${r.nights.length} nights with ${f.name}:`),
-    r.converted ? h('p', null, 'This is a list of dates, so nouPix turned it into rules. They keep the default and the times of the schedule running now.') : null,
     r.unknown.length ? h('p', { class: 'warn' }, `Not in the show: ${r.unknown.join(', ')}. The default plays instead.`) : null,
     h('div', { class: 'pv-nights' }, h('table', null, h('tbody', null, r.nights.map(n => h('tr', null, h('td', null, n.date), h('td', null, statusPreset(n.preset)), h('td', null, n.on ? `${n.on} to ${n.off}` : '')))))),
     h('div', { class: 'pv-tools' },

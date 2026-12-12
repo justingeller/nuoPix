@@ -58,8 +58,6 @@ Holidays (US): `new-year`, `mlk-day`, `valentines-day`, `presidents-day`, `st-pa
 
 Both are on the player's own screen, not on the phone. Import shows any mistakes by line, or the next 30 nights, before it replaces anything.
 
-Import also takes a list with one preset per date (a `Date` column and a `Preset` column, as for GeoPix) and turns it into ranges. The list keeps the default row of the schedule that is running, and replaces the other rows. It can't take two presets on one date, or a column of times.
-
 You can also edit `schedule.csv` in the folder; it is read again at once. If it has a mistake, the last good schedule goes on and the status page says which line is wrong.
 
 ## After a power cut or a clock change
