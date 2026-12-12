@@ -100,6 +100,9 @@ try:
     ev("ui.updates = true")
 
     # ---------- Settings → Updates: the switch and Check now
+    def said_so(text):   # the answer comes when it comes: waited for, up to 5 s
+        try: pg.locator(".toast").filter(has_text=text).first.wait_for(timeout=5000)
+        except Exception: pass
     ev("(() => { ui.rightTab = 'settings'; showRight(true); renderRight(); })()"); time.sleep(0.2)
     cb = pg.locator("#rightBody label.checkrow:has-text('Look for new nouPix versions') input[type=checkbox]")
     check("Settings → This computer → Look for new nouPix versions: on at first", cb.count() == 1 and cb.is_checked())
@@ -107,7 +110,7 @@ try:
     check("turning it off is kept", ev("ui.updates") is False and ev("JSON.parse(localStorage.getItem('noupix.ui')).updates") is False)
     cb.check()
     gh["tag"] = "v" + base
-    pg.locator("#rightBody button", has_text="Check now").click(); time.sleep(0.6)
+    pg.locator("#rightBody button", has_text="Check now").click(); said_so(f"JGPix is based on {base}, the latest version")
     check("Check now with the latest: says so", pg.locator(".toast").filter(has_text=f"JGPix is based on {base}, the latest version").count() >= 1)
     gh["tag"] = "v9.0.0"
     pg.locator("#rightBody button", has_text="Check now").click()
@@ -116,7 +119,7 @@ try:
     check("Check now tells of a skipped version too", dlg.count() == 1)
     dlg.locator("button", has_text="Later").click()
     gh["mode"] = "error"
-    pg.locator("#rightBody button", has_text="Check now").click(); time.sleep(0.6)
+    pg.locator("#rightBody button", has_text="Check now").click(); said_so("Couldn't reach GitHub")
     check("Check now when GitHub can't be reached: says so", pg.locator(".toast").filter(has_text="Couldn't reach GitHub").count() >= 1)
 
     # ---------- the interface updated under an open window (the bridge restarted on new files): a reload offered, once
