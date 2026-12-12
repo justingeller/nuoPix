@@ -151,6 +151,7 @@ function startBridge() {
       log.write(chunk);
       // the page hangs, though its process answers (player.py)
       if (PLAYER && /^PLAYER-RELOAD/m.test(chunk.toString())) reloadPlayer();
+      if (PLAYER && /^PLAYER-QUIT/m.test(chunk.toString())) app.quit();   // Quit player, on its screen
       if (out === null) return;
       out += chunk.toString();
       const m = out.match(/^READY (\S+)/m);

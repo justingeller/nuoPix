@@ -48,7 +48,7 @@ def logged():   # a file per year; the one written last comes last, whatever yea
     return [r for fn in sorted(filter(os.path.exists, fns), key=os.path.getmtime) for r in csv.DictReader(open(fn, encoding="utf-8"))]
 errs = []
 def page(ctx, port, player=True):
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if app_error(m) else None)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text + " " + m.location.get("url", "")) if app_error(m) else None)
     pg.goto(f"http://127.0.0.1:{port}/"); pg.wait_for_function("window.olm && olm.bridge.connected && olm.bridge.hello")
     return pg
 node = FakeNode()
@@ -133,7 +133,8 @@ try:
         check("the status page on a phone: playing, next, output, and no buttons", ok and "Off" in ph.inner_text("main") and ph.locator("button, input, a").count() == 0 and ph.evaluate("document.documentElement.scrollWidth <= innerWidth"), ph.inner_text("main"))
         on_lan = lambda x, data=None: fetch(f"http://127.0.0.1:{LAN}{x}", data=data).status
         check("nothing else is there", [on_lan(x) for x in ("/index.html", "/app", "/remote", "/ws", "/rws", "/js/app.js", "/js/../noupix.py", "/player/schedule.csv", "/trigger", "/media-info")] == [404] * 10
-              and [on_lan(x, b"x") for x in ("/player/schedule", "/player/check", "/media?name=a.png", "/save-path", "/login")] == [404] * 5)
+              and [on_lan(x, b"x") for x in ("/player/schedule", "/player/check", "/player/quit", "/media?name=a.png", "/save-path", "/login")] == [404] * 6)
+        check("nor stop it", fetch(f"http://127.0.0.1:{PORT}/player/quit", data=b"", headers={"Origin": "https://example.com"}).status == 403 and b.poll() is None)
         check("another site's page can't import here", fetch(f"http://127.0.0.1:{PORT}/player/schedule", data=RULES.encode(), headers={"Origin": "https://example.com"}).status == 403)
 
         # a second window, and the first one gone
@@ -155,6 +156,28 @@ try:
         check("an empty folder: dark, saying what is missing", status()["level"] == "bad" and any("show.noupix" in x for x in status()["problems"]) and any("schedule.csv" in x for x in status()["problems"]), status())
         put(RULES); put(show, "Harbour Hall.noupix")
         check("its files arriving late (a disk that mounts late) start it, whatever the show's name", shows("ff8000", "ff8000", 15), (lights(), status()))
+
+        # Quit player, and the editor started on the same address under a window left open
+        pg.click("text=Quit player"); time.sleep(0.5)
+        check("Quit player asks first, the lights going on", "Stop the player?" in pg.inner_text(".pv-ask") and near(lights(), ("ff8000", "ff8000")))
+        pg.click("text=Keep playing"); time.sleep(1.5)
+        check("Keep playing keeps it", b.poll() is None and not pg.locator(".pv-ask").is_visible())
+        def says(p, js):   # (asked while it reloads, it can't answer yet)
+            try: return p.evaluate(js)
+            except Exception: return None
+        def gone():
+            try: pg.wait_for_timeout(50)   # lets Playwright hear of it
+            except Exception: pass
+            return pg.is_closed() or pg.url.startswith("blob:")
+        pg.click("text=Quit player"); pg.click("text=Stop and quit")
+        check("Stop and quit: the program ends by itself, with no error", wait(lambda: b.poll() is not None) and b.returncode == 0, b.returncode)
+        check("its window closes, or is a plain page that connects to nothing", wait(gone), "closed" if pg.is_closed() else pg.url)
+        check("and the lights are dark", near(lights(), ("000000", "000000")), lights())
+        b = start(); left = page(ctx, PORT); b.terminate(); b.wait(); b = start_bridge(PORT)
+        check("a player window left open becomes the editor when that is what runs", wait(lambda: says(left, "typeof PLAYER !== 'undefined' && !PLAYER && !!window.olm && olm.bridge.connected") , 15))
+        errs[:] = [e for e in errs if not ("404" in e and e.endswith("/status.json"))]   # asked of the editor, just before the reload
+        left.evaluate("reloadPage.now = true"); b.terminate(); b.wait(); b = start()
+        check("and the other way round", wait(lambda: says(left, "typeof PLAYER !== 'undefined' && PLAYER && !!document.querySelector('#playerView')"), 15) and shows("ff8000", "ff8000"))
         br.close()
     check("no errors in the pages", not errs, errs[:5])
 finally:

@@ -63,14 +63,27 @@ function initPlayer() {
   statusView(root);
   const file = h('input', { type: 'file', accept: '.csv,text/csv', hidden: true });
   const box = h('div', { class: 'pv-import', hidden: true });
+  // Quitting asks first, here in the page: a window.confirm would stop the output
+  const ask = h('div', { class: 'pv-import pv-ask', hidden: true }, h('p', null, 'Stop the player? The lights go dark until it is started again.'),
+    h('div', { class: 'pv-tools' }, h('button', { type: 'button', onclick: () => { ask.hidden = true; } }, 'Keep playing'), h('button', { type: 'button', onclick: e => playerQuit(ask, e.currentTarget) }, 'Stop and quit')));
   file.addEventListener('change', () => { if (file.files[0]) playerImport(file.files[0], box); file.value = ''; });
   root.append(h('div', { class: 'pv-tools' },
     h('button', { type: 'button', onclick: e => openSchedule(root, e.currentTarget) }, 'Edit schedule'),
     h('button', { type: 'button', onclick: () => file.click() }, 'Import schedule…'),
-    h('button', { type: 'button', onclick: () => { const a = h('a', { href: '/player/schedule.csv', download: 'schedule.csv' }); document.body.append(a); a.click(); a.remove(); } }, 'Export schedule')), file, box);
+    h('button', { type: 'button', onclick: () => { const a = h('a', { href: '/player/schedule.csv', download: 'schedule.csv' }); document.body.append(a); a.click(); a.remove(); } }, 'Export schedule'),
+    h('button', { type: 'button', onclick: () => { ask.hidden = false; ask.querySelector('button').focus(); } }, 'Quit player')), file, box, ask);
   // a file dropped on the window doesn't open in the show's place
   for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
   setInterval(playerReport, 5000);
+}
+// The program stops and the window closes. Where the browser keeps the window, a plain page takes this one's place: left
+// as it is, it would connect to the next nouPix started on this address and send to its lights.
+async function playerQuit(box, button) {
+  button.disabled = true;
+  const r = await playerAsk('/player/quit', '');
+  if (!r.ok) { button.disabled = false; box.querySelector('p').textContent = r.errors[0]; return; }
+  window.close();
+  setTimeout(() => location.replace(URL.createObjectURL(new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>nouPix Player</title><body style="background:#000;color:#f0f0f0;font:18px system-ui;display:grid;place-items:center;height:90vh">The player has stopped. You can close this window.'], { type: 'text/html' }))), 400);
 }
 async function playerAsk(to, body) {
   try { return await (await fetch(to, body === undefined ? { cache: 'no-store' } : { method: 'POST', body })).json(); }

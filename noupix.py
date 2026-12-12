@@ -2730,6 +2730,8 @@ def run(args, background):
         threading.Thread(target=stop_when_input_closes, args=(server,), daemon=True).start()
         if args.parent_pid:
             threading.Thread(target=stop_when_parent_ends, args=(server, args.parent_pid), daemon=True).start()
+    if args.player:   # Quit player: the desktop app stops its bridge itself, and would start one that just ended again
+        server.player.quit = (lambda: print("PLAYER-QUIT", flush=True)) if args.embedded else server.shutdown
     if not args.no_browser:
         threading.Timer(0.6, open_ui).start()
         if args.player:

@@ -17,7 +17,7 @@ It isn't in the nouPix downloads on GitHub. Build the app from this repository (
 
 5. Press **Edit schedule** and choose what plays every night. Until there is a schedule, the lights stay off.
 
-To change the show, replace its file and start the player again. The player never writes to it. To get out, press Cmd+Q (Mac) or Ctrl+Q (Windows).
+To change the show, replace its file and start the player again. The player never writes to it. To get out, press **Quit player** on its screen. Run from the source, the player opens its window again when you only close it. Don't run the normal nouPix at the same time: both would send to the lights.
 
 | Option | What it does |
 |---|---|

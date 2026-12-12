@@ -442,6 +442,7 @@ class Player:
         self.asked_reload = -1e9
         self.status_error = "The status page has not started yet."
         self.status_port = 0
+        self.quit = None           # stops the program; the bridge sets it (noupix.py)
 
     def path(self, *names):
         return os.path.join(self.folder, *names)
@@ -787,14 +788,19 @@ def local_get(handler, player, path, version):
 
 
 def local_post(handler, player, path, length):
-    """An import, checked or put in charge, and the editor's preview and save. Only from this computer's own window."""
-    if path not in ("/player/check", "/player/schedule", "/player/preview", "/player/save"):
+    """An import, checked or put in charge, the editor's preview and save, and Quit player. Only from this computer's own window."""
+    if path not in ("/player/check", "/player/schedule", "/player/preview", "/player/save", "/player/quit"):
         return False
     if length > 1 << 20:
         handler.reply_json(400, {"ok": False, "errors": ["That file is too large for a schedule."]})
         handler.close_connection = True
         return True
     data = handler.rfile.read(length)
+    if path == "/player/quit":
+        handler.reply_json(200, {"ok": True})
+        player.log("Player: stopped from its own screen.")
+        threading.Timer(1.0, player.quit).start()   # the window has its answer and is gone first
+        return True
     try:
         if path in ("/player/preview", "/player/save"):
             m = json.loads(data.decode("utf-8"))
