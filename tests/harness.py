@@ -6,6 +6,7 @@ WEFT = os.environ.get("WEFT", ROOT)
 class FakeNode:
     def __init__(self, ip="127.0.0.1"):
         self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        if sys.platform == "darwin": self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # beside a nouPix that runs on this Mac
         self.s.bind((ip, 6454)); self.s.settimeout(0.2)
         self.lock = threading.Lock(); self.log = []   # (t, op, uni, seq, data)
         self.alive = True

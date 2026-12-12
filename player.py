@@ -124,6 +124,11 @@ class Day:
     def yearly(self):
         return self.date is None
 
+    def text(self):
+        if self.date:
+            return self.date.isoformat()
+        return "*-%02d-%02d" % (self.month, self.day) if self.month else self.holiday + ("%+d" % self.shift if self.shift else "")
+
     def in_year(self, y):
         if self.date:
             return self.date
@@ -135,10 +140,11 @@ class Day:
 
 
 def parse_time(text):
-    """Minutes after midnight, from 16:30, 16:30:00 or 4:30 PM; None when empty."""
+    """Minutes after midnight, from 16:30, 16:30:00, 4:30 PM or 4 PM; None when empty."""
     t = text.strip()
     if not t:
         return None
+    t = re.sub(r"^(\d{1,2})(?=\s*[AaPp]\.?[Mm]?\.?$)", r"\1:00", t)
     m = re.match(r"^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp])?\.?(?:[Mm]\.?)?$", t)
     if m:
         h, mi, ap = int(m.group(1)), int(m.group(2)), (m.group(3) or "").lower()
@@ -146,7 +152,7 @@ def parse_time(text):
             return (h % 12 + (12 if ap == "p" else 0)) * 60 + mi
         if not ap and (h < 24 and mi < 60 or (h, mi) == (24, 0)):
             return h % 24 * 60 + mi
-    raise ValueError("“%s” is not a time. Use 16:30 or 4:30 PM" % t)
+    raise ValueError("“%s” is not a time. Use 16:30 or 4:30 PM" % text.strip())
 
 
 def show_time(minutes):
@@ -159,6 +165,11 @@ class Rule:
     def __init__(self, line, kind, start, end, preset, on, off, note):
         self.line, self.kind, self.start, self.end = line, kind, start, end
         self.preset, self.on, self.off, self.note = preset, on, off, note
+
+    def cells(self):
+        """The row as nouPix writes it, under COLUMNS"""
+        time_of = lambda t: "" if t is None else show_time(t)
+        return [self.kind, self.start.text() if self.start else "", self.end.text() if self.end else "", self.preset, time_of(self.on), time_of(self.off), self.note]
 
     def covers(self, day):
         return self.kind == "default" or _covers(self, day)
@@ -247,7 +258,7 @@ class Schedule:
             d = day + dt.timedelta(i)
             r, start, _ = self.night(d)
             on, off = self.times(r)
-            out.append({"date": d.isoformat(), "preset": r.preset, "on": show_time(on) if start else "", "off": show_time(off) if start else "", "why": r.label()})
+            out.append({"date": d.isoformat(), "preset": r.preset, "on": show_time(on) if start else "", "off": show_time(off) if start else "", "why": r.label(), "line": r.line})
         return out
 
     def presets(self):
@@ -317,6 +328,59 @@ def parse_schedule(text):
         if d.on is None:   # a row can't take the missing one from a default that is on all day
             errors = ["Line %d: it needs both an on and an off time, because the default has none." % r.line for r in rules if (r.on is None) != (r.off is None)]
     return (None, errors) if errors else (Schedule(rules), [])
+
+
+# --------------------------------------------------------------------------- the editor (js/schedule.js)
+
+def edit_rows(text):
+    """A schedule that can be used, as the editor takes it: {"rows", "tail"}. A row has its cells by column, and "above":
+    the comment lines over it, so saving keeps them. "tail" is the comments after the last one."""
+    schedule, errors = parse_schedule(text)
+    if errors:
+        raise ValueError(errors[0])
+    by_line, rows, above = {r.line: r for r in schedule.rules}, [], []
+    for line, cells in enumerate(csv.reader(io.StringIO(text.lstrip("\ufeff"))), 1):
+        if line in by_line:
+            rows.append(dict(zip(COLUMNS, by_line[line].cells()), above=above))
+            above = []
+        elif cells and cells[0].strip().startswith("#"):
+            above.append(cells)
+    return {"rows": rows, "tail": above}
+
+
+def read_rows(rows):
+    """(Schedule or None, errors) of the editor's rows; an error is {"row": its number from 0, "text"}."""
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("there are no rows")
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(COLUMNS)
+    for r in rows:
+        w.writerow([" ".join(str(r.get(c) or "").split()) for c in COLUMNS])
+    schedule, errors = parse_schedule(out.getvalue())
+    found = []
+    for e in errors:
+        m = re.match(r"^Line (\d+): (.*)$", e)
+        t = m.group(2) if m else e
+        found.append({"row": int(m.group(1)) - 2 if m else None, "text": t[:1].upper() + t[1:]})
+    return schedule, found
+
+
+def write_rows(schedule, rows, tail):
+    """The text of schedule.csv for a schedule read_rows made of these rows, with their comments"""
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+
+    def comments(lines):
+        for c in lines if isinstance(lines, list) else []:
+            if isinstance(c, list) and c and str(c[0]).strip().startswith("#"):
+                w.writerow([str(x) for x in c])
+    w.writerow(COLUMNS)
+    for rule, r in zip(schedule.rules, rows):
+        comments(r.get("above"))
+        w.writerow(rule.cells())
+    comments(tail)
+    return out.getvalue()
 
 
 # --------------------------------------------------------------------------- the clock
@@ -510,6 +574,50 @@ class Player:
                 pass
         return (",".join(COLUMNS) + "\n").encode()
 
+    # ---- the editor
+    def revision(self):
+        """schedule.csv as it is now, to notice it changed by hand while the editor was open"""
+        try:
+            with open(self.path("schedule.csv"), "rb") as f:
+                return hashlib.sha1(f.read()).hexdigest()
+        except OSError:
+            return "none"
+
+    def edit(self):
+        """What the editor opens with: the schedule in charge, or an empty default when there is none"""
+        with self.lock:
+            self.tick()
+            found = edit_rows(decode(self.export())) if self.schedule else {"rows": [dict(dict.fromkeys(COLUMNS, ""), rule="default")], "tail": []}
+            return dict(found, revision=self.revision(), broken=bool(self.schedule_errors), presets=self.show_presets(),
+                        show=bool(self.show), holidays=list(HOLIDAYS), today=wall_time(clock()).date().isoformat())
+
+    def preview(self, m):
+        """The 42 nights from a date under the editor's rows, and the next night each row decides"""
+        schedule, errors = read_rows(m.get("rows"))
+        if errors:
+            return {"ok": False, "errors": errors}
+        first = dt.date.fromisoformat(str(m.get("from")))
+        today = wall_time(clock()).date()
+        upcoming = {}
+        for i in range(LOOK_AHEAD):
+            d = today + dt.timedelta(i)
+            upcoming.setdefault(schedule.rule_for(d).line - 2, d.isoformat())
+        nights = schedule.nights(first, 42)
+        for n in nights:
+            n["row"] = n.pop("line") - 2
+        return {"ok": True, "nights": nights, "next": [upcoming.get(i) for i in range(len(schedule.rules))]}
+
+    def save(self, m):
+        schedule, errors = read_rows(m.get("rows"))
+        if errors:
+            return {"ok": False, "errors": errors}
+        with self.lock:
+            if not m.get("over") and m.get("revision") != self.revision():
+                return {"ok": False, "changed": True, "errors": []}
+            write_whole(self.path("schedule.csv"), write_rows(schedule, m["rows"], m.get("tail")).encode("utf-8"))
+            self.tick()
+        return {"ok": True}
+
     # ---- what plays
     def tick(self):
         with self.lock:
@@ -662,6 +770,8 @@ def local_get(handler, player, path, version):
     """The local server's part: what the window asks for. True when it answered."""
     if path == "/status.json":
         handler.reply_json(200, player.status(version))
+    elif path == "/player/edit":
+        handler.reply_json(200, player.edit())
     elif path == "/player/schedule.csv":
         body = player.export()
         handler.send_response(200)
@@ -677,8 +787,8 @@ def local_get(handler, player, path, version):
 
 
 def local_post(handler, player, path, length):
-    """An import: checked, or checked and put in charge. Only from this computer's own window."""
-    if path not in ("/player/check", "/player/schedule"):
+    """An import, checked or put in charge, and the editor's preview and save. Only from this computer's own window."""
+    if path not in ("/player/check", "/player/schedule", "/player/preview", "/player/save"):
         return False
     if length > 1 << 20:
         handler.reply_json(400, {"ok": False, "errors": ["That file is too large for a schedule."]})
@@ -686,8 +796,15 @@ def local_post(handler, player, path, length):
         return True
     data = handler.rfile.read(length)
     try:
-        handler.reply_json(200, player.check(data) if path == "/player/check" else player.replace(data))
-    except (OSError, csv.Error) as e:
+        if path in ("/player/preview", "/player/save"):
+            m = json.loads(data.decode("utf-8"))
+            if not isinstance(m, dict):
+                raise ValueError("there are no rows")
+            r = player.preview(m) if path == "/player/preview" else player.save(m)
+        else:
+            r = player.check(data) if path == "/player/check" else player.replace(data)
+        handler.reply_json(200, r)
+    except (OSError, ValueError, OverflowError, csv.Error) as e:
         handler.reply_json(400, {"ok": False, "errors": ["That didn't work: %s" % e]})
     return True
 

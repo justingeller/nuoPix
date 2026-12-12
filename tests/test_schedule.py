@@ -57,6 +57,16 @@ for name, body, word in [("no default", "range,*-12-01,,A,,,\n", "no default"), 
 check("every wrong row is told, not just the first", len(errs("default,,,A,,,\nrange,nope,,B,,,\nrange,*-13-01,,B,,,\n")) == 2)
 check("a file that is no schedule, and an empty one", "columns" in P.parse_schedule("a,b\n1,2\n")[1][0] and P.parse_schedule("")[1] != [])
 
+# the editor's rows
+mine = "# the hall's\n" + HEAD + "default,,,A,4:30 PM,11 pm,\n# winter,,\nrange,12/1/2026,*-12-26,\"B, b\",,,\"says \"\"hi\"\"\"\nholiday,Thanksgiving+1,,off,,,\nrange,july-4-1,july-4,C,20:00,01:00,\n# the end\n"
+r = P.edit_rows(mine); s, e = P.read_rows(r["rows"]); t = P.write_rows(s, r["rows"], r["tail"])
+check("the editor's rows: every kind of date, written one way", [[x["start"], x["end"], x["preset"], x["on"], x["off"]] for x in r["rows"]] == [["", "", "A", "16:30", "23:00"], ["2026-12-01", "*-12-26", "B, b", "", ""], ["thanksgiving+1", "", "OFF", "", ""], ["july-4-1", "july-4", "C", "20:00", "01:00"]], r["rows"])
+days = [dt.date(2026, 6, 1) + dt.timedelta(i) for i in range(500)]
+check("saved, it plays the same and keeps the comments", e == [] and P.edit_rows(t) == {"rows": [dict(x, above=x["above"]) for x in r["rows"]], "tail": r["tail"]} and [P.parse_schedule(t)[0].night(d)[1:] for d in days] == [P.parse_schedule(mine)[0].night(d)[1:] for d in days] and t.count("#") == 3, t)
+e = P.read_rows([{"rule": "default", "preset": "A"}, {"rule": "range", "start": "2027-01-01", "preset": "B", "on": "soon", "off": "23:00"}, {"rule": "range", "start": "*-01-01", "preset": "", "note": "a\nb"}])[1]
+check("a mistake is told by its row", [x["row"] for x in e] == [1, 2] and "soon" in e[0]["text"] and not e[0]["text"].startswith("Line"), e)
+check("4 PM, 11pm and 12 am are times", [P.parse_time(x) for x in ("4 PM", "11pm", "12 am")] == [960, 1380, 0])
+
 if hasattr(time, "tzset"):
     was = os.environ.get("TZ"); os.environ["TZ"] = "America/New_York"; time.tzset()
     utc = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc).timestamp()

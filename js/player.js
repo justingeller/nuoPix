@@ -65,22 +65,23 @@ function initPlayer() {
   const box = h('div', { class: 'pv-import', hidden: true });
   file.addEventListener('change', () => { if (file.files[0]) playerImport(file.files[0], box); file.value = ''; });
   root.append(h('div', { class: 'pv-tools' },
+    h('button', { type: 'button', onclick: e => openSchedule(root, e.currentTarget) }, 'Edit schedule'),
     h('button', { type: 'button', onclick: () => file.click() }, 'Import schedule…'),
     h('button', { type: 'button', onclick: () => { const a = h('a', { href: '/player/schedule.csv', download: 'schedule.csv' }); document.body.append(a); a.click(); a.remove(); } }, 'Export schedule')), file, box);
   // a file dropped on the window doesn't open in the show's place
   for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
   setInterval(playerReport, 5000);
 }
+async function playerAsk(to, body) {
+  try { return await (await fetch(to, body === undefined ? { cache: 'no-store' } : { method: 'POST', body })).json(); }
+  catch (e) { return { ok: false, errors: ['The bridge did not answer. Try again in a moment.'] }; }
+}
 // A schedule chosen: what it does on the nights ahead, or what is wrong with it, before it takes the other's place
 async function playerImport(f, box) {
-  const ask = async (to, body) => {
-    try { return await (await fetch(to, { method: 'POST', body })).json(); }
-    catch (e) { return { ok: false, errors: ['The bridge did not answer. Try again in a moment.'] }; }
-  };
   const close = () => { box.hidden = true; box.replaceChildren(); };
   const show = (...parts) => { box.hidden = false; box.replaceChildren(...parts.filter(Boolean)); box.scrollIntoView({ block: 'nearest' }); };
   const wrong = r => show(h('p', { class: 'bad' }, 'The schedule was not imported. The one running goes on.'), ...(r.errors || []).map(e => h('p', null, e)), h('div', { class: 'pv-tools' }, h('button', { type: 'button', onclick: close }, 'Close')));
-  const r = await ask('/player/check', f);
+  const r = await playerAsk('/player/check', f);
   if (!r.ok) return wrong(r);
   show(
     h('p', null, `The next ${r.nights.length} nights with ${f.name}:`),
@@ -89,7 +90,7 @@ async function playerImport(f, box) {
     h('div', { class: 'pv-tools' },
       h('button', { type: 'button', onclick: async e => {
         e.currentTarget.disabled = true;
-        const done = await ask('/player/schedule', new Blob([r.csv], { type: 'text/csv' }));
+        const done = await playerAsk('/player/schedule', new Blob([r.csv], { type: 'text/csv' }));
         if (done.ok) close(); else wrong(done);
       } }, 'Replace schedule'),
       h('button', { type: 'button', onclick: close }, 'Cancel')));

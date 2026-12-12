@@ -39,3 +39,55 @@
 .pv-nights table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pv-nights td { padding: 4px 10px; border-bottom: 1px solid var(--line2); }
 .pv-nights td:first-child, .pv-nights td:last-child { color: var(--text2); white-space: nowrap; }
+
+/* the schedule editor (js/schedule.js), in the player's own window */
+.pv[hidden], .pv [hidden] { display: none !important; }
+.pv-edit { max-width: 1480px; justify-content: flex-start; gap: 18px; padding-top: 0; }
+.pv-edit h2 { margin: 0; font: 500 13px/1.3 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+.pv-edit p { margin: 0; }
+.pv-edit .bad { color: var(--danger); }
+.pv-edit .warn { color: var(--warn); }
+.pv-top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 0 12px; border-bottom: 1px solid var(--line2); background: var(--bg0); }
+.pv-top .pv-name { color: var(--text); font-size: 24px; outline: none; }
+.pv-told { flex: 1; min-width: 0; text-align: right; }
+.pv button.pv-main { border-color: var(--text); }
+.pv-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.pv-left, .pv-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pv-right { position: sticky; top: 84px; }
+.pv-rules { display: grid; gap: 10px; }
+.pv-rule { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line2); border-left-width: 2px; background: var(--bg1); scroll-margin: 90px 0 20px; }
+.pv-rule.on { border-left-color: var(--live); }
+.pv-rule.drag { border-color: var(--live); }
+.pv-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.pv-field { display: grid; gap: 4px; min-width: 0; }
+.pv-field:has(.pv-note) { flex: 1 1 160px; }
+.pv-day { display: flex; flex-wrap: wrap; gap: 6px; }
+.pv-edit input, .pv-edit select { box-sizing: border-box; width: auto; height: 34px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 0; background: var(--bg0); color: var(--text); font: 300 15px/1 var(--ui); max-width: 100%; }
+.pv-edit input:focus-visible, .pv-edit select:focus-visible { border-color: var(--text2); outline: none; }
+.pv-edit input::placeholder { color: var(--muted); }
+.pv-edit input:disabled { opacity: .4; }
+.pv-edit .pv-time { width: 92px; }
+.pv-edit .pv-note { width: 100%; }
+.pv-shift { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: 14px; }
+.pv-edit .pv-shift input { width: 58px; }
+.pv button.pv-grip, .pv button.pv-del { width: 34px; height: 34px; padding: 0; font-size: 16px; color: var(--text2); }
+.pv button.pv-grip { cursor: grab; touch-action: none; }
+.pv button.pv-del { margin-left: auto; }
+.pv-said { color: var(--muted); font-size: 14px; }
+.pv-said:empty { display: none; }
+.pv-turn { display: flex; align-items: center; gap: 8px; }
+.pv-turn h2 { flex: 1; color: var(--text); }
+.pv-week, .pv-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.pv-week { color: var(--muted); font: 500 12px/1.3 var(--label); text-transform: uppercase; letter-spacing: .08em; }
+.pv-month.old { opacity: .4; }
+.pv button.pv-night { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: 78px; padding: 6px; overflow: hidden; text-align: left; font: 300 13px/1.25 var(--ui); color: var(--muted); }
+.pv-night b { font-weight: 300; color: var(--text2); }
+.pv-night span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-night small { font-size: 11px; color: var(--muted); }
+.pv button.pv-night.own { color: var(--text); border-color: var(--line3); }
+.pv-night.dark { background: repeating-linear-gradient(135deg, var(--bg0) 0 5px, var(--bg1) 5px 10px); }
+.pv-night.out { opacity: .45; }
+.pv-night.today b { color: var(--bg0); background: var(--live); padding: 0 5px; }
+.pv button.pv-night.on { border-left: 2px solid var(--live); }
+.pv button.pv-night[aria-pressed="true"] { border-color: var(--text); }
+@media (max-width: 1080px) { .pv-cols { grid-template-columns: minmax(0, 1fr); } .pv-right { position: static; } }

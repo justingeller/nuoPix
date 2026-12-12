@@ -9,12 +9,13 @@ It isn't in the nouPix downloads on GitHub. Build the app from this repository (
 1. In the normal nouPix, make the show. Give each look the same scene name in every zone (see [Presets](#presets)).
 2. Make a folder for the player, for example `nouPix Player` in your home folder.
 3. Save the show there as `show.noupix`. If it uses images, videos or audio, export a package instead: `show.noupixpkg`.
-4. Copy [`examples/schedule.csv`](../examples/schedule.csv) there and change it to your presets and dates.
-5. Start it. From the source:
+4. Start it. From the source:
 
    ```bash
    python3 noupix.py --player "$HOME/nouPix Player"
    ```
+
+5. Press **Edit schedule** and choose what plays every night. Until there is a schedule, the lights stay off.
 
 To change the show, replace its file and start the player again. The player never writes to it. To get out, press Cmd+Q (Mac) or Ctrl+Q (Windows).
 
@@ -32,7 +33,17 @@ A preset is one look for the whole installation. Preset `Holiday` plays the scen
 
 ## The schedule
 
-`schedule.csv` holds the rules. It is also what Import reads and Export writes.
+**Edit schedule**, on the player's own screen, has everything:
+
+- **Every night:** the preset, and when it goes on and off. Leave both times empty for all day.
+- **Exceptions:** a date, a day every year or a holiday, for one night or through a last night. Empty times are the same as every night's. Where two exceptions cover the same night, the lower one plays; drag one by its handle to move it.
+- **The month:** what plays each night, as you edit. Click a night to see which row decides it. **+ Exception** then starts on that night.
+
+Presets to choose from are the ones in the show. Nothing changes on the lights until you press Save. Mistakes are told at their row.
+
+### The file
+
+The rules are kept in `schedule.csv`, in the player's folder. The editor writes it, and it is also what Import reads and Export writes. [`examples/schedule.csv`](../examples/schedule.csv) is one to start from.
 
 ```csv
 rule,start,end,preset,on,off,note
@@ -58,7 +69,7 @@ Holidays (US): `new-year`, `mlk-day`, `valentines-day`, `presidents-day`, `st-pa
 
 Both are on the player's own screen, not on the phone. Import shows any mistakes by line, or the next 30 nights, before it replaces anything.
 
-You can also edit `schedule.csv` in the folder; it is read again at once. If it has a mistake, the last good schedule goes on and the status page says which line is wrong.
+You can also change `schedule.csv` in the folder with another program; it is read again at once. If it has a mistake, the last good schedule goes on and the status page says which line is wrong.
 
 ## After a power cut or a clock change
 
