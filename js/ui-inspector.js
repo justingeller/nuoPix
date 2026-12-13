@@ -565,17 +565,20 @@ function renderContentTab(body) {
       row('Fit', seg(FIT_OPTIONS, src.fit || 'stretch', v => { src.fit = v; commit(); }))));
   }
   if (isStream(src)) {
-    const st = streamState(src), size = (streams.status[streamKey(src)] || {}).size;
+    const st = streamState(src), shared = isShared(src), size = (streams.status[streamKey(src)] || {}).size;
     const say = { ok: `Receiving${size ? `, ${size[0]} × ${size[1]}` : ''}.`, connecting: 'Connecting…',
-      waiting: 'No picture from it for a moment: is the program sending?', error: (streams.info && streams.info[src.proto] && streams.info[src.proto].note) || 'Can’t connect to it.',
+      waiting: 'No picture from it for a moment: is the program sending?', error: shareForeign(src) ? `${STREAM_PROTOS[src.proto]} is for ${src.proto === 'syphon' ? 'Macs' : 'Windows'}.${shareProto() ? ` Choose a ${STREAM_PROTOS[shareProto()]} source here instead.` : ''}` : (streams.info && streams.info[src.proto] && streams.info[src.proto].note) || 'Can’t connect to it.',
       off: REMOTE_CLIENT ? 'It plays on the main computer.' : 'nouPix isn’t connected to its bridge (noupix.py), which receives the streams.' }[st];
-    body.append(sec(STREAM_PROTOS[src.proto] + ' stream',
+    body.append(sec(STREAM_PROTOS[src.proto] + (shared ? '' : ' stream'),
       row('Source', h('span', { class: 'vname', title: src.stream }, src.stream || 'None')),
       h('p', { class: 'note' + (st === 'ok' ? '' : ' warn') }, say),
       REMOTE_CLIENT ? null : h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => streamPicker(src) }, 'Choose source…')),
-      row('Quality', seg([['light', 'Light'], ['full', 'Full']],
+      shared ? tipRow(row('Quality', seg([[0, 'Light'], [1, '720p'], [2, '1080p']], src.hq, v => setStreamQuality(src, +v))),
+        'Light is 640 pixels wide, plenty for most fixtures. 720p is 1,280 wide. 1080p is 1,920 wide, at 30 pictures a second, and works the computer hardest.')
+      : row('Quality', seg([['light', 'Light'], ['full', 'Full']],
         src.hq ? 'full' : 'light', v => setStreamQuality(src, v === 'full'))),
       row('Fit', seg(FIT_OPTIONS, src.fit || 'fit', v => { src.fit = v; markThumb(src); commit(); }))));
+    if (shared) body.append(videoProcSection(src));
   }
   body.append(sec('Transition', tipRow(sliderRow('Crossfade', project.settings, 'transition', { min: 0, max: 5, step: 0.1, fmt: v => v.toFixed(1) + ' s', onCommit: commit }),
     'The fade when you click a source to play it in a layer. Scenes have their own.')));

@@ -134,7 +134,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
 }
 // A camera's or video input's picture, processed, into the media canvas at w × h (its top at top)
 function drawProcessed(el, src, w, h, top) {
-  const p = src.proc, iw = el.videoWidth, ih = el.videoHeight;
+  const p = src.proc, iw = el.videoWidth || el.width, ih = el.videoHeight || el.height;
   if (!iw || !ih) return false;
   const sx = iw * p.cropL, sy = ih * p.cropT, sw = Math.max(1, iw * (1 - p.cropL - p.cropR)), sh = Math.max(1, ih * (1 - p.cropT - p.cropB));
   const turned = p.rotate % 180 !== 0, pw = turned ? sh : sw, ph = turned ? sw : sh;   // the picture's size once turned

@@ -50,7 +50,7 @@ The interface is black, so the light on the stage is the brightest thing on scre
 1. **Settings → Canvas.** Set the size of the canvas the content is rendered at. Fixture coordinates use these units.
 2. **Fixtures.** Pick a tool on the stage: `L` line, `M` matrix, `C` circle/ring, `D` dot, `P` path (straight segments), `N` pen (curves). Drag to draw, or click for a default size. You can also bring fixtures in with **SVG…** or **Import .mad file (beta)** (see below). Edit exact values in the Inspector, including pixel count, color order, wiring start and direction.
 3. **Patch.** In the Patch panel, add a controller with **+ Controller**, or find it with **Discovery…**: its IP address, its protocol (Art-Net, sACN or DDP) and its **Patch mode**, set as the device's own setup page is: **Unis** (universes per output), **Pix** (pixels per output) or **Man** (each fixture at its own universe and channel). Then drag fixtures from the list onto an output, or onto a Manual controller. Fixtures chained on one output are addressed in order, automatically (see *How addressing works*).
-4. **Content.** Click a generator in Sources to play it in the selected layer of the selected zone. Add zones, layers, blend modes and parameters in the Content tab (see below). You can also add your own ISF shader, an image, a video, a window capture (for example Resolume's output) or an NDI or OMT stream.
+4. **Content.** Click a generator in Sources to play it in the selected layer of the selected zone. Add zones, layers, blend modes and parameters in the Content tab (see below). You can also add your own ISF shader, an image, a video, a window capture (for example Resolume's output), another program's Syphon or Spout output, or an NDI or OMT stream.
 5. **Scenes.** When a zone's look is right, press **+ Store** on its row in the Scenes panel. Put scenes in a **playlist** to have the zone play them one after another by itself.
 6. **Art-Net, sACN and DDP** go out from the start, every time nouPix opens, each controller on its own protocol (see *Art-Net, sACN and DDP*). The status bar's right end shows how many packets go out each second, or what is wrong. **Output settings** (the button at the right of the Patch tab) → **Art-Net/sACN enabled** switches it off (for example while another console drives the lights) and on again. **Blackout** (the slashed sun at the right of the top bar, or `B`) turns every light off at once; it breathes red until you press it again.
 
@@ -369,6 +369,23 @@ Video from other programs and computers on the network: Resolume, TouchDesigner,
 - When the source stops sending, the source shows **OFF** and nouPix keeps trying: it plays again as soon as the source is back.
 - Streams are received by the bridge (`noupix.py`), on the main computer: devices on Remote control show them on the fixtures, not in their own window.
 
+## Syphon and Spout
+
+Video straight from another program on the same computer: MadMapper, TouchDesigner, Resolume, VDMX… with **Syphon** on a Mac and **Spout** on Windows. Nothing goes over the network and nothing has to be on screen, so it replaces capturing the program's window.
+
+1. Turn on the Syphon (or Spout) output in the other program.
+2. In Sources, click the **Syphon** or **Spout** tile, with the other live inputs after the built-in effects. Its window lists the programs sending, as "Program: output". One that starts later shows by itself.
+3. Click one. It plays in the selected layer, and works in zones, layers, scenes and Player mode like any other source.
+
+- **Syphon** needs no setup. It needs macOS 12 or newer.
+- **Spout** needs one file, once. Download the SDK binaries of version 2.007.018 from github.com/leadedge/Spout2 (Releases), and put the 64-bit `SpoutLibrary.dll` (from the MD folder) in the folder `.noupix\spout` in your home folder. Then restart nouPix. `NOUPIX_SPOUT_LIB` names another place. **Spout has not been tried on a Windows computer yet.** If a computer has two graphics cards, set both programs to the same one in Windows' graphics settings.
+- **Quality.** **Light** (the default) is 640 pixels wide, plenty for most fixtures. **720p** is 1,280 wide. **1080p** is 1,920 wide, at 30 pictures a second, and works the computer hardest.
+- **Image** has the same controls as a camera. Some programs send upside down: press **Flip vertically**.
+- See-through parts of the picture show black.
+- When the program closes, the source shows **OFF** and keeps its last picture. It plays again by itself when the program is back with the same name.
+- In Player mode the other program has to run on the same computer, signed in as the same user, and start by itself after a power cut. A preset with a recording plays the recording instead.
+- A project made on a Mac keeps its Syphon sources on Windows, and the other way round, but they don't play there. Press **Choose source…** to pick one again.
+
 ## Remote control
 
 Phones, tablets and other computers on the same network can use nouPix too, while this computer keeps sending the Art-Net.
@@ -533,7 +550,7 @@ Their controllers have made-up 10.0.0.x addresses: set your own in the Patch pan
 
 ## Limits of this version
 
-No Syphon or Spout: use NDI or OMT, or window capture, instead. Rendering lives in the nouPix window, so closing it stops the output. It's been tested in Chromium; Firefox and Safari should work but are less tested and don't get the keep-running switches.
+Rendering lives in the nouPix window, so closing it stops the output. It's been tested in Chromium; Firefox and Safari should work but are less tested and don't get the keep-running switches.
 
 ## Building the apps
 

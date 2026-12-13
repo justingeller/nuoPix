@@ -983,19 +983,23 @@ function setDeviceFormat(src, key, v) {
   restartDevice(src);
 }
 
-// A stream from the network (NDI or OMT): a new source, or another stream for one already there
+// A stream (NDI, OMT, Syphon or Spout): a new source, or another stream for one already there
 function setStreamSource(src, proto, name) {
   if (!src) {
     src = { id: uid(), kind: 'stream', proto, stream: name, name: name.replace(/^.*\((.*)\)$/, '$1') || name, hq: false, fit: 'stretch' };
+    if (isShared(src)) Object.assign(src, { name, hq: 0, proc: fixVideoProc() });
     project.sources.push(src);
     loadSource(src.id);
-  } else Object.assign(src, { proto, stream: name });
+  } else {
+    Object.assign(src, { proto, stream: name });
+    if (isShared(src)) { src.hq = +src.hq || 0; src.proc = fixVideoProc(src.proc); }
+  }
   syncStreams(); markThumb(src); ui.rightTab = 'content';
   commit(); renderSrcList(); renderRight();
   return src;
 }
 function setStreamQuality(src, hq) {
-  if (!!src.hq === hq) return;
+  if (src.hq === hq) return;
   src.hq = hq; syncStreams(); commit(); renderRight();
 }
 

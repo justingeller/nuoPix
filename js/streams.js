@@ -1,9 +1,14 @@
-/* ---------- video from the network: NDI and OMT ---------- */
-// A browser can't receive NDI or OMT (Open Media Transport), so the bridge does (noupix.py, VideoIn) and sends each frame as a binary message:
+/* ---------- video from the network (NDI and OMT) and from programs on this computer (Syphon and Spout) ---------- */
+// A browser can't receive NDI, OMT (Open Media Transport), Syphon or Spout, so the bridge does (noupix.py, VideoIn) and sends each frame as a binary message:
 //   'VIN1' | key length (1 byte) | key | width, height (2 bytes each, big-endian) | RGBA pixels
-// A stream source ({ kind: 'stream', proto: 'ndi' or 'omt', stream: its name on the network, name: shown in the list, hq, fit }) shows its frames through a canvas in mediaEls,
+// A stream source ({ kind: 'stream', proto: 'ndi', 'omt', 'syphon' or 'spout', stream: its name, name: shown in the list, hq, fit }) shows its frames through a canvas in mediaEls,
 // as a video shows its element, so zones, layers, scenes and thumbnails take it like any other media.
-const STREAM_PROTOS = { ndi: 'NDI', omt: 'OMT' };
+const STREAM_PROTOS = { ndi: 'NDI', omt: 'OMT', syphon: 'Syphon', spout: 'Spout' };
+// Syphon (Mac) and Spout (Windows): pictures shared by a program on the same computer. Their hq is 0 (640 wide), 1 (720p)
+// or 2 (1080p, 30 a second), and they have a camera's processing (proc, videoin.js): some programs send upside down.
+const isShared = s => isStream(s) && (s.proto === 'syphon' || s.proto === 'spout');
+const shareProto = () => (bridge.hello && bridge.hello.share) || '';   // this computer's: 'syphon', 'spout' or neither
+const shareForeign = s => isShared(s) && !!bridge.hello && s.proto !== shareProto();   // made on the other kind of computer
 const streams = {
   found: [],          // [{ proto, name }]: what the bridge last saw on the network
   info: null,         // per protocol: { ok, note } (installed or not, and why)
@@ -11,7 +16,7 @@ const streams = {
   canvases: new Map(),  // key -> canvas with its newest frame
   keys: null, ws: null, onFound: null,
 };
-const streamKey = s => `${s.proto}|${String(s.stream).slice(0, 120)}|${s.hq ? 1 : 0}`;
+const streamKey = s => `${s.proto}|${String(s.stream).slice(0, 120)}|${+s.hq || 0}`;
 const isStream = s => !!s && s.kind === 'stream';
 
 // The streams this window wants: every stream source in the project. Asked for again when that list changes or the
@@ -23,13 +28,14 @@ function syncStreams() {
   if (keys === streams.keys && streams.ws === bridge.ws) return;
   streams.keys = keys; streams.ws = bridge.ws;
   const seen = new Set(), subs = [];
-  for (const s of want) if (!seen.has(streamKey(s)) && seen.add(streamKey(s))) subs.push({ proto: s.proto, name: s.stream, hq: !!s.hq });
+  for (const s of want) if (!seen.has(streamKey(s)) && seen.add(streamKey(s))) subs.push({ proto: s.proto, name: s.stream, hq: isShared(s) ? s.hq : !!s.hq });
   bridgeSend({ t: 'vin', op: 'sub', subs });
   // a source whose stream changed (another name, quality) or that's gone lets go of the old picture
   for (const k of [...streams.canvases.keys()]) if (!seen.has(k)) streams.canvases.delete(k);
   for (const [id, el] of [...mediaEls]) if (el._streamKey) { const s = srcById(id); if (!isStream(s) || streamKey(s) !== el._streamKey) { mediaEls.delete(id); if (s) markThumb(s); } }
 }
-function findStreams() { bridgeSend({ t: 'vin', op: 'find' }); }
+// (proto: Syphon or Spout; none for the network's)
+function findStreams(proto) { bridgeSend({ t: 'vin', op: 'find', proto: proto || null }); }
 
 // A frame from the bridge: into its canvas, which every source of that stream shows
 function streamFrame(buf) {
@@ -53,7 +59,7 @@ function streamFrame(buf) {
 function streamMessage(m) {
   if (Array.isArray(m.sources)) {
     streams.found = m.sources.filter(s => isObj(s) && STREAM_PROTOS[s.proto] && typeof s.name === 'string');
-    streams.info = isObj(m.info) ? m.info : null;
+    if (isObj(m.info)) streams.info = Object.assign({}, streams.info, m.info);
     if (streams.onFound) streams.onFound();
   }
   if (isObj(m.status)) {
@@ -66,6 +72,7 @@ function streamMessage(m) {
 // 'error', or 'off' (no bridge, or a device)
 function streamState(s) {
   if (REMOTE_CLIENT || !bridge.connected) return 'off';
+  if (shareForeign(s)) return 'error';
   const st = streams.status[streamKey(s)];
   return st ? st.state : 'connecting';
 }

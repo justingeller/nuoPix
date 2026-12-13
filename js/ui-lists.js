@@ -242,6 +242,8 @@ const INPUT_TILES = [
   { id: 'new:capture', name: 'Video input', icon: 'capture', tags: ['capture', 'hdmi', 'sdi', 'card', 'live', 'video'], tip: 'A capture card on this computer: HDMI or SDI in (Cam Link, Magewell, Blackmagic…)', add: () => addDeviceSource('capture') },
   { id: 'new:ndi', name: 'NDI stream', icon: 'stream', tags: ['ndi', 'stream', 'network', 'live'], tip: 'Video from another program or computer on the network, sent with NDI', add: () => streamPicker(null, 'ndi') },
   { id: 'new:omt', name: 'OMT stream', icon: 'stream', tags: ['omt', 'stream', 'network', 'live'], tip: 'Video from another program or computer on the network, sent with OMT', add: () => streamPicker(null, 'omt') },
+  { id: 'new:syphon', name: 'Syphon', icon: 'stream', tags: ['syphon', 'stream', 'live', 'madmapper', 'video'], tip: 'Video straight from another program on this Mac: MadMapper, TouchDesigner, Resolume…', add: () => streamPicker(null, 'syphon') },
+  { id: 'new:spout', name: 'Spout', icon: 'stream', tags: ['spout', 'stream', 'live', 'madmapper', 'video'], tip: 'Video straight from another program on this computer: MadMapper, TouchDesigner, Resolume…', add: () => streamPicker(null, 'spout') },
   { id: 'new:screen', name: 'Screen capture', icon: 'screen', tags: ['capture', 'screen', 'window', 'live'], tip: 'A screen or a window of this computer', add: () => addScreenSource() },
 ].map(t => Object.assign(t, { kind: 'newinput' }));
 function srcTags(s) {
@@ -251,7 +253,7 @@ function srcTags(s) {
   if (s.kind === 'fxcolor') return ['calm', 'architectural', 'fill', 'still', 'colors', 'fixtures', 'palette', 'console', 'static', 'utility'];
   if (s.kind === 'paint') return ['calm', 'show', 'organic', 'still', 'interactive', 'touch', 'paint', 'draw', 'phone', 'glow'];
   if (isDeviceSource(s)) return s.kind === 'camera' ? ['camera', 'webcam', 'live', 'video'] : ['capture', 'hdmi', 'sdi', 'live', 'video', 'input'];
-  if (s.kind !== 'isf') return s.kind === 'stream' ? ['capture', 'ndi', 'live'] : [s.kind === 'screen' ? 'capture' : s.kind];
+  if (s.kind !== 'isf') return s.kind === 'stream' ? ['capture', isShared(s) ? s.proto : 'ndi', 'live'] : [s.kind === 'screen' ? 'capture' : s.kind];
   const hdr = headerOf(s), c = hdr && hdr.CATEGORIES;
   return Array.isArray(c) ? c.map(t => String(t).toLowerCase()) : [];
 }
@@ -308,7 +310,7 @@ function renderSrcList() {
   const q = (ui.srcFilter || '').trim().toLowerCase();
   // the live inputs' tiles after the built-ins, before the sources added (not on a device: they play on the main computer)
   const builtins = project.sources.filter(s => s.builtin);
-  const shown = builtins.concat(REMOTE_CLIENT ? [] : INPUT_TILES, project.sources.filter(s => !s.builtin)).filter(s => srcMatches(s, q));
+  const shown = builtins.concat(REMOTE_CLIENT ? [] : INPUT_TILES.filter(t => !['new:syphon', 'new:spout'].includes(t.id) || t.id === 'new:' + shareProto()), project.sources.filter(s => !s.builtin)).filter(s => srcMatches(s, q));
   if (!shown.length) { grid.replaceChildren(h('div', { class: 'none' }, q ? `Nothing matches “${q}” with these filters.` : 'No source matches these filters.')); return; }
   grid.replaceChildren(...shown.map(s => {
     if (s.kind === 'newinput') return inputTile(s, where);

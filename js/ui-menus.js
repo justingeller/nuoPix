@@ -13,21 +13,25 @@ function highlightMenu(anchor) {
   ]);
 }
 
-/* ---------- choosing an NDI or OMT stream ---------- */
+/* ---------- choosing a stream: NDI or OMT, or a program sending with Syphon or Spout ---------- */
 // The sources the bridge finds on the network, asked for again every second and a half while the window is open.
 // For a new source (src null) or another stream for one already there.
 function streamPicker(src, only = src ? null : '') {
+  const share = only && only !== 'ndi' && only !== 'omt' ? only : src && isShared(src) ? shareProto() || src.proto : '';   // Syphon or Spout: programs on this computer
+  if (share) only = share;
   let timer = 0;
   const list = h('div', { class: 'vlist', role: 'listbox', 'aria-label': 'Streams' });
   const close = () => { clearInterval(timer); streams.onFound = null; bg.remove(); };
   const pick = s => { close(); setStreamSource(src, s.proto, s.name); };
   const draw = () => {
-    // only: the stream kind asked for (an NDI or OMT tile), or every kind
-    const kinds = Object.keys(STREAM_PROTOS).filter(p => !only || p === only);
+    // only: the stream kind asked for (its tile), or both of the network's
+    const kinds = Object.keys(STREAM_PROTOS).filter(p => only ? p === only : p === 'ndi' || p === 'omt');
     const info = streams.info || {}, got = streams.found.filter(s => kinds.includes(s.proto)), ready = kinds.filter(p => info[p] && info[p].ok);
     let empty = null;
     if (!bridge.connected) empty = 'nouPix isn’t connected to its bridge (noupix.py), which receives the streams.';
-    else if (!streams.info) empty = 'Looking…';
+    else if (share && share !== shareProto()) empty = 'Syphon is for Macs and Spout for Windows: this computer has neither.';
+    else if (!kinds.some(p => info[p])) empty = 'Looking…';
+    else if (share && !got.length) empty = ready.length ? `No program is sending with ${STREAM_PROTOS[share]}. Turn its ${STREAM_PROTOS[share]} output on and it shows here by itself.` : null;
     else if (!got.length) empty = ready.length ? `Looking… No ${ready.map(p => STREAM_PROTOS[p]).join(' or ')} source found on the network yet. Sources from other computers can take a few seconds to appear.` : null;
     // what isn't installed, and how to get it
     const missing = kinds.filter(p => info[p] && !info[p].ok).map(p => h('p', { class: 'note' }, info[p].note));
@@ -37,13 +41,13 @@ function streamPicker(src, only = src ? null : '') {
   };
   const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
     h('div', { class: 'modal vmodal', role: 'dialog', 'aria-label': 'Stream' },
-      h('header', null, src ? 'Stream for ' + src.name : only ? `Add an ${STREAM_PROTOS[only]} stream` : 'Add an NDI or OMT stream'),
+      h('header', null, src ? 'Stream for ' + src.name : share ? `Add a ${STREAM_PROTOS[share]} source` : only ? `Add an ${STREAM_PROTOS[only]} stream` : 'Add an NDI or OMT stream'),
       h('div', { class: 'mb' }, list,
-        h('p', { class: 'note' }, `Programs sending ${only ? STREAM_PROTOS[only] : 'NDI or OMT'} show here.`)),
+        h('p', { class: 'note' }, share ? `Programs on this computer sending with ${STREAM_PROTOS[share]} show here.` : `Programs sending ${only ? STREAM_PROTOS[only] : 'NDI or OMT'} show here.`)),
       h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'))));
   streams.onFound = draw;
-  draw(); findStreams();
-  timer = setInterval(() => { if (!bg.isConnected) close(); else findStreams(); }, 1500);
+  draw(); findStreams(share);
+  timer = setInterval(() => { if (!bg.isConnected) close(); else findStreams(share); }, 1500);
   uiDocNow().body.append(bg);
 }
 

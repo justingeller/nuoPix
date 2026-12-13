@@ -130,6 +130,7 @@ SUITES = [   # name, function, part of --quick
     ("effects", simple("test_effects.py", 8208, 300), True),
     ("ndi", simple("test_ndi.py", 8212, 300), True),
     ("omt", simple("test_omt.py", 8214, 300), True),
+    ("share", simple("test_share.py", 8296, 300), True),
     ("sacn", simple("test_sacn.py", 8220, 300), True),
     ("tempo", simple("test_tempo.py", 8236, 300), True),
     ("audiofx", simple("test_audiofx.py", 8238, 300), True),

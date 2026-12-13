@@ -238,7 +238,7 @@ function hydrate(p) {
     if ('rate' in s) s.rate = numOr(s.rate, 1);
     if (s.kind === 'video') fixVideoOptions(s);
     if (!(typeof s.media === 'string' && /^[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(s.media)) || !['image', 'video'].includes(s.kind)) delete s.media;   // its file in the media library
-    if (s.kind === 'stream') { if (!STREAM_PROTOS[s.proto]) s.proto = 'ndi'; s.stream = typeof s.stream === 'string' ? s.stream : ''; s.hq = s.hq === true; }
+    if (s.kind === 'stream') { if (!STREAM_PROTOS[s.proto]) s.proto = 'ndi'; s.stream = typeof s.stream === 'string' ? s.stream : ''; if (isShared(s)) { s.hq = [0, 1, 2].includes(s.hq) ? s.hq : 0; s.proc = fixVideoProc(s.proc); } else s.hq = s.hq === true; }
   }
   out.sources = builtins.concat(custom);
   if (!Array.isArray(p.zones)) { // 0.2 and older: one set of layers and scenes for the whole canvas

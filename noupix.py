@@ -9,7 +9,8 @@ Browsers cannot send UDP, so this script does the network side:
   * sends them to your controllers as Art-Net ArtDmx packets (UDP 6454)
   * runs ArtPoll discovery and reports the nodes it finds
   * with Remote control on (Settings), lets phones, tablets and other computers on the network use it too
-  * receives NDI and OMT video streams for the interface, when their libraries are installed
+  * receives NDI and OMT video streams for the interface, when their libraries are installed, and what other programs
+    on this computer share with Syphon or Spout (sharedvideo.py)
 
 Python 3.8+ and the standard library only. No installs needed.
 
@@ -48,6 +49,7 @@ import uuid
 import webbrowser
 
 import recording
+import sharedvideo
 
 VERSION = "1.6.6"
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -1020,6 +1022,7 @@ class OmtProcess:
     """The bridge's side of OMT: the same parts as Omt (sources, open), with libomt in the helper process."""
     proto, bgra = "omt", False
     RETRY = 10.0   # seconds before a helper that died is started again
+    name = "OMT"
 
     def __init__(self, path=None):
         self.path, self.lock, self.p, self.died_at = path, threading.RLock(), None, 0.0
@@ -1028,12 +1031,15 @@ class OmtProcess:
         self.changed = threading.Condition(self.lock)
         self._start()
 
+    def command(self):
+        return omt_helper_command(self.path)
+
     def _start(self):
         try:
-            p = subprocess.Popen(omt_helper_command(self.path), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            p = subprocess.Popen(self.command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as e:
-            self.lib, self.note = None, "OMT's helper couldn't start: %s" % e
+            self.lib, self.note = None, "%s's helper couldn't start: %s" % (self.name, e)
             return
         self.p, self.tail = p, []
         threading.Thread(target=self._errors, args=(p,), daemon=True).start()
@@ -1077,8 +1083,8 @@ class OmtProcess:
             if self.p is p:
                 self.p, self.lib, self.died_at = None, None, time.monotonic()
                 said = [l for l in self.tail if l.strip()][-3:]
-                self.note = ("OMT's library stopped (exit code %s)%s. nouPix goes on without it, and tries again in a few seconds."
-                             % (p.returncode, ": " + " / ".join(said)[:400] if said else ""))
+                self.note = ("%s's library stopped (exit code %s)%s. nouPix goes on without it, and tries again in a few seconds."
+                             % (self.name, p.returncode, ": " + " / ".join(said)[:400] if said else ""))
                 log(self.note)
             self.changed.notify_all()
 
@@ -1106,6 +1112,10 @@ class OmtProcess:
                 self._start()
             return self.p if self.lib else None
 
+    @staticmethod
+    def quality(hq):
+        return bool(hq)
+
     def sources(self):
         p = self._alive()
         if not p or not self._send({"op": "find"}):
@@ -1121,11 +1131,24 @@ class OmtProcess:
             self.rid += 1
             rid = self.rid
             r = self.rx[rid] = OmtProcessReceiver(self, p, rid)
-        m = self._send({"op": "open", "rid": rid, "name": name, "hq": bool(hq)}) and self._reply(p, "open%d" % rid, 10.0)
+        m = self._send({"op": "open", "rid": rid, "name": name, "hq": self.quality(hq)}) and self._reply(p, "open%d" % rid, 10.0)
         if not (m and m.get("ok")):
             r.close()
             return None
         return r
+
+
+class ShareProcess(OmtProcess):
+    """Syphon (Mac) or Spout (Windows): pictures other programs on this computer share on the graphics card, received
+    by a helper process too (sharedvideo.py), so a graphics driver that fails never takes the bridge with it."""
+    proto, name = sharedvideo.PROTO, sharedvideo.LABEL.get(sharedvideo.PROTO, "")
+
+    def command(self):
+        return omt_helper_command(None)[:-1] + ["--share-helper"]
+
+    @staticmethod
+    def quality(hq):   # Light, 720p or 1080p
+        return int(hq)
 
 
 class OmtProcessReceiver:
@@ -1258,7 +1281,7 @@ class VideoIn:
     """The streams the windows play, shared between them."""
 
     def __init__(self, ndi_path=None, omt_path=None):
-        self.ndi_path, self.omt_path, self._backends = ndi_path, omt_path, None
+        self.ndi_path, self.omt_path, self._backends, self._share = ndi_path, omt_path, None, None
         self.streams, self.lock = {}, threading.RLock()
 
     @property
@@ -1269,12 +1292,25 @@ class VideoIn:
                 self._backends = {"ndi": Ndi(self.ndi_path), "omt": OmtProcess(self.omt_path)}
             return self._backends
 
-    def info(self):
-        return {p: {"ok": bool(b.lib), "note": b.note} for p, b in self.backends.items()}
+    def share(self):
+        """Syphon or Spout, its helper started when a window first asks for it; None on a computer with neither."""
+        with self.lock:
+            if self._share is None and ShareProcess.proto:
+                self._share = ShareProcess()
+            return self._share
 
-    def find(self):
+    def asked(self, proto):
+        """The ones a window asks about: Syphon's or Spout's, or the network's (NDI and OMT)."""
+        if proto in sharedvideo.LABEL:
+            return {proto: self.share()} if proto == ShareProcess.proto else {}
+        return self.backends
+
+    def info(self, proto=None):
+        return {p: {"ok": bool(b.lib), "note": b.note} for p, b in self.asked(proto).items()}
+
+    def find(self, proto=None):
         out = []
-        for p, b in self.backends.items():
+        for p, b in self.asked(proto).items():
             out += [{"proto": p, "name": n} for n in b.sources()]
         return out
 
@@ -1284,12 +1320,15 @@ class VideoIn:
 
         def message(msg):
             if msg.get("op") == "find":
-                ws.send_json({"t": "vin", "sources": self.find(), "info": self.info()})
+                proto = msg.get("proto") if isinstance(msg.get("proto"), str) else None
+                ws.send_json({"t": "vin", "sources": self.find(proto), "info": self.info(proto)})
             elif msg.get("op") == "sub" and isinstance(msg.get("subs"), list):
                 want = {}
                 for s in msg["subs"][:16]:
-                    if isinstance(s, dict) and s.get("proto") in self.backends and isinstance(s.get("name"), str) and s["name"]:
+                    if isinstance(s, dict) and isinstance(s.get("proto"), str) and s["proto"] in self.asked(s["proto"]) and isinstance(s.get("name"), str) and s["name"]:
                         name, hq = s["name"][:120], s.get("hq") is True
+                        if s["proto"] == ShareProcess.proto:
+                            hq = s["hq"] if s.get("hq") in (1, 2) else 0
                         want["%s|%s|%d" % (s["proto"], name, hq)] = (s["proto"], name, hq)
                 with self.lock:
                     for key in [k for k in subs if k not in want]:
@@ -1298,7 +1337,7 @@ class VideoIn:
                         if key not in subs:
                             st = self.streams.get(key)
                             if not st:
-                                st = self.streams[key] = Stream(self.backends[p], key, name, hq)
+                                st = self.streams[key] = Stream(self.asked(p)[p], key, name, hq)
                             st.users += 1
                             subs[key] = [st, 0]
                 with VIN_CHANGED:
@@ -1976,7 +2015,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
         art.listeners.add(on_node)
         vin_message, vin_closed = self.server.vin.window(ws)
         ws.send_json({
-            "t": "hello", "version": VERSION, "build": ui_build(), "bindIp": art.bind_ip, "bindPort": art.bind_port, "protocols": ["artnet", "sacn", "mixed", "ddp"],
+            "t": "hello", "version": VERSION, "build": ui_build(), "bindIp": art.bind_ip, "bindPort": art.bind_port, "protocols": ["artnet", "sacn", "mixed", "ddp"], "share": sharedvideo.PROTO,
             "discovery": art.discovery, "discoveryNote": art.discovery_note, "interfaces": local_ips(),
             "nets": network_interfaces(),
             "nodes": list(art.nodes.values()),
@@ -2631,10 +2670,14 @@ def main():
     ap.add_argument("--ndi-lib", help="the NDI library to use (found automatically where NDI Tools installs it)")
     ap.add_argument("--omt-lib", help="the OMT library, libomt (looked for in ~/.noupix/omt, next to nouPix, and the usual places)")
     ap.add_argument("--omt-helper", action="store_true", help=argparse.SUPPRESS)   # OMT's own process (OmtProcess)
+    ap.add_argument("--share-helper", action="store_true", help=argparse.SUPPRESS)   # Syphon's or Spout's (ShareProcess)
     ap.add_argument("--parent-pid", type=int, help="with --embedded: also stop if this process (the app) disappears")
     args = ap.parse_args()
     if args.omt_helper:
         omt_helper(args.omt_lib)
+        return
+    if args.share_helper:
+        sharedvideo.helper()
         return
     if args.embedded:
         args.no_browser, args.background = True, False

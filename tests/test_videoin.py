@@ -37,7 +37,7 @@ try:
     check("+ Add has the files only: an ISF shader, an image or video", items == ["ISF shader file (.fs)…", "Image or video file…"], items)
     pg.keyboard.press("Escape")
     tiles = pg.locator("#srcList .tile.newin .nm").all_inner_texts()
-    check("the live inputs are tiles among the sources, after the built-ins", tiles == ["Camera input", "Video input", "NDI stream", "OMT stream", "Screen capture"]
+    check("the live inputs are tiles among the sources, after the built-ins", tiles == ["Camera input", "Video input", "NDI stream", "OMT stream", *{"darwin": ["Syphon"], "win32": ["Spout"]}.get(sys.platform, []), "Screen capture"]
           and ev("(() => { const t = [...document.querySelectorAll('#srcList .tile')]; return t.indexOf(document.querySelector('[data-input=camera]')) === project.sources.filter(s => s.builtin).length; })()"), tiles)
     check("…drawn as placeholders with a red plus", pg.locator("#srcList [data-input=camera].ph .plus").count() == 1)
     ev("ui.srcFilter = 'webcam'; renderSrcList()"); settle(0.2)
