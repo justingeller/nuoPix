@@ -1,6 +1,6 @@
 /*{
   "ISFVSN": "2",
-  "DESCRIPTION": "Two colours that bounce across the stage, with a soft edge. An example of a custom ISF shader for nouPix: add it with + Add > ISF shader file (.fs)… above the source list. Its inputs become the controls in the Content tab.",
+  "DESCRIPTION": "Two colours that bounce across the stage, with a soft edge. An example of a custom ISF shader for JGPix: add it with + Add > ISF shader file (.fs)… above the source list. Its inputs become the controls in the Content tab.",
   "CREDIT": "nouPix examples",
   "CATEGORIES": ["Generator", "gradient", "lively"],
   "INPUTS": [

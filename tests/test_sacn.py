@@ -78,7 +78,7 @@ def project(ctrls=None):
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import noupix
 cid = uuid.uuid5(uuid.NAMESPACE_DNS, "noupix." + socket.gethostname()).bytes
-src = ("nouPix " + socket.gethostname()).encode()[:63].ljust(64, b"\x00")
+src = ("JGPix " + socket.gethostname()).encode()[:63].ljust(64, b"\x00")
 data = bytes([255, 0, 0] * 10) + bytes(482)
 want = (bytes([0, 0x10, 0, 0]) + b"ASC-E1.17" + bytes(3) + bytes([0x72, 0x6E, 0, 0, 0, 4]) + cid
         + bytes([0x72, 0x58, 0, 0, 0, 2]) + src + bytes([100, 0, 0, 9, 0, 0, 1])
@@ -126,7 +126,7 @@ try:
     p1, p2 = uni_rx.since(t1, universe=1), uni_rx.since(t1, universe=2)
     check("sACN goes out instead: universe 0 as sACN universe 1, 1 as 2, to the controller's address", len(p1) > 5 and len(p2) > 5 and node.count(t1, time.time()) == 0, (len(p1), len(p2), node.count(t1, time.time())))
     check("with the same channels Art-Net had", p1 and p1[-1]["data"] == art0 and p2[-1]["data"] == art1)
-    check("from nouPix, its CID kept, priority 100, no sync, no options", all(p["name"].startswith("nouPix") and p["cid"] == cid and p["priority"] == 100 and p["sync"] == 0 and p["options"] == 0 for p in p1 + p2))
+    check("from JGPix, its CID kept, priority 100, no sync, no options", all(p["name"].startswith("JGPix") and p["cid"] == cid and p["priority"] == 100 and p["sync"] == 0 and p["options"] == 0 for p in p1 + p2))
     seqs = [p["seq"] for p in uni_rx.since(t0, universe=1)]
     check("each universe counts its own sequence, one by one", len(seqs) > 5 and all((b - a) % 256 == 1 for a, b in zip(seqs, seqs[1:])), seqs[:12])
     check("nothing on the wire breaks the standard", not uni_rx.bad, uni_rx.bad[:3])

@@ -1,4 +1,4 @@
-# Libraries that come with nouPix
+# Libraries that come with JGPix
 
 `syphon/Syphon.dylib` is the [Syphon framework](https://github.com/Syphon/Syphon-Framework)'s library, unchanged, for Apple silicon and Intel Macs. It is the one in the Python package [syphon-python 0.2.0](https://pypi.org/project/syphon-python/0.2.0/) (`syphon/libs/Syphon.framework/Versions/A/Syphon`). Its licence (BSD, 3 clauses) is in `syphon/LICENSE.txt`. `sharedvideo.py` calls it.
 

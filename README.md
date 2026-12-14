@@ -1,10 +1,10 @@
-# nouPix 1.6.6
+# JGPix 1.6.6
 
 <img src="icons/noupix-256.png" alt="" width="96" align="right">
 
-Free, open-source LED pixel mapping software for LED installations, by nouled.studio. Website and downloads: [noupix.nouled.com](https://noupix.nouled.com). Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
+Free, open-source LED pixel mapping software for LED installations. JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) 1.6.6 by nouled studio, and adds [Player mode](docs/player.md) for permanent installations, [recording](docs/recording.md) and Syphon and Spout in. It opens and saves the same `.noupix` files. Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
 
-![nouPix playing a geometric show: rings, triangles and a diamond matrix in four zones; the fixture list, the stage, the scenes of the X-Fader's two zones side by side with their playlists, the X-Fader under them, and the Content panel](docs/images/app-hero.webp)
+![JGPix playing a geometric show: rings, triangles and a diamond matrix in four zones; the fixture list, the stage, the scenes of the X-Fader's two zones side by side with their playlists, the X-Fader under them, and the Content panel](docs/images/app-hero.webp)
 
 ## What it does
 
@@ -14,7 +14,7 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 **Play content.** 71 built-in effects, Fixture Colors (a colour for each fixture or group, as on a lighting console), your own ISF shaders, images, video, window capture, Syphon (Mac) and Spout (Windows, not yet tried on a real PC), and NDI or OMT streams, in zones with layers and blend modes.
 
-**Follow the music.** nouPix listens to a sound input and finds the beat, or you tap it (from MIDI too). Effects pulse, chase and swell with the beat, the bass or the part of the spectrum you choose. The Fixture Chase lights your groups or fixtures one after another on the beat, on its own or as a mask over any content.
+**Follow the music.** JGPix listens to a sound input and finds the beat, or you tap it (from MIDI too). Effects pulse, chase and swell with the beat, the bass or the part of the spectrum you choose. The Fixture Chase lights your groups or fixtures one after another on the beat, on its own or as a mask over any content.
 
 ![The Fixture Chase filling the rings, the prism and the diamond with white one fixture after another on the beat, red rings pulsing on the kick behind them; its settings in the Content tab follow the beat at 124 BPM](docs/images/feature-music.webp)
 
@@ -45,25 +45,27 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 **Black or white.** Black by default, so the light on the stage is the brightest thing on screen; white for daylight, in one click.
 
-![nouPix in its white look, with the same show on the black stage](docs/images/app-white.webp)
+![JGPix in its white look, with the same show on the black stage](docs/images/app-white.webp)
 
 ## Download
 
-Get the app from the [Releases](https://github.com/nouled-studio/nouPix/releases/latest) page. Nothing else to install.
+JGPix has no downloads of its own yet: [build the app](docs/user-guide.md#building-the-apps), or run it from the source ([below](#run-from-the-source-linux-raspberry-pi-any-computer)). The downloads on nouPix's page are the original app, without Player mode.
 
-| Computer | File | Needs |
+| Computer | File the build makes | Needs |
 |---|---|---|
-| Windows | `…-windows-setup.exe` | Windows 10 or newer |
-| Mac with Apple silicon (M1 or newer) | `…-macos-apple-silicon.dmg` | macOS 12 or newer |
-| Mac with an Intel processor | `…-macos-intel.dmg` | macOS 12 or newer |
-| Linux (or any computer) | no app: run it from the source ([below](#run-from-the-source-linux-raspberry-pi-any-computer)) | Python 3.8 or newer, and Chrome, Edge or Chromium |
+| Windows | `JGPix-…-windows-setup.exe` | Windows 10 or newer |
+| Mac with Apple silicon (M1 or newer) | `JGPix-…-macos-apple-silicon.dmg` | macOS 12 or newer |
+| Mac with an Intel processor | `JGPix-…-macos-intel.dmg` | macOS 12 or newer |
+| Linux (or any computer) | no app: run it from the source | Python 3.8 or newer, and Chrome, Edge or Chromium |
 
-On a Mac, open the `.dmg` and drag nouPix onto Applications. The apps aren't signed yet, so the first time:
+On a Mac, open the `.dmg` and drag JGPix onto Applications. The apps aren't signed, so the first time:
 
 - **Windows:** SmartScreen says it protected your PC. Click **More info → Run anyway**.
 - **macOS:** click **Done** on the warning, then **System Settings → Privacy & Security → Open Anyway**.
 
-On Windows, allow nouPix through the firewall on private networks when asked, or node discovery won't work. To follow the music, allow the microphone (or the sound input you choose) the first time you listen, in Settings → Tempo.
+On Windows, allow JGPix through the firewall on private networks when asked, or node discovery won't work. To follow the music, allow the microphone (or the sound input you choose) the first time you listen, in Settings → Tempo.
+
+JGPix can be installed beside the original nouPix: see [Beside the original nouPix](docs/user-guide.md#beside-the-original-noupix).
 
 ## Run from the source (Linux, Raspberry Pi, any computer)
 
@@ -77,9 +79,11 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 
 ## Learn it
 
+The PDFs and the pictures come from the original nouPix, so they show its name.
+
 - **[Getting started guide (PDF)](docs/nouPix-getting-started.pdf):** from an empty project to a running show, step by step, with pictures.
 - **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
-- **[User guide](docs/user-guide.md):** everything nouPix does, in detail.
+- **[User guide](docs/user-guide.md):** everything JGPix does, in detail.
 - **[Player mode](docs/player.md):** permanent installations that run by themselves, on a date schedule.
 - **[Recording](docs/recording.md):** the output in a file, for Player mode on a small computer for Falcon Player (.fseq) and for Advatek PixLite controllers (.scn).
 - To see it working first: **Project ▾ → Load demo layout**, or open one of the [examples](examples/).
@@ -90,14 +94,10 @@ The interface is a web page (`index.html`, `css/`, plain scripts in `js/`, no bu
 
 ## Support nouPix
 
-nouPix is free and open source, made in spare time, and stays free: nothing is locked for anyone. If it helps your work, you can support it on **[GitHub Sponsors](https://github.com/sponsors/nouled-studio)**. Every bit keeps it going. Telling others about it, reporting bugs and sharing your installations on [Discord](https://discord.gg/fF9dY269U) help too.
-
-### Sponsors
-
-Thank you to everyone who supports nouPix. Diamond sponsors are listed here.
-
-<!-- sponsors: Diamond tier ($25 a month), newest last -->
+JGPix is built on nouPix, which nouled studio makes in spare time and gives away. If it helps your work, you can support nouPix on **[GitHub Sponsors](https://github.com/sponsors/nouled-studio)**.
 
 ## Licence and credits
 
-GNU Affero General Public License 3.0 (AGPL-3.0, see `LICENSE`), © 2026 nouled studio. Anyone may use, change and share nouPix, and sell it too, but whoever passes it on, changed or not, or lets people use a changed copy over a network, must give them its full source under the same licence. Until 17 October 2026 the code was under GPL-3.0; copies taken before then keep that licence. The look and the logo are described in [docs/brand.md](docs/brand.md) and the [brand guide (PDF)](docs/nouPix-brand-guide.pdf). The fonts are Saira, Chakra Petch and JetBrains Mono (SIL Open Font License, `css/OFL.txt`). The ISF renderer is [interactive-shader-format](https://github.com/Vidvox/interactive-shader-format-js) by VIDVOX (ISC licence).
+JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) by nouled studio, changed since December 2026 (Player mode, recording, Syphon and Spout in, the name, the update check).
+
+GNU Affero General Public License 3.0 (AGPL-3.0, see `LICENSE`), © 2026 nouled studio. Anyone may use, change and share it, and sell it too, but whoever passes it on, changed or not, or lets people use a changed copy over a network, must give them its full source under the same licence. Until 17 October 2026 the code was under GPL-3.0; copies taken before then keep that licence. The look and the logo are described in [docs/brand.md](docs/brand.md) and the [brand guide (PDF)](docs/nouPix-brand-guide.pdf). The fonts are Saira, Chakra Petch and JetBrains Mono (SIL Open Font License, `css/OFL.txt`). The ISF renderer is [interactive-shader-format](https://github.com/Vidvox/interactive-shader-format-js) by VIDVOX (ISC licence).

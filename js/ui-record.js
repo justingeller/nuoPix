@@ -72,6 +72,11 @@ function recordDialog(given = {}) {
       } else says.push('There is no scene yet. Store one first.');
     }
     parts.push(field('Name', nameIn), field('Frame rate', seg(REC_RATES.map(r => [r, String(r)]), o.fps, v => { o.fps = v; tell(); }), h('span', { class: 'unit' }, 'a second')), field('Folder', dirIn));
+    if (o.kind !== 'render') {
+      parts.push(...trigRows(draw));
+      const no = recTrig().on && trigRefused();
+      if (no) says.push(no);
+    }
     const told = h('p', { class: 'note', 'data-told': '' });
     parts.push(told);
     if (why) says.unshift(why);
@@ -183,6 +188,22 @@ function recordDialog(given = {}) {
   D.addEventListener('keydown', key, true);
   recWindow = { close, list };
   draw(); list();
+}
+// The trigger that starts and stops another recorder (record.js), redrawn with the window
+function trigRows(draw) {
+  const t = recTrig(), set = patch => { ui.recTrig = Object.assign(recTrig(), patch); savePrefs(); draw(); };
+  const on = { on: t.on }, num = (k, label, min, max, step = 1) => h('input', { type: 'number', min, max, step, value: t[k], 'aria-label': label, onchange: e => set({ [k]: numOr(parseFloat(e.currentTarget.value), REC_TRIG[k]) }) });
+  const rows = [tipRow(checkRow('Trigger another recorder', on, 'on', v => set({ on: v })), 'Holds a DMX channel at a value while this records, and at 0 before and after. An ENTTEC S-Play starts and stops its own recording with it.')];
+  if (!t.on) return rows;
+  const sacn = t.proto === 'sacn', unit = s => h('span', { class: 'unit' }, s);
+  const field = (label, tip, ...el) => tipRow(h('div', { class: 'recrow' }, h('label', null, label), ...el), tip);
+  return rows.concat(
+    field('Send as', 'The protocol the other recorder listens to for its trigger.', seg([['artnet', 'Art-Net'], ['sacn', 'sACN']], t.proto, v => set({ proto: v, uni: t.uni + (v === t.proto ? 0 : v === 'sacn' ? 1 : -1) }))),
+    field('Trigger', `Set the same universe and channel on the other recorder. ${sacn ? 'sACN counts universes from 1.' : 'Art-Net counts universes from 0; some devices show them one higher.'}`, unit('Universe'), num('uni', 'Trigger universe', sacn ? 1 : 0, sacn ? 32768 : 32767), unit('Channel'), num('ch', 'Trigger channel', 1, 512)),
+    field('Value', 'What the channel goes to while recording. It is 0 the rest of the time.', num('val', 'Trigger value', 1, 255),
+      h('button', { class: 'btn sm', type: 'button', disabled: recOn() || !bridge.connected || (t.ip && !parseIP(t.ip)), onclick: () => { trigSend('test'); toast(`Trigger: 0 for a second, ${t.val} for a second, then 0.`); } }, 'Test')),
+    field('Start early', 'Seconds the trigger goes out before the video plays, its first picture held meanwhile. Use it if the other recorder misses the beginning.', num('lead', 'Start early in seconds', 0, 10, 0.1), unit('s')),
+    field('To', 'The other recorder’s address. Empty: the same addresses as your controllers.', h('input', { type: 'text', value: t.ip, placeholder: 'Same as the controllers', spellcheck: 'false', 'aria-label': 'Trigger address', onchange: e => set({ ip: e.currentTarget.value.trim() }) })));
 }
 // A recording played on the screen only: one universe's pixels, a square each in the order of their channels, in the
 // colours they get. The bridge gives a second of that universe at a time (/recordings/universe).

@@ -1,13 +1,13 @@
-# nouPix: MIDI mapping
+# JGPix: MIDI mapping
 
-Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers nouPix 1.6.6.
+Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers JGPix 1.6.6.
 
 ![The MIDI window: the controllers and the macros with a tab per zone on the left, the mappings in the middle, each with how it moves](images/midi-list.webp)
 
 ## 1. Turn it on
 
 1. Click the **MIDI** button in the top bar, then **Turn MIDI on**. The MIDI window opens. The browser may ask whether
-   nouPix can use your MIDI devices: allow it. MIDI works in the nouPix app, Chrome and Edge.
+   JGPix can use your MIDI devices: allow it. MIDI works in the JGPix app, Chrome and Edge.
 2. Your controllers show under **Controllers**. Untick one to ignore it. They can be plugged in or out at any time.
 3. No controller at hand? Open the **Virtual controller** at the foot of the window: on-screen faders and pads that act
    as a controller.
@@ -49,7 +49,7 @@ Every zone has its own macros. The tabs over the macros choose which ones you se
 
 - **On a zone's tab**, a control learnt on a macro drives that zone's macro only.
 - **On All zones**, it sets that macro in every zone.
-- If both are mapped, whichever moved last sets the zone. nouPix says so when you make the second mapping.
+- If both are mapped, whichever moved last sets the zone. JGPix says so when you make the second mapping.
 - A small **≠** on an All zones slider means some zone has its own value now.
 - Macros and controls mapped onto an effect act on **stored scenes only**. Content you put in a zone but haven't stored
   as a scene keeps its own values, so you can prepare a look without the controller moving it.

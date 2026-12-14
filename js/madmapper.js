@@ -91,7 +91,7 @@ async function madFromZip(buf) {
   if (!f) throw new Error('no .mad file in that zip');
   const start = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true), data = u8.slice(start, start + f.size);
   if (f.method === 0) return data.buffer;
-  if (f.method !== 8) throw new Error('that zip is packed in a way nouPix does not read');
+  if (f.method !== 8) throw new Error('that zip is packed in a way JGPix does not read');
   return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 }
 
@@ -115,7 +115,7 @@ function madRig(top) {
     if (!q) { notes.push(`${s.name}: no position, left out.`); return; }
     const qv = new DataView(q.buffer, q.byteOffset, q.byteLength), c = [];
     for (let k = 0; k < Math.min(4, qv.getUint32(0)); k++) c.push([qv.getFloat64(4 + 16 * k), qv.getFloat64(12 + 16 * k)]);
-    if (c.length < 4) { notes.push(`${s.name}: its shape is not one nouPix reads, left out.`); return; }
+    if (c.length < 4) { notes.push(`${s.name}: its shape is not one JGPix reads, left out.`); return; }
     // a point of the fixture's box (u along its first edge, v along its last), as MadMapper maps its box
     const at = (u, v) => [0, 1].map(d => c[0][d] + u * (c[1][d] - c[0][d]) + v * (c[3][d] - c[0][d]) + u * v * (c[2][d] - c[3][d] - c[1][d] + c[0][d]));
     const local = [];
@@ -165,7 +165,7 @@ async function importMadDialog(file) {
     let buf = await file.arrayBuffer();
     if (new DataView(buf).getUint32(0, true) === 0x04034b50) buf = await madFromZip(buf);
     rig = madRig(madDecode(buf));
-  } catch (err) { toast(`${file.name}: not a .mad file nouPix can read (${err.message}).`, 'err'); return; }
+  } catch (err) { toast(`${file.name}: not a .mad file JGPix can read (${err.message}).`, 'err'); return; }
   if (!rig.fixtures.length) { toast(`${file.name}: no fixtures in it.`, 'warn'); return; }
   const kinds = { circle: 0, line: 0, grid: 0 };
   rig.fixtures.forEach(f => kinds[f.kind]++);

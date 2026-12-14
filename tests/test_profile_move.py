@@ -1,6 +1,7 @@
 # The bridge moves the window profile of openLedMapper (~/.openledmapper) or, before that, of Weft (~/.weft) to
 # ~/.noupix once, unless the old window is open
 import importlib.util, os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # noupix.py's own modules
 def load(home):
     os.environ["HOME"] = home; os.environ["USERPROFILE"] = home   # never the real home (Windows reads USERPROFILE)
     spec = importlib.util.spec_from_file_location("olm_mod", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "noupix.py"))

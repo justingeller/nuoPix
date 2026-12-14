@@ -19,7 +19,7 @@ function tempoSection() {
   const readout = h('div', { class: 'tempo-read' }, dot, h('span', { class: 'tnum' }, num, h('small', null, 'BPM')), bars, state);
   const kids = [readout,
     tipRow(row('Beat from', seg([['audio', 'Audio'], ['tap', 'Tap']], src, v => { ui.tempoSrc = v; savePrefs(); updateTempoUI(); })),
-      'Audio: nouPix listens to a sound card and finds the beat. Tap: you give it, with Tap or a MIDI pad.')];
+      'Audio: JGPix listens to a sound card and finds the beat. Tap: you give it, with Tap or a MIDI pad.')];
   if (src === 'audio') {
     if (!tempoUsable()) kids.push(h('p', { class: 'note warn' }, 'This browser can’t listen to a sound card here.'));
     else {
@@ -32,7 +32,7 @@ function tempoSection() {
       pick.title = cur.name;
       const trim = { v: +ui.tempoTrim || 0 };
       kids.push(row('Listen', sw),
-        tipRow(row('Input', pick), 'The sound card nouPix listens to. Their names show once it was allowed to listen.'),
+        tipRow(row('Input', pick), 'The sound card JGPix listens to. Their names show once it was allowed to listen.'),
         tipRow(sliderRow('Trim', trim, 'v', { min: -24, max: 24, step: 0.5, fmt: v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB', onInput: () => tempoTrim(trim.v), onCommit: () => tempoTrim(trim.v) }),
           'The input level. Aim for the meter in the upper part on the loud beats, short of red.'),
         h('div', { class: 'tmrow' }, meter),
@@ -212,7 +212,7 @@ function tempoNote(sound) {
   const go = h('button', { class: 'btn sm', type: 'button', onclick: showTempoSettings }, 'Tempo…');
   const ok = tempoActive() && (!sound || tempo.on);
   const txt = ok ? `Follows the beat${sound ? ' and the sound' : ''} (${tempo.bpm.toFixed(1)} BPM).`
-    : sound ? 'Follows the sound: turn on listening in Settings → Tempo.' : 'Follows the beat: tap it, or let nouPix listen, in Settings → Tempo.';
+    : sound ? 'Follows the sound: turn on listening in Settings → Tempo.' : 'Follows the beat: tap it, or let JGPix listen, in Settings → Tempo.';
   return h('div', { class: 'tnote' + (ok ? '' : ' warn'), 'data-sound': sound ? '1' : '0' }, h('span', null, txt), go);
 }
 

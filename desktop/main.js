@@ -1,4 +1,4 @@
-// nouPix desktop app: the interface in its own window, with the Art-Net bridge (noupix.py) running
+// JGPix desktop app: the interface in its own window, with the Art-Net bridge (noupix.py) running
 // inside the app. The bridge is started here with --embedded: it prints "READY <address>" once it listens, and
 // stops when this app quits, because its stdin closes then (even if the app crashes).
 //
@@ -14,12 +14,21 @@ const path = require('path');
 
 const LOG_FILE = path.join(os.homedir(), '.noupix', 'noupix.log');
 
-// The app was called openLedMapper: what it kept (the window's storage, with the project) carries over, once, before
-// anything uses the new folder
+// JGPix keeps its own data folder (Electron names it after productName), so it runs beside the original nouPix: sharing
+// nouPix's would let only one of the two run (one copy at a time is per folder). The first time, what nouPix kept there
+// (the window's storage, with the project and settings; the permissions) is copied, not moved, so nouPix keeps its own;
+// with no nouPix, what it kept under its first name, openLedMapper. LOCK belongs to the app that has the storage open.
 try {
-  const was = path.join(app.getPath('appData'), 'openLedMapper');
-  if (!fs.existsSync(app.getPath('userData')) && fs.existsSync(was)) fs.renameSync(was, app.getPath('userData'));
-} catch (e) { /* the old folder in use, or none: start afresh */ }
+  const mine = app.getPath('userData'), storage = 'Local Storage';
+  const was = ['nouPix', 'openLedMapper'].map(n => path.join(app.getPath('appData'), n)).find(d => fs.existsSync(path.join(d, storage)));
+  if (was && !fs.existsSync(path.join(mine, storage))) {
+    const part = path.join(mine, storage + '.part');
+    fs.rmSync(part, { recursive: true, force: true });
+    fs.cpSync(path.join(was, storage), part, { recursive: true, filter: f => path.basename(f) !== 'LOCK' });
+    if (fs.existsSync(path.join(was, 'Preferences')) && !fs.existsSync(path.join(mine, 'Preferences'))) fs.copyFileSync(path.join(was, 'Preferences'), path.join(mine, 'Preferences'));
+    fs.renameSync(part, path.join(mine, storage));   // whole, or not at all
+  }
+} catch (e) { /* in use, or not readable: start afresh */ }
 
 // Keep rendering and sending when the window is minimised, covered or in the background, as the
 // switches noupix.py gives Chrome do.
@@ -64,48 +73,6 @@ const isProjectPath = a => /\.(noupix|noupixpkg)$/i.test(a) && fs.existsSync(a);
 process.argv.slice(1).filter(isProjectPath).forEach(p => toOpen.push(path.resolve(p)));
 function openFile(p) { toOpen.push(p); openFiles(); }
 
-// A new version: the update window's Download hands the app the release's file for this computer (only nouPix's own
-// release downloads: the Windows setup, a Mac disk image), which the app saves in Downloads itself, telling the page how
-// far it is (updateProgress, updateDownloaded, updateFailed in app.js). The page's Install now (#install-update) starts
-// the setup on Windows, or opens the disk image on a Mac, and quits nouPix: the new version installs over it.
-const UPDATE_FILE = /^https:\/\/github\.com\/nouled-studio\/nouPix\/releases\/download\/v[0-9][0-9A-Za-z.\-]*\/nouPix-[0-9][0-9A-Za-z.\-]*-(windows-setup\.exe|macos-(apple-silicon|intel)\.dmg)$/;
-const update = { url: '', file: '', item: null };
-function tellPage(js) { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(js, true).catch(() => {}); }
-function downloadUpdate(target) {
-  if (update.item && update.url === target) return;   // already on its way
-  if (update.item) update.item.cancel();
-  update.url = target; update.file = '';
-  win.webContents.downloadURL(target);
-}
-// The update downloaded: the app saves it in Downloads, without asking, and says how far it is
-function takeUpdateDownload(item) {
-  update.item = item;
-  const name = path.basename(new URL(update.url).pathname);
-  item.setSavePath(path.join(app.getPath('downloads'), name));
-  let last = 0;
-  item.on('updated', () => {
-    const now = Date.now();
-    if (now - last < 200) return;
-    last = now;
-    tellPage(`updateProgress(${item.getReceivedBytes()}, ${item.getTotalBytes()})`);
-  });
-  item.once('done', (e, state) => {
-    if (update.item === item) update.item = null;
-    if (state === 'completed') { update.file = item.getSavePath(); tellPage(`updateDownloaded(${JSON.stringify(update.file)})`); }
-    else tellPage(`updateFailed(${JSON.stringify(state)})`);
-  });
-}
-// Install now: the setup started (Windows) or the disk image opened (Mac), then nouPix quits so it can be replaced
-function installUpdate() {
-  const f = update.file;
-  if (!f || !fs.existsSync(f)) { tellPage('updateFailed("missing")'); return; }
-  if (process.platform === 'win32') {
-    try { spawn(f, [], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { tellPage('updateFailed("start")'); return; }
-  } else {
-    shell.openPath(f).then(err => { if (err) tellPage('updateFailed("start")'); });
-  }
-  setTimeout(() => app.quit(), 800);
-}
 function openFiles() {
   if (!win || !pageReady) return;
   while (toOpen.length) win.webContents.executeJavaScript(`openPath(${JSON.stringify(toOpen.shift())})`).catch(() => {});
@@ -167,7 +134,7 @@ function startBridge() {
       } else if (!quitting && PLAYER) {
         setTimeout(restartBridge, RETRY);
       } else if (!quitting) {
-        dialog.showErrorBox('nouPix', `The Art-Net bridge stopped unexpectedly. nouPix will close.\n\nDetails are in ${LOG_FILE}`);
+        dialog.showErrorBox('JGPix', `The Art-Net bridge stopped unexpectedly. JGPix will close.\n\nDetails are in ${LOG_FILE}`);
         app.quit();
       }
     });
@@ -200,7 +167,7 @@ async function start() {
     address = await startBridge();
   } catch (e) {
     if (PLAYER) { await wait(RETRY); if (!quitting) start(); return; }
-    dialog.showErrorBox('nouPix', `${e.message}\n\nDetails are in ${LOG_FILE}`);
+    dialog.showErrorBox('JGPix', `${e.message}\n\nDetails are in ${LOG_FILE}`);
     quitting = true;
     stopBridge();
     app.quit();
@@ -214,7 +181,7 @@ async function start() {
 
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600,
-    title: 'nouPix', kiosk: PLAYER,
+    title: 'JGPix', kiosk: PLAYER,
     backgroundColor: '#000000',
     show: false,
     icon: app.isPackaged ? undefined : path.join(__dirname, '..', 'icons', 'noupix-256.png'),  // packed: the app's own icon
@@ -222,11 +189,7 @@ async function start() {
   });
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
-  win.webContents.on('did-finish-load', () => {
-    pageReady = true; openFiles();
-    // the page learns that this app downloads and installs its updates itself
-    tellPage('window.noupixApp = Object.assign(window.noupixApp || {}, { download: 1, platform: ' + JSON.stringify(process.platform) + ' })');
-  });
+  win.webContents.on('did-finish-load', () => { pageReady = true; openFiles(); });
 
   const wc = win.webContents;
   if (PLAYER) {
@@ -248,11 +211,9 @@ async function start() {
     if (frameName === 'olm-touch' && (target === '' || target === 'about:blank')) {
       return { action: 'allow', overrideBrowserWindowOptions: { width: 900, height: 560, minWidth: 320, minHeight: 220, title: 'Interact', backgroundColor: '#000000', autoHideMenuBar: true } };
     }
-    if (UPDATE_FILE.test(target)) downloadUpdate(target);   // a new version's file: the app downloads it itself
-    else openOutside(target);
+    openOutside(target);
     return { action: 'deny' };
   });
-  wc.on('did-navigate-in-page', (e, target) => { if (/#install-update$/.test(target)) installUpdate(); });
   wc.on('will-navigate', (e, target) => { if (!target.startsWith(address)) { e.preventDefault(); openOutside(target); } });
   // The page can't restore a minimised window, nor always bring one to the front: it asks by setting the window's
   // address to #raise… (an in-page move, which the page's drawing doesn't notice), and the app does it.
@@ -266,7 +227,7 @@ async function start() {
   wc.on('will-prevent-unload', e => {
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['Close', 'Cancel'], defaultId: 1, cancelId: 1,
-      message: 'Art-Net output is on.', detail: 'Closing nouPix stops the output to your LEDs.',
+      message: 'Art-Net output is on.', detail: 'Closing JGPix stops the output to your LEDs.',
     });
     if (choice === 0) e.preventDefault();  // preventDefault here means: close anyway
   });
@@ -280,7 +241,6 @@ async function start() {
   });
   // Project files and the patch list are downloads: ask where to save them.
   session.defaultSession.on('will-download', (e, item) => {
-    if (update.url && item.getURLChain()[0] === update.url && !update.item) { takeUpdateDownload(item); return; }
     item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('documents'), item.getFilename()) });
     // a project saved: the page learns its file, so the next Save (Ctrl S) writes it without asking
     item.once('done', (ev, state) => {
@@ -302,7 +262,7 @@ function setUpScreenCapture() {
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
       const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
-      const chosen = await pickSource(sources.filter(s => s.name !== 'nouPix'));
+      const chosen = await pickSource(sources.filter(s => s.name !== 'JGPix'));
       callback(chosen ? { video: chosen } : {});
     } catch (e) {
       callback({});
@@ -360,7 +320,8 @@ function setUpMenu() {
       { type: 'separator' }, { role: 'close' },
     ] },
     { role: 'help', submenu: [
-      { label: 'nouPix on GitHub', click: () => shell.openExternal('https://github.com/nouled-studio/openLEDmapper') },
+      { label: 'JGPix on GitHub', click: () => shell.openExternal('https://github.com/justingeller/nuoPix') },
+      { label: 'nouPix, which JGPix is based on', click: () => shell.openExternal('https://github.com/nouled-studio/nouPix') },
       { label: 'Show log file', click: () => shell.showItemInFolder(LOG_FILE) },
     ] },
   ];

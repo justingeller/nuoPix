@@ -44,8 +44,10 @@ def default_dir():
     home = os.path.expanduser("~")
     if os.environ.get("NOUPIX_RECORDINGS_DIR"):
         return os.environ["NOUPIX_RECORDINGS_DIR"]
-    player = os.path.join(home, "nouPix Player")
-    return os.path.join(player, "recordings") if os.path.isdir(player) else os.path.join(home, ".noupix", "recordings")
+    for name in ("JGPix Player", "nouPix Player"):   # the second from before the name changed
+        if os.path.isdir(os.path.join(home, name)):
+            return os.path.join(home, name, "recordings")
+    return os.path.join(home, ".noupix", "recordings")
 
 
 def folder_of(text):
@@ -157,7 +159,7 @@ class Reader:
         with open(fn, "rb") as f:
             fixed = f.read(FIXED.size)
             if len(fixed) < FIXED.size or fixed[:8] != MAGIC:
-                raise ValueError("%s is not a nouPix recording this version can read." % os.path.basename(fn))
+                raise ValueError("%s is not a JGPix recording this version can read." % os.path.basename(fn))
             _, n, self.size, per, self.frames, at, _ = FIXED.unpack(fixed)
             self.head = (n, self.size, per)
             size = os.fstat(f.fileno()).st_size

@@ -1,11 +1,11 @@
 """
-nouPix Player mode: a permanent installation that runs by itself (noupix.py --player FOLDER).
+JGPix Player mode: a permanent installation that runs by itself (noupix.py --player FOLDER).
 
 The folder holds one show and its schedule:
 
     show.noupix or show.noupixpkg   the show, only ever read
     schedule.csv                    the rules, also the format for import and export
-    schedule.good.csv               the last schedule that could be used, kept by nouPix
+    schedule.good.csv               the last schedule that could be used, kept by JGPix
     logs/presets-<year>.csv         every preset change
 
 The bridge decides what should play, from the rules and this computer's clock, every second and from nothing else:
@@ -169,7 +169,7 @@ class Rule:
         self.preset, self.on, self.off, self.note = preset, on, off, note
 
     def cells(self):
-        """The row as nouPix writes it, under COLUMNS"""
+        """The row as JGPix writes it, under COLUMNS"""
         time_of = lambda t: "" if t is None else show_time(t)
         return [self.kind, self.start.text() if self.start else "", self.end.text() if self.end else "", self.preset, time_of(self.on), time_of(self.off), self.note]
 
@@ -482,7 +482,7 @@ class Player:
                 with open(fn, "r", encoding="utf-8") as f:
                     p = json.load(f)
             if not isinstance(p, dict) or not isinstance(p.get("fixtures"), list):
-                raise ValueError("%s is not a nouPix project." % os.path.basename(fn))
+                raise ValueError("%s is not a JGPix project." % os.path.basename(fn))
         except (OSError, ValueError, KeyError) as e:
             if str(e) != self.show_error:
                 self.log("Player: %s" % e)
@@ -804,9 +804,9 @@ class Player:
             warn += self.schedule_errors[:5]
             if not self.live_windows():
                 if self.rec:
-                    warn.append("The nouPix window is not connected. Recordings play without it.")
+                    warn.append("The JGPix window is not connected. Recordings play without it.")
                 else:
-                    bad.append("The nouPix window is not connected.")
+                    bad.append("The JGPix window is not connected.")
             elif self.rec and not sending:
                 bad.append("No frames are going out.")
             elif self.rec:
@@ -894,7 +894,7 @@ def local_post(handler, player, path, length):
 
 
 def status_server(player, port, base_handler, server_class, static_types, here, version, urls):
-    """The status page on the network: read only, nothing else of nouPix is reachable there. A port that isn't free is
+    """The status page on the network: read only, nothing else of JGPix is reachable there. A port that isn't free is
     tried again, as another program may let go of it."""
 
     class StatusHandler(base_handler):

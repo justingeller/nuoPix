@@ -13,7 +13,7 @@ function updateHighlightUI() {
 // The version comes from the bridge (VERSION in noupix.py), so the page always shows the one it runs with
 function showVersion(v, build) {
   $('#appVer').textContent = v ? 'v' + v : '';
-  // the interface files the bridge serves changed since this page loaded (nouPix updated while it stayed open, the
+  // the interface files the bridge serves changed since this page loaded (JGPix updated while it stayed open, the
   // bridge restarted under it): the new styles over this page's old code can look broken (a window such as Interact
   // takes the new styles), so a reload is offered, once
   if (build && !REMOTE_CLIENT) {
@@ -21,11 +21,11 @@ function showVersion(v, build) {
     else if (build !== showVersion.build && !showVersion.told) {
       showVersion.told = true;
       if (PLAYER) { reloadPage(); return; }   // nobody is there to answer
-      confirmBox('nouPix was updated', 'The bridge now serves a newer interface than this window runs, so some parts may look wrong. Reload to use the new version: the project is kept.', 'Reload', reloadPage);
+      confirmBox('JGPix was updated', 'The bridge now serves a newer interface than this window runs, so some parts may look wrong. Reload to use the new version: the project is kept.', 'Reload', reloadPage);
     }
   }
-  $('.brand').title = v ? 'nouPix ' + v : 'nouPix';
-  // once the version running is known, a look for a newer one a little later, every time nouPix starts; then once a
+  $('.brand').title = v ? 'JGPix ' + v : 'JGPix';
+  // once the bridge is there, a look for a newer nouPix a little later, every time JGPix starts; then once a
   // day while it keeps running (a show computer may never be restarted)
   if (v && !REMOTE_CLIENT && !PLAYER && !showVersion.looked) {
     showVersion.looked = true;
@@ -39,32 +39,14 @@ function reloadPage() {
   reloadPage.now = true;
   location.reload();
 }
-// New versions: the latest release on GitHub, compared with the version running. By itself only on the main
-// computer, with Settings → Updates on, when nouPix starts (atStart) and at most once a day while it runs, and never in a browser driven by tests (they check it
-// themselves); with no internet it says nothing. Asked for (Check now), it always answers.
+// New versions of nouPix, which JGPix is based on: its latest release on GitHub, compared with the nouPix version merged
+// into this copy (UPSTREAM_VERSION), not with JGPix's own (VERSION in noupix.py). It only tells: nothing is downloaded
+// or installed, as that would put the original app in JGPix's place. By itself only on the main computer, with
+// Settings → Updates on, when JGPix starts (atStart) and at most once a day while it runs, and never in a browser driven
+// by tests (they check it themselves); with no internet it says nothing. Asked for (Check now), it always answers.
+const UPSTREAM_VERSION = '1.6.6';   // raise it after every merge of a nouPix release (CLAUDE.md, Versions)
 const UPDATE_URL = 'https://api.github.com/repos/nouled-studio/nouPix/releases/latest';
-// The newest release's page, whatever it is by then: where Download goes when no file of the release fits this
-// computer, and from a window left open so long (UPDATE_STALE) that a newer one may have come out meanwhile
-const LATEST_PAGE = 'https://github.com/nouled-studio/nouPix/releases/latest';
-const SOURCE_REPO = 'https://github.com/nouled-studio/nouPix.git', RELEASE_FILES = 'https://github.com/nouled-studio/nouPix/releases/download/';
-const UPDATE_STALE = 6 * 3600e3;
-// The file of a release for the app on this computer (the bridge says which it is, hello.platform): the Windows setup,
-// or the Mac disk image for Apple silicon or Intel; null running from the source (Linux, or python noupix.py anywhere),
-// or when the release has no such file
-function updateAsset(rel, p = bridge.hello && bridge.hello.platform) {
-  if (!isObj(p) || !p.app) return null;
-  const end = p.os === 'windows' ? '-windows-setup.exe' : p.os === 'mac' ? (p.arch === 'arm64' ? '-macos-apple-silicon.dmg' : '-macos-intel.dmg') : null;
-  const a = end && (Array.isArray(rel.assets) ? rel.assets : []).find(a => isObj(a) && typeof a.name === 'string' && a.name.endsWith(end)
-    && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith(RELEASE_FILES));
-  return a ? { name: a.name, url: a.browser_download_url } : null;
-}
-// Running from the source: the terminal commands that bring it up to date. In a git clone, a pull in its folder; a
-// copy that is no clone is cloned anew.
-function updateCommands(p = bridge.hello && bridge.hello.platform) {
-  if (!isObj(p) || p.app) return null;
-  const py = p.os === 'windows' ? 'python' : 'python3', dir = typeof p.dir === 'string' && p.dir ? p.dir : '';
-  return (p.git && dir ? [`cd "${dir}"`, 'git pull'] : [`git clone ${SOURCE_REPO}`, 'cd nouPix']).concat(`${py} noupix.py`).join('\n');
-}
+const RELEASE_PAGE = 'https://github.com/nouled-studio/nouPix/releases/';
 const versionParts = v => (String(v || '').match(/\d+/g) || []).slice(0, 3).map(Number);
 function newerVersion(a, b) {   // whether version a comes after version b
   const x = versionParts(a), y = versionParts(b);
@@ -72,118 +54,37 @@ function newerVersion(a, b) {   // whether version a comes after version b
   return false;
 }
 async function checkUpdates(asked, atStart) {
-  const mine = bridge.hello && bridge.hello.version;
+  if (PLAYER) return;   // an installation never looks
   if (!asked && (!ui.updates || navigator.webdriver || (!atStart && Date.now() - ui.updateAt < 20 * 3600e3))) return;
-  if (!mine) { if (asked) toast('Which version this is shows once nouPix is running (the app, or noupix.py).', 'warn'); return; }
   let rel;
   try {
     const r = await fetch(UPDATE_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     rel = await r.json();
-  } catch (e) { if (asked) toast("Couldn't reach GitHub to look for a new version. Check the internet connection.", 'warn'); return; }
+  } catch (e) { if (asked) toast("Couldn't reach GitHub to look for a new nouPix version. Check the internet connection.", 'warn'); return; }
   ui.updateAt = Date.now(); savePrefs();
   const latest = String(rel.tag_name || '').replace(/^v/, '');
-  if (!latest || !newerVersion(latest, mine)) { if (asked) toast(`nouPix ${mine} is the latest version.`); return; }
+  if (!latest || !newerVersion(latest, UPSTREAM_VERSION)) { if (asked) toast(`No newer nouPix: JGPix is based on ${UPSTREAM_VERSION}, the latest version.`); return; }
   if (!asked && ui.updateSkip === latest) return;
-  updateDialog(latest, mine, rel);
+  updateDialog(latest, rel);
 }
-// The desktop app downloads a new version itself (window.noupixApp.download, set by desktop/main.js) and says how far
-// it is: the update window shows it, and once it is there, Install now (the app starts the setup or opens the disk
-// image, and quits). updDl: what is on its way or there; the window showing it, if open.
-const updDl = { name: '', state: '', got: 0, total: 0, file: '', box: null };
-const appDownloads = () => !!(window.noupixApp && window.noupixApp.download);
-function updateProgress(got, total) { Object.assign(updDl, { state: 'loading', got, total }); updDraw(); }
-function updateDownloaded(file) {
-  Object.assign(updDl, { state: 'done', file });
-  if (!updDl.box || !updDl.box.isConnected) updateReadyDialog(); else updDraw();
-}
-function updateFailed(why) {
-  updDl.state = 'failed';
-  if (!updDl.box || !updDl.box.isConnected) toast(why === 'start' || why === 'missing' ? 'The new version couldn’t be started: open it from your Downloads folder.' : 'The new version couldn’t be downloaded. Try again, or download it from GitHub.', 'warn');
-  updDraw();
-}
-// Install now: the app does it (and quits); the address's #install-update is how the page asks
-function installUpdate() { location.hash = '#install-update'; setTimeout(() => history.replaceState(null, '', location.pathname + location.search), 50); }
-const updMac = () => (window.noupixApp && window.noupixApp.platform) === 'darwin' || /\.dmg$/i.test(updDl.file || updDl.name);
-// The download's line in the update window: a bar while it comes, then where it is and Install now
-function updStatus() {
-  const bar = h('i'), line = h('div', { class: 'updbar' }, bar);
-  const say = h('p', { class: 'note' });
-  const act = h('div', { class: 'actions' });
-  const el = h('div', { class: 'updstat' }, line, say, act);
-  el._draw = () => {
-    const mb = n => (n / 1048576).toFixed(n > 1048576 * 10 ? 0 : 1);
-    el.hidden = !updDl.state;
-    line.hidden = updDl.state !== 'loading';
-    bar.style.width = updDl.total ? (updDl.got / updDl.total * 100).toFixed(1) + '%' : '0';
-    say.classList.toggle('warn', updDl.state === 'failed');
-    say.textContent = updDl.state === 'loading' ? `Downloading ${updDl.name}… ${mb(updDl.got)}${updDl.total ? ' of ' + mb(updDl.total) : ''} MB`
-      : updDl.state === 'done' ? `Downloaded to ${updDl.file}.` + (updMac() ? ' Install now opens it: drag nouPix onto Applications.' : ' Install now closes nouPix and installs it.')
-      : updDl.state === 'failed' ? 'It couldn’t be downloaded. Try again, or download it from GitHub.' : '';
-    act.replaceChildren(...(updDl.state === 'done' ? [h('button', { class: 'btn primary', type: 'button', onclick: installUpdate }, updMac() ? 'Open installer' : 'Install now')] : []));
-  };
-  return el;
-}
-function updDraw() {
-  if (!updDl.box || !updDl.box.isConnected) return;
-  for (const el of $$('.updstat', updDl.box)) el._draw();
-  // its Download waits while the file comes and goes once it is there (Install now takes over); it tries again after a failure
-  for (const b of $$('[data-dl]', updDl.box)) b.hidden = updDl.state === 'loading' || updDl.state === 'done';
-}
-// The download finished with its window closed: a small one says so, with Install now and Later
-function updateReadyDialog() {
+function updateDialog(latest, rel) {
   const close = () => bg.remove();
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
-    h('div', { class: 'modal updmodal', role: 'dialog', 'aria-label': 'New version downloaded' },
-      h('header', null, `${updDl.name || 'The new version'} is downloaded`),
-      h('div', { class: 'mb' }, updStatus()),
-      h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Later'))));
-  updDl.box = bg;
-  uiDocNow().body.append(bg);
-  updDraw();
-}
-function updateDialog(latest, mine, rel) {
-  const close = () => bg.remove(), shown = Date.now();
-  const file = updateAsset(rel), cmds = updateCommands();
-  const go = url => { window.open(Date.now() - shown > UPDATE_STALE ? LATEST_PAGE : url, '_blank'); close(); };
-  // in the app: the file comes into Downloads here, the window staying open to show it
-  const fetchHere = () => {
-    if (updDl.state === 'loading' && updDl.name === file.name) return;
-    Object.assign(updDl, { name: file.name, state: 'loading', got: 0, total: 0, file: '', box: bg });
-    window.open(file.url, '_blank');
-    updDraw();
-  };
-  const copy = () => {
-    const done = () => toast('Copied. Stop nouPix, then paste the commands in a terminal.');
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cmds).then(done, () => toast('Select the commands and copy them.', 'warn'));
-    else toast('Select the commands and copy them.', 'warn');
-  };
+  // that release's own page; the latest one's if GitHub's answer names a page that isn't nouPix's
+  const page = String(rel.html_url || '').startsWith(RELEASE_PAGE) ? rel.html_url : RELEASE_PAGE + 'latest';
   // the release's notes as plain text: GitHub writes them in Markdown (**bold**, ## heads, `code`)
   const notes = String(rel.body || '').replace(/\r/g, '').replace(/\*\*|`/g, '').replace(/^#+\s*/gm, '').trim().slice(0, 4000);
   const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
-    h('div', { class: 'modal updmodal', role: 'dialog', 'aria-label': 'New version' },
-      h('header', null, `nouPix ${latest} is available`),
+    h('div', { class: 'modal updmodal', role: 'dialog', 'aria-label': 'New nouPix version' },
+      h('header', null, `nouPix ${latest} is out`),
       h('div', { class: 'mb' },
-        cmds ? h('p', null, `You have ${mine}, running from its source. To update it, stop nouPix and run this in a terminal: your projects and settings stay.`)
-          : h('p', null, `You have ${mine}. Download the new version, then install it over this one: your projects and settings stay.`),
-        cmds ? h('pre', { class: 'updcmd', 'aria-label': 'Commands to update' }, cmds) : null,
-        file && appDownloads() ? updStatus() : null,
+        h('p', null, `JGPix is based on nouPix ${UPSTREAM_VERSION}. To get what's new, merge nouPix ${latest} into JGPix and build it again. Installing nouPix itself doesn't update JGPix.`),
         notes ? h('div', { class: 'updnotes' }, notes) : null),
       h('footer', null,
         h('button', { class: 'btn', type: 'button', title: "Don't tell me about this version again", onclick: () => { ui.updateSkip = latest; savePrefs(); close(); } }, 'Skip this version'),
         h('button', { class: 'btn', type: 'button', onclick: close }, 'Later'),
-        // from the source: the release's page beside the commands; the app: its file for this computer, straight away
-        cmds ? h('button', { class: 'btn', type: 'button', title: 'The release on GitHub, with the apps for Windows and Mac', onclick: () => go(LATEST_PAGE) }, 'Open GitHub') : null,
-        cmds ? h('button', { class: 'btn primary', type: 'button', onclick: copy }, 'Copy commands')
-          : h('button', { class: 'btn primary', type: 'button', 'data-dl': '', title: file ? file.name : 'The release on GitHub', onclick: () => {
-            const stale = Date.now() - shown > UPDATE_STALE;
-            if (file && !stale && appDownloads()) { fetchHere(); return; }
-            go(file ? file.url : LATEST_PAGE);
-            if (file && !stale) toast(`Downloading ${file.name}. Quit nouPix before you install it.`);
-          } }, 'Download'))));
-  if (file && appDownloads() && updDl.name === file.name) updDl.box = bg;   // one on its way already: shown here too
+        h('button', { class: 'btn primary', type: 'button', title: 'The release on GitHub', onclick: () => { window.open(page, '_blank'); close(); } }, 'Release page'))));
   uiDocNow().body.append(bg);
-  updDraw();
 }
 // The look: black (the default) or white, one click away in the top bar and in Settings. It is this computer's
 // (ui.theme, with the preferences); the MIDI and Scenes windows follow, and the stage reads its colours again.
@@ -212,10 +113,10 @@ function updateBridgeUI() {
   const st = bridge.stats, hl = bridge.hello;
   const from = hl ? `Sending from ${hl.bindIp === '0.0.0.0' ? 'all network cards' : hl.bindIp}, port ${hl.bindPort}${hl.discovery ? '' : ' · node discovery off: ' + (hl.discoveryNote || '')}` : '';
   let show = true;
-  if (bridge.state === 'none') { pill.classList.add('warn'); txt.textContent = 'Preview only'; pill.title = `This page can't send ${outName()} on its own. Start nouPix (the app, or noupix.py) and use the window it opens.`; }
+  if (bridge.state === 'none') { pill.classList.add('warn'); txt.textContent = 'Preview only'; pill.title = `This page can't send ${outName()} on its own. Start JGPix (the app, or noupix.py) and use the window it opens.`; }
   else if (!bridge.connected) {
     show = Date.now() - (bridge.since || 0) > 1500;
-    pill.classList.add('warn'); txt.textContent = 'Output not connected'; pill.title = `Reconnecting to the part of nouPix that sends ${outName()}…`;
+    pill.classList.add('warn'); txt.textContent = 'Output not connected'; pill.title = `Reconnecting to the part of JGPix that sends ${outName()}…`;
   }
   else if (st && st.errors && st.lastError) { pill.classList.add('err'); txt.textContent = ui.outputOn ? `Send error · ${fmtN(st.pps)} pkt/s` : 'Send error'; pill.title = 'Last send error: ' + st.lastError + (from ? '\n' + from : ''); }
   else if (ui.outputOn) { pill.classList.add('ok'); txt.textContent = `Sending · ${fmtN(st ? st.pps : 0)} pkt/s`; pill.title = `${outName()} packets sent per second${usesSacn() && project.settings.sacnMulticast ? ', sACN to multicast groups' : ''}. ` + from; }
@@ -232,7 +133,7 @@ function updateBridgeUI() {
 function setOutput(on) {
   if (REMOTE_CLIENT) return;   // only the main computer sends Art-Net
   if (on && !bridge.connected) {
-    toast(bridge.state === 'none' ? `This page can't send ${outName()} on its own: start nouPix (the app, or noupix.py) and use the window it opens.` : `The ${outName()} output isn't connected yet. Try again in a moment.`, 'warn');
+    toast(bridge.state === 'none' ? `This page can't send ${outName()} on its own: start JGPix (the app, or noupix.py) and use the window it opens.` : `The ${outName()} output isn't connected yet. Try again in a moment.`, 'warn');
     return;
   }
   if (on) bridgeSend({ t: 'output', on: true });
@@ -379,7 +280,7 @@ function initUI() {
     else if (n.endsWith('.fs') || n.endsWith('.glsl')) addIsfFile(f);
     else if (n.endsWith('.noupix') || n.endsWith('.noupixpkg') || n.endsWith('.json')) openProjectFile(f);
     else if (mediaKindOf(f)) { mediaTarget = null; addMediaFile(f); }
-    else toast(`${f.name}: nouPix opens projects (.noupix), shaders (.fs), SVG layouts, videos and images. ${MEDIA_FORMATS}`, 'warn');
+    else toast(`${f.name}: JGPix opens projects (.noupix), shaders (.fs), SVG layouts, videos and images. ${MEDIA_FORMATS}`, 'warn');
   });
   if (!PLAYER) window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; cv.style.cursor = ''; } });

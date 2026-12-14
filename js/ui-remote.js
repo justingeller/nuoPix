@@ -19,7 +19,7 @@ function updateRemoteUI() {
   }
   const st = remote.status, on = !!(st && st.on), n = remote.clients.size;
   b.classList.toggle('on', on); b.classList.remove('warn');
-  b.title = on ? `Remote control on: ${n} device${n === 1 ? '' : 's'} connected. Click for the address.` : 'Remote control: let phones, tablets and other computers use nouPix';
+  b.title = on ? `Remote control on: ${n} device${n === 1 ? '' : 's'} connected. Click for the address.` : 'Remote control: let phones, tablets and other computers use JGPix';
   badge.textContent = n; badge.hidden = !on || !n;
 }
 function remoteMenu(anchor) {
@@ -53,7 +53,7 @@ function remoteSection() {
   const parts = [
     tipRow(h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Remote'),
       h('button', { class: 'onsw' + (cfg.on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(cfg.on), disabled: !bridge.connected,
-        title: bridge.connected ? '' : 'Needs nouPix running on this computer (the app, or noupix.py)',
+        title: bridge.connected ? '' : 'Needs JGPix running on this computer (the app, or noupix.py)',
         onclick: () => { cfg.on = !cfg.on; apply(); } }, h('i'), cfg.on ? 'ON' : 'OFF')),
       'Phones, tablets and computers on the same network open the address below and log in as Programmer (everything, with the password), Operator (the content; the mapping is locked) or Remote (the phone page: scenes and zone levels).'),
     row('Port', numInput(port, 'v', { int: true, min: 1024, max: 65535, aria: 'Remote control port', onCommit: () => { cfg.port = port.v; if (cfg.on) remoteConfigure(); else remoteSaveCfg(); renderRight(); } })),
@@ -64,7 +64,7 @@ function remoteSection() {
     tipRow(checkRow('X-Fader on the Remote page', project.xfade, 'phone', () => commit()), 'The phones show the X-Fader above the zones, and can move it while it is on.'),
   ];
   if (on) {
-    parts.push(h('div', { class: 'rurls', title: /Mac/.test(navigator.platform) ? 'If macOS asks whether nouPix may accept incoming connections, allow it.' : '' }, st.urls.map(u => h('div', { class: 'rurl' }, h('span', { class: 'mono' }, u),
+    parts.push(h('div', { class: 'rurls', title: /Mac/.test(navigator.platform) ? 'If macOS asks whether JGPix may accept incoming connections, allow it.' : '' }, st.urls.map(u => h('div', { class: 'rurl' }, h('span', { class: 'mono' }, u),
       h('button', { class: 'btn sm', type: 'button', onclick: () => navigator.clipboard.writeText(u).then(() => toast('Copied ' + u), () => toast(u)) }, 'Copy')))));
     const list = [...remote.clients.values()];
     parts.push(h('p', { class: 'note' }, list.length ? 'Connected: ' + list.map(c => `${ROLE_NAMES[c.role] || c.role} (${c.addr})`).join(', ') : 'No device connected.'));
@@ -107,7 +107,7 @@ function httpDialog() {
 function remoteOverlay() {
   if (!REMOTE_CLIENT) return;
   let ov = $('#remoteWait');
-  const msg = remote.bye ? remote.bye : !bridge.connected ? 'Connecting to nouPix…' : !remote.hostOn ? 'Waiting for nouPix on the main computer. Keep its window open with Remote control on.' : !remote.loaded ? 'Loading the project…' : '';
+  const msg = remote.bye ? remote.bye : !bridge.connected ? 'Connecting to JGPix…' : !remote.hostOn ? 'Waiting for JGPix on the main computer. Keep its window open with Remote control on.' : !remote.loaded ? 'Loading the project…' : '';
   if (!msg) { if (ov) ov.remove(); return; }
   if (!ov) { ov = h('div', { id: 'remoteWait', class: 'rwait', role: 'status' }); document.body.append(ov); }
   ov.replaceChildren(h('div', { class: 'rwbox' }, h('div', { class: 'rwspin', hidden: !!remote.bye }), h('p', null, msg),

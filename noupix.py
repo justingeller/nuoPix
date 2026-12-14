@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-nouPix - local server and Art-Net bridge.
+JGPix - local server and Art-Net bridge.
 
 Browsers cannot send UDP, so this script does the network side:
   * serves the mapper interface (index.html) on http://127.0.0.1:<port>/
@@ -73,7 +73,7 @@ SACN_DISCOVERY = "239.255.250.214"   # universe 64214: where sources list the un
 SACN_DISCOVERY_EVERY = 10.0
 # who sends: the same on this computer every time (E1.31 asks a source to keep its CID), and a name desks can show
 SACN_CID = uuid.uuid5(uuid.NAMESPACE_DNS, "noupix." + socket.gethostname()).bytes
-SACN_SOURCE = ("nouPix " + socket.gethostname()).encode("utf-8")[:63].decode("utf-8", "ignore").encode("utf-8").ljust(64, b"\x00")
+SACN_SOURCE = ("JGPix " + socket.gethostname()).encode("utf-8")[:63].decode("utf-8", "ignore").encode("utf-8").ljust(64, b"\x00")
 
 
 def sacn_group(universe):
@@ -166,6 +166,7 @@ class ArtNet:
         self.held = None   # last frame from the owner, repeated if the window stalls
         self.holding = False
         self.playback = None   # Player mode: a recording played in the window's place (recording.py)
+        self.trigger = Trigger(self)
         threading.Thread(target=self._recv_loop, daemon=True).start()
         threading.Thread(target=self._hold_loop, daemon=True).start()
 
@@ -197,7 +198,7 @@ class ArtNet:
         self.held, self.held_priority, self.last_frame = payload, getattr(ws, "sacn_priority", 100), time.time()
         if self.holding:
             self.holding = False
-            log("Frames from the nouPix window resumed.")
+            log("Frames from the JGPix window resumed.")
 
     def send_frame(self, p, priority=100):
         # [u8 type=1][u8 flags][u16 count] then count x ([4 ip][u16 universe][u16 length][data])
@@ -220,6 +221,8 @@ class ArtNet:
                 n &= 0x1FFF if mixed else 0x7FFF
                 off += 8
                 data = p[off:off + min(n, 512)]   # a universe carries at most 512 channels
+                if self.trigger.now and not ddp:
+                    data = self.trigger.put(ip, uni, sacn, flags & 4, data)
                 off += 512 if ddp else n   # (a DDP universe's length says how many of its 512 channels are used)
                 if ddp:
                     runs.setdefault(ip, []).append((uni, data, rgbw))
@@ -258,7 +261,7 @@ class ArtNet:
                 continue
             if not self.holding:
                 self.holding = True
-                log("No frames from the nouPix window for %.0f s: repeating the last frame. "
+                log("No frames from the JGPix window for %.0f s: repeating the last frame. "
                     "Is the window minimised, or the computer asleep?" % HOLD_AFTER)
             if now - last >= HOLD_EVERY:
                 last = now
@@ -416,6 +419,105 @@ class ArtNet:
         self.forget([k for k, n in list(self.nodes.items()) if n.get("seen", 0) < since and on(n.get("from") or n.get("ip") or "")])
 
 
+class Trigger:
+    """A DMX channel that tells another recorder (an ENTTEC S-Play) when to record: held at a value while the window
+    records, 0 just before and after (js/record.js). Those recorders start when the channel rises to a threshold and
+    stop when it falls, so the 0 before matters. Sent 40 times a second, whether the output is on or not; in a universe
+    that goes out anyway it is put in that universe's own frames instead, so the two never take turns."""
+    TAIL = 2.0   # seconds 0 is sent for, after it
+
+    def __init__(self, art):
+        self.art, self.now = art, None   # everything here happens with the sender's lock held
+        self.seen = {}                   # (sACN?, address, universe) -> when a frame last carried it
+
+    def message(self, ws, m):
+        op = m.get("op")
+        with self.art.send_lock:
+            if op == "off":
+                if self.now and self.now["ws"] is ws:
+                    self.now["high"] = min(self.now["high"], time.monotonic() + max(0, min(1000, float(m.get("after") or 0))) / 1000)
+                return
+            uni, ch, val, sacn = int(m["uni"]), int(m["ch"]), int(m["val"]), bool(m.get("sacn"))
+            ips = [str(ip) for ip in m.get("ips") or []][:64]
+            if not (0 <= uni <= 32767 and 1 <= ch <= 512 and 0 <= val <= 255):
+                return
+            for ip in ips:
+                socket.inet_aton(ip)
+            if sacn and m.get("multicast"):
+                ips = [sacn_group(uni + 1)]
+            t = time.monotonic()
+            # ready: 0 until it is on; test: a second at 0, a second on
+            start, high = {"ready": (float("inf"), float("inf")), "on": (t, float("inf")), "test": (t + 1, t + 2)}.get(op, (None, None))
+            if start is None:
+                return
+            ips, was = list(dict.fromkeys(ips)), self.now
+            same = bool(was) and (was["uni"], was["sacn"], was["ips"]) == (uni, sacn, ips)
+            if was and not same:
+                self._end(keep=[(sacn, ip, uni) for ip in ips])
+            self.now = {"ws": ws, "uni": uni, "ch": ch, "val": val, "sacn": sacn, "ips": ips,
+                        # (a universe of the window's own frames shows itself by then, and is never sent black in between)
+                        "from": was["from"] if same else t + 0.15, "start": start, "high": high, "priority": getattr(ws, "sacn_priority", 100)}
+            self._send()
+            if not getattr(self, "thread", None):
+                self.thread = threading.Thread(target=self._loop, daemon=True)
+                self.thread.start()
+
+    def closed(self, ws):
+        self.message(ws, {"op": "off"})
+
+    def _value(self):
+        n, t = self.now, time.monotonic()
+        return n["val"] if n["start"] <= t < n["high"] else 0
+
+    def put(self, ip, uni, sacn, multicast, data):
+        """A universe of the window's frame, with the trigger in it if it is the trigger's (the lock is held)"""
+        n = self.now
+        dest = sacn_group(uni + 1) if sacn and multicast else ip
+        if uni != n["uni"] or sacn != n["sacn"] or dest not in n["ips"]:
+            return data
+        self.seen[(sacn, dest, uni)] = time.monotonic()
+        data = bytearray(bytes(data).ljust(n["ch"], b"\0"))
+        data[n["ch"] - 1] = self._value()
+        return bytes(data)
+
+    def _send(self):
+        n, t = self.now, time.monotonic()
+        if t < n["from"]:
+            return
+        data = bytearray(512)
+        data[n["ch"] - 1] = self._value()
+        for ip in n["ips"]:
+            if t - self.seen.get((n["sacn"], ip, n["uni"]), -9) < 0.5:
+                continue
+            if n["sacn"]:
+                self.art.send_sacn((ip, n["uni"] + 1), bytes(data), n["priority"])
+            else:
+                self.art.send_dmx(ip, n["uni"], bytes(data))
+
+    def _end(self, keep=()):
+        n = self.now
+        for ip in n["ips"] if n["sacn"] else ():
+            key = (ip, n["uni"] + 1)
+            if key in self.art.sacn_streams or (True, ip, n["uni"]) in keep:
+                continue
+            for _ in range(3):   # E1.31 6.2.6, as in _end_stream
+                self.art.send_sacn(key, bytes(512), n["priority"], 0x40)
+            self.art.sacn_seq.pop(key, None)
+        self.now, self.seen = None, {}
+
+    def _loop(self):
+        while True:
+            time.sleep(0.025)
+            with self.art.send_lock:
+                if not self.now:
+                    self.thread = None
+                    return
+                if time.monotonic() > self.now["high"] + self.TAIL:
+                    self._end()
+                else:
+                    self._send()
+
+
 # Devices that tell their protocol by their ports rather than by the sACN bit, by their OEM code. A DiGidot (the C1,
 # its firmware of 2026) on Art-Net lists its ports, with GoodOutputA bit 0 set all the same; on sACN it lists none.
 NO_PORTS_ON_SACN = {0x0FD0: "DiGidot"}
@@ -535,7 +637,7 @@ def parse_mdns(d):
 
 
 def wled_node(ip, info, cfg):
-    """A WLED's settings as a node, like an ArtPoll reply: its universes as nouPix counts them (from 0, sACN's one
+    """A WLED's settings as a node, like an ArtPoll reply: its universes as JGPix counts them (from 0, sACN's one
     lower), and what the page needs to make a controller of it (LED count, channels per LED, start address)."""
     live = ((cfg.get("if") or {}).get("live") or {}) if isinstance(cfg, dict) else {}
     dmx = live.get("dmx") or {}
@@ -779,7 +881,7 @@ def ndi_library_paths():
 
 
 class Ndi:
-    """The parts of the NDI library nouPix uses: finding sources and receiving video as RGBA."""
+    """The parts of the NDI library JGPix uses: finding sources and receiving video as RGBA."""
     proto = "ndi"
 
     def __init__(self, path=None):
@@ -800,7 +902,7 @@ class Ndi:
             except OSError:
                 continue
         if lib is None:
-            self.note = "NDI isn't installed on this computer. Install NDI Tools (free, from ndi.video) and restart nouPix."
+            self.note = "NDI isn't installed on this computer. Install NDI Tools (free, from ndi.video) and restart JGPix."
             return
         C = ctypes
 
@@ -872,7 +974,7 @@ class Ndi:
             self.sources()
             if name not in self.urls:
                 time.sleep(0.25)
-        rc = self.RecvCreate(self.Source(name.encode("utf-8"), self.urls.get(name)), 2, 100 if hq else 0, False, b"nouPix")   # RGBX_RGBA; highest or lowest
+        rc = self.RecvCreate(self.Source(name.encode("utf-8"), self.urls.get(name)), 2, 100 if hq else 0, False, b"JGPix")   # RGBX_RGBA; highest or lowest
         r = self.lib.NDIlib_recv_create_v3(C.byref(rc))
         return NdiReceiver(self, r) if r else None
 
@@ -916,7 +1018,7 @@ def omt_library_paths():
 
 
 class Omt:
-    """The parts of libomt (Open Media Transport) nouPix uses: finding sources and receiving video as BGRA."""
+    """The parts of libomt (Open Media Transport) JGPix uses: finding sources and receiving video as BGRA."""
     proto, bgra = "omt", True
 
     def __init__(self, path=None):
@@ -932,8 +1034,8 @@ class Omt:
             except OSError:
                 continue
         if lib is None:
-            self.note = ("OMT isn't installed for nouPix. Put libomt and libvmx (from the Open Media Transport releases) "
-                         "in the folder ~/.noupix/omt and restart nouPix.")
+            self.note = ("OMT isn't installed for JGPix. Put libomt and libvmx (from the Open Media Transport releases) "
+                         "in the folder ~/.noupix/omt and restart JGPix.")
             return
 
         class MediaFrame(C.Structure):   # OMTMediaFrame in libomt.h
@@ -955,7 +1057,7 @@ class Omt:
                 f = getattr(lib, name)
                 f.restype, f.argtypes = res, args
         except AttributeError:
-            self.note = "The OMT library found isn't one nouPix can use."
+            self.note = "The OMT library found isn't one JGPix can use."
             return
         self.lib = lib
 
@@ -1083,7 +1185,7 @@ class OmtProcess:
             if self.p is p:
                 self.p, self.lib, self.died_at = None, None, time.monotonic()
                 said = [l for l in self.tail if l.strip()][-3:]
-                self.note = ("%s's library stopped (exit code %s)%s. nouPix goes on without it, and tries again in a few seconds."
+                self.note = ("%s's library stopped (exit code %s)%s. JGPix goes on without it, and tries again in a few seconds."
                              % (self.name, p.returncode, ": " + " / ".join(said)[:400] if said else ""))
                 log(self.note)
             self.changed.notify_all()
@@ -1391,7 +1493,7 @@ class Startup:
         self.kept = self._read(STARTUP_FILE)
         self.given = self._read(path) if path else None
         if path and self.given is None:
-            log("Could not open %s as a nouPix project: starting without it." % path)
+            log("Could not open %s as a JGPix project: starting without it." % path)
 
     @staticmethod
     def _read(fn):
@@ -1595,7 +1697,7 @@ class MediaHandler:
             if u.path == "/media":   # a file added to a project
                 ext = media_ext(q.get("name", [""])[0])
                 if not ext:
-                    return self.reply_json(400, {"error": "not an image or video nouPix takes"})
+                    return self.reply_json(400, {"error": "not an image or video JGPix takes"})
                 return self.reply_json(200, {"name": media_store(self.rfile.read, n, ext), "size": n})
             if u.path == "/media/clean":   # forget what isn't in the list kept
                 keep = set(json.loads(self.rfile.read(n).decode("utf-8")).get("keep", []))
@@ -1622,10 +1724,10 @@ class MediaHandler:
                 fn, text = msg.get("path", ""), msg.get("project", "")
                 if (not isinstance(fn, str) or not isinstance(text, str) or not re.search(r"\.(noupix|json)$", fn, re.I)
                         or not os.path.isabs(fn) or not os.path.isdir(os.path.dirname(fn))):
-                    return self.reply_json(400, {"error": "not a place for a nouPix project"})
+                    return self.reply_json(400, {"error": "not a place for a JGPix project"})
                 saved = json.loads(text)
                 if not isinstance(saved, dict) or not isinstance(saved.get("fixtures"), list):
-                    return self.reply_json(400, {"error": "not a nouPix project"})
+                    return self.reply_json(400, {"error": "not a JGPix project"})
                 tmp = fn + ".saving"
                 with open(tmp, "w", encoding="utf-8") as f:
                     f.write(text)
@@ -1634,7 +1736,7 @@ class MediaHandler:
             if u.path == "/open-path":   # a project or package by its path: one double-clicked, passed on by the app
                 fn = json.loads(self.rfile.read(n).decode("utf-8")).get("path", "")
                 if not isinstance(fn, str) or not re.search(r"\.(noupix|noupixpkg|json)$", fn, re.I) or not os.path.isfile(fn):
-                    return self.reply_json(400, {"error": "not a nouPix project or package"})
+                    return self.reply_json(400, {"error": "not a JGPix project or package"})
                 if fn.lower().endswith(".noupixpkg"):
                     return self.reply_json(200, self.package_read(fn))
                 with open(fn, "r", encoding="utf-8") as f:
@@ -1683,11 +1785,11 @@ class MediaHandler:
         try:
             z = zipfile.ZipFile(fn)
         except zipfile.BadZipFile:
-            raise ValueError("not a nouPix package")
+            raise ValueError("not a JGPix package")
         with z:
             names = z.namelist()
             if "project.noupix" not in names:
-                raise ValueError("not a nouPix package (no project.noupix in it)")
+                raise ValueError("not a JGPix package (no project.noupix in it)")
             text = z.read("project.noupix").decode("utf-8")
             got = []
             for name in names:
@@ -1873,7 +1975,7 @@ def network_interfaces():
 STATIC = re.compile(r"^/(?:css|js|js/vendor)/[A-Za-z0-9_-]+\.(css|js|woff2)$")   # woff2: the fonts in css/
 def ui_build():
     """A fingerprint of the interface files (their names, sizes and times): a window that reconnects to a bridge
-    serving other files than it runs (nouPix updated while that window stayed open) is told so and offered a reload."""
+    serving other files than it runs (JGPix updated while that window stayed open) is told so and offered a reload."""
     h = hashlib.sha1()
     for top in ("index.html", "remote.html", "status.html", "css", "js"):
         p = os.path.join(HERE, top)
@@ -1891,7 +1993,7 @@ STATIC_TYPES = {"css": "text/css; charset=utf-8", "js": "text/javascript; charse
 
 
 class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
-    server_version = "nouPix/" + VERSION
+    server_version = "JGPix/" + VERSION
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -2033,7 +2135,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 # A ping every second, which browsers answer by themselves (minimised or busy too). A window silent
                 # for WS_SILENT is gone though its close never came: the bridge must not drive the lights for it.
                 if time.monotonic() - ws.heard > WS_SILENT:
-                    log("The nouPix window stopped answering: let go.")
+                    log("The JGPix window stopped answering: let go.")
                     ws.drop()
                     break
                 ws.send(b"", 9)
@@ -2062,11 +2164,12 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             ws.alive = False
             vin_closed()
             self.server.recorder.closed(ws)
+            art.trigger.closed(ws)
             self.server.window_count(-1)
             art.listeners.discard(on_node)
             if art.owner is ws:
                 art.release(ws)
-                log("The nouPix window closed or disconnected while its output was on.")
+                log("The JGPix window closed or disconnected while its output was on.")
             self.server.remote.host_gone(ws)
 
     @staticmethod
@@ -2106,6 +2209,11 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             vin(msg)
         elif msg.get("t") == "rec" and recorder:
             recorder.message(ws, msg)
+        elif msg.get("t") == "trigger" and recorder:
+            try:
+                art.trigger.message(ws, msg)
+            except (KeyError, TypeError, ValueError, OverflowError, OSError) as e:
+                log("The trigger for another recorder was not sent: %s" % e)
         elif msg.get("t") == "startup" and startup:
             startup.message(msg)
         elif msg.get("t") == "rout" and remote:
@@ -2272,10 +2380,10 @@ class Remote:
         carries it out, as it does a device's messages, and says how it went. Returns (http status, reply)."""
         with self.lock:
             if not self.http:
-                return 404, {"error": "HTTP triggers are off. Turn them on in nouPix: the Remote control menu, HTTP triggers."}
+                return 404, {"error": "HTTP triggers are off. Turn them on in JGPix: the Remote control menu, HTTP triggers."}
             host = self.host
             if host is None:
-                return 503, {"error": "The main nouPix window is not open."}
+                return 503, {"error": "The main JGPix window is not open."}
             n = self.next_ask
             self.next_ask += 1
             waiting = self.asked[n] = [threading.Event(), None]
@@ -2283,7 +2391,7 @@ class Remote:
         waiting[0].wait(3)
         with self.lock:
             self.asked.pop(n, None)
-        return waiting[1] or (504, {"error": "The main nouPix window did not answer."})
+        return waiting[1] or (504, {"error": "The main JGPix window did not answer."})
 
     def answer(self, ws, msg):
         """The main window's answer to an HTTP trigger"""
@@ -2462,7 +2570,7 @@ class RemoteHandler(Handler):
         remote = self.server.remote
         c = remote.join(token, ws, self.connection, self.client_address[0])
         if not c:
-            ws.send_json({"t": "denied", "reason": "Log in again: nouPix was restarted or remote control was switched off and on."})
+            ws.send_json({"t": "denied", "reason": "Log in again: JGPix was restarted or remote control was switched off and on."})
             return
         try:
             while ws.alive:
@@ -2500,22 +2608,22 @@ def alert(msg):
     try:
         if sys.platform == "win32":
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, msg, "nouPix", 0x10)  # MB_ICONERROR
+            ctypes.windll.user32.MessageBoxW(None, msg, "JGPix", 0x10)  # MB_ICONERROR
         elif sys.platform == "darwin":
             text = msg.replace("\\", "\\\\").replace('"', '\\"')
-            subprocess.run(["osascript", "-e", 'display alert "nouPix" message "%s" as critical' % text],
+            subprocess.run(["osascript", "-e", 'display alert "JGPix" message "%s" as critical' % text],
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
     except Exception:
         pass
 
 
 def running_copy(host, first_port):
-    """The address of an nouPix already running on one of the ports this one would try, or None."""
+    """The address of a JGPix already running on one of the ports this one would try, or None."""
     for port in range(first_port, first_port + 10):
         conn = http.client.HTTPConnection(host, port, timeout=0.5)
         try:
             conn.request("GET", "/favicon.ico")
-            if conn.getresponse().getheader("Server", "").startswith(("nouPix/", "openLedMapper/")):   # or one from before the name
+            if conn.getresponse().getheader("Server", "").startswith("JGPix/"):   # not the original nouPix, which can run beside it
                 return "http://%s:%d/" % (host, port)
         except (OSError, http.client.HTTPException):
             pass
@@ -2532,7 +2640,7 @@ def stop_when_input_closes(server):
             pass
     except (OSError, ValueError):
         pass
-    log("The nouPix app closed. Stopping.")
+    log("The JGPix app closed. Stopping.")
     server.shutdown()
 
 
@@ -2541,7 +2649,7 @@ def stop_when_parent_ends(server, pid):
     copies of it), so the bridge also checks every second that the app is still there."""
     while process_alive(pid) and (os.name == "nt" or os.getppid() == pid):
         time.sleep(1.0)
-    log("The nouPix app is gone. Stopping.")
+    log("The JGPix app is gone. Stopping.")
     server.shutdown()
 
 
@@ -2572,7 +2680,7 @@ def keep_window_open(server, open_ui):
         with server.windows_lock:
             gone, idle = server.windows <= 0, time.monotonic() - server.windows_changed
         if gone and idle > 30:
-            log("No nouPix window: opening one.")
+            log("No JGPix window: opening one.")
             with server.windows_lock:
                 server.windows_changed = time.monotonic()
             open_ui()
@@ -2584,7 +2692,7 @@ def quit_when_closed(server):
         with server.windows_lock:
             windows, seen, idle = server.windows, server.seen_window, time.monotonic() - server.windows_changed
         if windows <= 0 and idle > (QUIT_AFTER_CLOSE if seen else QUIT_IF_NO_WINDOW):
-            log("No nouPix window open%s. Stopping." % ("" if seen else " since it started"))
+            log("No JGPix window open%s. Stopping." % ("" if seen else " since it started"))
             server.shutdown()
             return
 
@@ -2651,7 +2759,7 @@ def open_window(exe, url, kiosk=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="nouPix - local server and Art-Net bridge")
+    ap = argparse.ArgumentParser(description="JGPix - local server and Art-Net bridge")
     ap.add_argument("--port", type=int, default=8080, help="web interface port (default 8080)")
     ap.add_argument("--host", default="127.0.0.1", help="web interface address (use 0.0.0.0 to reach it from other devices)")
     ap.add_argument("--bind-ip", default="0.0.0.0", help="network card to send Art-Net from (default: all)")
@@ -2668,7 +2776,7 @@ def main():
                     "schedule.csv, with no editor (docs/player.md)")
     ap.add_argument("--status-port", type=int, default=REMOTE_PORT, help="with --player: the status page's port on the network (default %d, 0 for none)" % REMOTE_PORT)
     ap.add_argument("--ndi-lib", help="the NDI library to use (found automatically where NDI Tools installs it)")
-    ap.add_argument("--omt-lib", help="the OMT library, libomt (looked for in ~/.noupix/omt, next to nouPix, and the usual places)")
+    ap.add_argument("--omt-lib", help="the OMT library, libomt (looked for in ~/.noupix/omt, next to JGPix, and the usual places)")
     ap.add_argument("--omt-helper", action="store_true", help=argparse.SUPPRESS)   # OMT's own process (OmtProcess)
     ap.add_argument("--share-helper", action="store_true", help=argparse.SUPPRESS)   # Syphon's or Spout's (ShareProcess)
     ap.add_argument("--parent-pid", type=int, help="with --embedded: also stop if this process (the app) disappears")
@@ -2697,7 +2805,7 @@ def main():
         except Exception:
             import traceback
             traceback.print_exc()
-            alert("nouPix stopped because of an error. Details are in %s" % LOG_FILE)
+            alert("JGPix stopped because of an error. Details are in %s" % LOG_FILE)
             sys.exit(1)
     else:
         run(args, background)
@@ -2717,7 +2825,7 @@ def start_player(server, art, args):
 
 
 def show_running_copy(args):
-    """If nouPix is already running, opens another window to it (instead of starting a second copy
+    """If JGPix is already running, opens another window to it (instead of starting a second copy
     with its own port, without discovery) and returns True. Leaves the running copy's log alone."""
     url = running_copy(shown_host(args), args.port)
     if not url:
@@ -2758,7 +2866,7 @@ def run(args, background):
 
     exe = None if args.no_browser or args.default_browser else (args.browser_path or find_browser())
     print("")
-    print("  nouPix %s" % VERSION)
+    print("  JGPix %s" % VERSION)
     print("  Interface   %s" % url)
     if exe:
         print("  Window      own window (%s), keeps running when hidden" % os.path.basename(exe))
@@ -2774,9 +2882,9 @@ def run(args, background):
     if args.player:
         print("  Player      %s" % server.player.folder)
     if args.embedded:
-        print("  Stops       when the nouPix app quits")
+        print("  Stops       when the JGPix app quits")
     elif background and not args.no_browser:
-        print("  Stops       %d s after the last nouPix window closes" % QUIT_AFTER_CLOSE)
+        print("  Stops       %d s after the last JGPix window closes" % QUIT_AFTER_CLOSE)
     else:
         print("  Press Ctrl+C to stop.")
     print("")

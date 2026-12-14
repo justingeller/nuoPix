@@ -1,6 +1,6 @@
 # Recording: the output in a file
 
-nouPix can record what it sends to the lights, frame by frame, every universe. A recording plays back with nothing to draw: no effects, no video, no graphics card. Use one so a small computer can run an installation in [Player mode](player.md), or export it for Falcon Player (FPP) or an Advatek PixLite.
+JGPix can record what it sends to the lights, frame by frame, every universe. A recording plays back with nothing to draw: no effects, no video, no graphics card. Use one so a small computer can run an installation in [Player mode](player.md), or export it for Falcon Player (FPP) or an Advatek PixLite.
 
 Patch your fixtures first. Without a controller in the Patch tab nothing goes out, so there is nothing to record.
 
@@ -16,7 +16,23 @@ Press **Rec** in the top bar, or choose **Project → Record…**. While one is 
 
 The frame rate is 20, 25, 40 (the usual) or 50 a second. The master's level is part of the recording, and so are dimmers, gamma and white.
 
-If nouPix stops in the middle, the file is kept up to its last second. It shows in the list as cut short: press **Recover**. nouPix won't record with less than 2 GB free on the disk.
+If JGPix stops in the middle, the file is kept up to its last second. It shows in the list as cut short: press **Recover**. JGPix won't record with less than 2 GB free on the disk.
+
+## Trigger another recorder (ENTTEC S-Play)
+
+An S-Play can't import a show. It records the Art-Net or sACN it hears, and can start and stop when a DMX channel passes a threshold. JGPix can send that channel for you, so its recording starts with the video and stops when the video ends.
+
+1. In the Record window, choose **A video** (or **Live**) and tick **Trigger another recorder**.
+2. Set **Universe** and **Channel** to the ones the S-Play watches. Choose a channel with no pixels on it. It starts as Art-Net universe 31, channel 1: the 32nd and last universe of an S-Play.
+3. **Value** is what the channel goes to while recording: 255 at first. It is 0 for a moment before, and 0 again after.
+4. On the S-Play, set the start and stop threshold anywhere between, such as 128. Press **Test** to check: the channel is 0 for a second, 255 for a second, then 0.
+5. Press **Record**. JGPix makes its own recording at the same time.
+
+- **To** is the S-Play's address. Leave it empty to send the trigger to the same addresses as your controllers.
+- **Start early** sends the trigger before the video plays, with its first picture held meanwhile. Use it if the S-Play misses the beginning.
+- Art-Net counts universes from 0, and some devices show them one higher. If Test does nothing, try the next universe up or down. sACN counts from 1.
+- Pressing Stop, or closing JGPix, also sends 0.
+- **Render** has no trigger: it isn't played in real time.
 
 ## Check a recording
 
@@ -24,7 +40,7 @@ Press **Play** on a recording in the Record window. It shows one universe at a t
 
 ## Where recordings go
 
-The folder is in the Record window. At first it is `nouPix Player/recordings` in your home folder if you have a `nouPix Player` folder there, otherwise `.noupix/recordings`. A recording replaces the one with the same name.
+The folder is in the Record window. At first it is `JGPix Player/recordings` in your home folder if you have a `JGPix Player` folder there (or a `nouPix Player` one, from before), otherwise `.noupix/recordings`. A recording replaces the one with the same name.
 
 ## Play them in Player mode
 
@@ -53,9 +69,9 @@ Advatek's PixLite Mk3 controllers play scenes from a microSD card by themselves.
 
 - Patch the controller as the PixLite is: the same outputs, with the same pixels on each. The window lists what is on each output before you export.
 - Pixels have to be 8-bit RGB, at most 1,020 on an output, and patched by universes or pixels (not Man).
-- Colours are saved in the order nouPix sends them.
+- Colours are saved in the order JGPix sends them.
 
-Advatek doesn't publish this format. It was worked out from a file made by their SHOWTime Studio, and nouPix makes that file again byte for byte. That file has four full outputs of RGB pixels. Try other set-ups on your controller before you count on them.
+Advatek doesn't publish this format. It was worked out from a file made by their SHOWTime Studio, and JGPix makes that file again byte for byte. That file has four full outputs of RGB pixels. Try other set-ups on your controller before you count on them.
 
 ## The file (.npxrec)
 

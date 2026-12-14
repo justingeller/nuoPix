@@ -176,7 +176,7 @@ async function playerQuit(box, button) {
   const r = await playerAsk('/player/quit', '');
   if (!r.ok) { button.disabled = false; box.querySelector('p').textContent = r.errors[0]; return; }
   window.close();
-  setTimeout(() => location.replace(URL.createObjectURL(new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>nouPix Player</title><body style="background:#000;color:#f0f0f0;font:18px system-ui;display:grid;place-items:center;height:90vh">The player has stopped. You can close this window.'], { type: 'text/html' }))), 400);
+  setTimeout(() => location.replace(URL.createObjectURL(new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>JGPix Player</title><body style="background:#000;color:#f0f0f0;font:18px system-ui;display:grid;place-items:center;height:90vh">The player has stopped. You can close this window.'], { type: 'text/html' }))), 400);
 }
 async function playerAsk(to, body) {
   try { return await (await fetch(to, body === undefined ? { cache: 'no-store' } : { method: 'POST', body })).json(); }

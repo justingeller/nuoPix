@@ -1,21 +1,23 @@
 # Player mode: permanent installations
 
-Player mode is nouPix without the editor. It opens one show, plays the preset its schedule asks for, and carries on by itself after a power cut. A small status page shows on the computer and on any phone on the same network.
+Player mode is JGPix without the editor. It opens one show, plays the preset its schedule asks for, and carries on by itself after a power cut. A small status page shows on the computer and on any phone on the same network.
 
-It isn't in the nouPix downloads on GitHub. Build the app from this repository ([Building the apps](user-guide.md#building-the-apps)), or run it from the source. Use the app for an installation: it also recovers by itself when the bridge stops or the page hangs.
+The original nouPix doesn't have it. Build the app from this repository ([Building the apps](user-guide.md#building-the-apps)), or run it from the source. Use the app for an installation: it also recovers by itself when the bridge stops or the page hangs.
 
 ## Set it up
 
-1. In the normal nouPix, make the show. Give each look the same scene name in every zone (see [Presets](#presets)).
-2. Make a folder for the player, for example `nouPix Player` in your home folder.
+1. In the normal JGPix, make the show. Give each look the same scene name in every zone (see [Presets](#presets)).
+2. Make a folder for the player, for example `JGPix Player` in your home folder.
 3. Save the show there as `show.noupix`. If it uses images, videos or audio, export a package instead: `show.noupixpkg`.
 4. Start it. From the source:
 
    ```bash
-   python3 noupix.py --player "$HOME/nouPix Player"
+   python3 noupix.py --player "$HOME/JGPix Player"
    ```
 
 5. Press **Edit schedule** and choose what plays every night. Until there is a schedule, the lights stay off.
+
+On a Mac with the app, the **JGPix Player** icon starts it. It uses the `JGPix Player` folder in your home folder (or `nouPix Player`, the name from before). If there is none, it asks for the folder once and remembers it. Hold **Option** while it opens to choose another. Quit JGPix first: the editor and the player can't run at the same time.
 
 The player's screen shows your fixtures live, in the colours they get. When the schedule has them off, they show as faint grey dots. The picture never holds the lights up: on a slow computer it updates less often instead.
 
@@ -85,7 +87,7 @@ The player works out what should play from the rules and the clock, every half s
 
 Open `http://<the computer's address>:8090/` on a phone on the same network. It shows the preset, the next change and whether frames go out. It can't change anything, and needs no password.
 
-The line beside Output is white when all is well, orange for something to look at, red when the lights are probably wrong. nouPix can tell that it sends frames, not that the LEDs light up.
+The line beside Output is white when all is well, orange for something to look at, red when the lights are probably wrong. JGPix can tell that it sends frames, not that the LEDs light up.
 
 ## The log
 
@@ -99,16 +101,16 @@ The player needs a desktop to draw on, so the computer has to log in by itself. 
 
 1. **Power:** System Settings → Energy: turn on starting up automatically after a power failure, and stop the Mac from sleeping by itself.
 2. **Login:** System Settings → Users & Groups: choose the account under "Automatically log in as". This needs FileVault off, so anyone with the Mac can read its disk.
-3. **Start nouPix:** save this as `~/Library/LaunchAgents/noupix.player.plist`, with your own user name in the folder:
+3. **Start JGPix:** save this as `~/Library/LaunchAgents/jgpix.player.plist`, with your own user name in the folder:
 
    ```xml
    <?xml version="1.0" encoding="UTF-8"?>
    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
    <plist version="1.0"><dict>
-     <key>Label</key><string>noupix.player</string>
+     <key>Label</key><string>jgpix.player</string>
      <key>ProgramArguments</key><array>
-       <string>/Applications/nouPix.app/Contents/MacOS/nouPix</string>
-       <string>--player=/Users/YOU/nouPix Player</string>
+       <string>/Applications/JGPix.app/Contents/MacOS/JGPix</string>
+       <string>--player=/Users/YOU/JGPix Player</string>
      </array>
      <key>RunAtLoad</key><true/>
      <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
@@ -118,23 +120,23 @@ The player needs a desktop to draw on, so the computer has to log in by itself. 
    It starts at login, and again if it crashes, but not after you quit it. Turn it on now:
 
    ```bash
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/noupix.player.plist
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/jgpix.player.plist
    ```
 
-4. **Permissions:** the first time, macOS may ask whether nouPix may use the local network. Allow it, or no frames reach the controllers.
+4. **Permissions:** the first time, macOS may ask whether JGPix may use the local network. Allow it, or no frames reach the controllers.
 
 ### Windows
 
 1. **Power:** in the computer's BIOS or UEFI, set what happens after a power loss to "On" (often "Restore on AC Power Loss"). In Settings → System → Power, set sleep to Never.
 2. **Login:** run `netplwiz`, untick "Users must enter a user name and password", and type the password once. If the tick box isn't there, first turn off "only allow Windows Hello sign-in" in Settings → Accounts → Sign-in options.
-3. **Start nouPix:** copy the nouPix shortcut, open the copy's Properties, and add the folder at the end of Target, after the closing quote if there is one:
+3. **Start JGPix:** copy the JGPix shortcut, open the copy's Properties, and add the folder at the end of Target, after the closing quote if there is one:
 
    ```text
-   --player="C:\Users\YOU\nouPix Player"
+   --player="C:\Users\YOU\JGPix Player"
    ```
 
    Press Win+R, type `shell:startup`, and put the shortcut in that folder.
-4. **Firewall:** the first time, allow nouPix on private networks, so phones can open the status page.
+4. **Firewall:** the first time, allow JGPix on private networks, so phones can open the status page.
 
 ### Before you leave
 

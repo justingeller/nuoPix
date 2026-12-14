@@ -436,8 +436,8 @@ function savedToPath(path) {
   nameFromFile(fileOfPath(path));
   if (ui.autosave) autosaveFile();
 }
-const PROJECT_TYPES = [{ description: 'nouPix project', accept: { 'application/json': ['.noupix', '.json'], 'application/zip': ['.noupixpkg'] } }];
-const PACKAGE_TYPES = [{ description: 'nouPix package (the project and its media)', accept: { 'application/zip': ['.noupixpkg'] } }];
+const PROJECT_TYPES = [{ description: 'JGPix project', accept: { 'application/json': ['.noupix', '.json'], 'application/zip': ['.noupixpkg'] } }];
+const PACKAGE_TYPES = [{ description: 'JGPix package (the project and its media)', accept: { 'application/zip': ['.noupixpkg'] } }];
 const isPackage = name => /\.noupixpkg$/i.test(name || '');
 const projectText = () => JSON.stringify(JSON.parse(serialize(true)), null, 1);
 const fileName = () => ((project.name || 'noupix-project').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'noupix-project') + '.noupix';
@@ -492,7 +492,7 @@ async function openProjectFile(file) {
   if (isPackage(file.name)) return openPackage(file);
   try {
     const p = JSON.parse(await file.text());
-    if (!p || !Array.isArray(p.fixtures)) throw new Error('not a nouPix project');
+    if (!p || !Array.isArray(p.fixtures)) throw new Error('not a JGPix project');
     if (nameOfFile(file.name)) p.name = nameOfFile(file.name);
     loadProject(p);
     setProjectFile(null);   // opened without a handle (dropped, or picked the old way): the next Save asks where
@@ -510,12 +510,12 @@ function setStartupProject(on) {
   if (REMOTE_CLIENT || !bridge.connected) return;
   bridgeSend(on ? { t: 'startup', op: 'set', project: JSON.parse(serialize(true)) } : { t: 'startup', op: 'clear' });
   bridge.hello.startup = on ? { id: project.id, name: project.name } : null;
-  toast(on ? `${project.name} opens when nouPix starts.` : 'No project opens by itself when nouPix starts.');
+  toast(on ? `${project.name} opens when JGPix starts.` : 'No project opens by itself when JGPix starts.');
 }
 const keepStartupProject = debounce(() => { if (isStartupProject() && bridge.connected) bridgeSend({ t: 'startup', op: 'set', project: JSON.parse(serialize(true)) }); }, 2000);
 function openStartupProject(p) {
   if (REMOTE_CLIENT || !isObj(p) || !Array.isArray(p.fixtures) || openedByPath) return;   // a file double-clicked goes first
-  try { loadProject(p); setProjectFile(null); toast(`Opened ${project.name}, the project nouPix opens when it starts.`); }
+  try { loadProject(p); setProjectFile(null); toast(`Opened ${project.name}, the project JGPix opens when it starts.`); }
   catch (e) { report('opening the startup project', e); }
 }
 /* ---------- packages: the project and its media in one file ---------- */
@@ -544,13 +544,13 @@ async function exportPackage(name) {
   return true;
 }
 async function openPackage(file) {
-  if (!libraryOk()) { toast('Packages open in nouPix started from noupix.py or the app, which keep the media.', 'warn'); return false; }
+  if (!libraryOk()) { toast('Packages open in JGPix started from noupix.py or the app, which keep the media.', 'warn'); return false; }
   try {
     const big = file.size > 50e6;
     if (big) toast(`Opening ${file.name}: copying its media into this computer's library…`);
     const r = await libraryPut('/package/open', file);
     const p = r.project;
-    if (!isObj(p) || !Array.isArray(p.fixtures)) throw new Error('no nouPix project in it');
+    if (!isObj(p) || !Array.isArray(p.fixtures)) throw new Error('no JGPix project in it');
     if (nameOfFile(file.name)) p.name = nameOfFile(file.name.replace(/\.noupixpkg$/i, ''));
     loadProject(p);
     setProjectFile(null);   // Save writes a .noupix: it asks where
@@ -569,7 +569,7 @@ async function openPath(path) {
     const r = await fetch('/open-path', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'the bridge said ' + r.status);
-    if (!isObj(j.project) || !Array.isArray(j.project.fixtures)) throw new Error('not a nouPix project');
+    if (!isObj(j.project) || !Array.isArray(j.project.fixtures)) throw new Error('not a JGPix project');
     const base = nameOfFile(name.replace(/\.noupixpkg$/i, ''));
     if (base) j.project.name = base;
     loadProject(j.project);

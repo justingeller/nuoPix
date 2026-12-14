@@ -310,7 +310,7 @@ async function tempoListen(on) {
     tempoDevices();
   } catch (e) {
     tempoStop();
-    tempo.err = e.name === 'NotAllowedError' ? 'nouPix isn’t allowed to listen: allow the microphone for it.'
+    tempo.err = e.name === 'NotAllowedError' ? 'JGPix isn’t allowed to listen: allow the microphone for it.'
       : e.name === 'NotFoundError' ? 'No sound input found.' : 'Can’t listen: ' + (e.message || e.name);
   }
   tempo.starting = false;

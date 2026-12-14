@@ -568,7 +568,7 @@ function renderContentTab(body) {
     const st = streamState(src), shared = isShared(src), size = (streams.status[streamKey(src)] || {}).size;
     const say = { ok: `Receiving${size ? `, ${size[0]} × ${size[1]}` : ''}.`, connecting: 'Connecting…',
       waiting: 'No picture from it for a moment: is the program sending?', error: shareForeign(src) ? `${STREAM_PROTOS[src.proto]} is for ${src.proto === 'syphon' ? 'Macs' : 'Windows'}.${shareProto() ? ` Choose a ${STREAM_PROTOS[shareProto()]} source here instead.` : ''}` : (streams.info && streams.info[src.proto] && streams.info[src.proto].note) || 'Can’t connect to it.',
-      off: REMOTE_CLIENT ? 'It plays on the main computer.' : 'nouPix isn’t connected to its bridge (noupix.py), which receives the streams.' }[st];
+      off: REMOTE_CLIENT ? 'It plays on the main computer.' : 'JGPix isn’t connected to its bridge (noupix.py), which receives the streams.' }[st];
     body.append(sec(STREAM_PROTOS[src.proto] + (shared ? '' : ' stream'),
       row('Source', h('span', { class: 'vname', title: src.stream }, src.stream || 'None')),
       h('p', { class: 'note' + (st === 'ok' ? '' : ' warn') }, say),
@@ -692,12 +692,12 @@ function protocolRows(s) {
   const an = project.controllers.filter(c => !isSacn(c) && !isDdp(c));
   if (an.length) {
     rows.push(h('h4', null, h('span', { class: 'pname' }, 'Universe numbers')),
-      h('p', { class: 'note' }, 'How each Art-Net device numbers its universes. Some show universe 0 as 1. Only the numbers nouPix shows change.'));
+      h('p', { class: 'note' }, 'How each Art-Net device numbers its universes. Some show universe 0 as 1. Only the numbers JGPix shows change.'));
     for (const c of an) rows.push(h('div', { class: 'unum' }, row(c.name, seg([['0', 'From 0'], ['1', 'From 1']], c.from1 ? '1' : '0', v => {
       if (v === '1') c.from1 = true; else delete c.from1; markPatch(); commit(); renderRight(); openOutputSettings(true); }))));
   }
   if (usesSacn() && bridge.hello && !(bridge.hello.protocols || []).includes('mixed'))
-    rows.push(h('p', { class: 'note warn' }, 'This computer\'s nouPix is older: update it to send sACN and Art-Net together.'));
+    rows.push(h('p', { class: 'note warn' }, 'This computer\'s JGPix is older: update it to send sACN and Art-Net together.'));
   return rows;
 }
 // Settings in six sections: the first five are saved with the project, the last one is this computer's
@@ -732,8 +732,8 @@ function renderSettings(body) {
   const parts = [row('Look', seg([['dark', 'Black'], ['light', 'White']], ui.theme === 'light' ? 'light' : 'dark', v => setTheme(v)))];
   const box = h('input', { type: 'checkbox', checked: isStartupProject(), disabled: !bridge.connected, onchange: e => { setStartupProject(e.target.checked); renderRight(); } });
   const other = bridge.hello && bridge.hello.startup && !isStartupProject() ? bridge.hello.startup.name : '';
-  parts.push(tipRow(h('label', { class: 'checkrow' }, box, 'Open this project when nouPix starts'),
-    'For a computer that starts nouPix by itself: it opens this project, playing its scenes and playlists set to play on open.'));
+  parts.push(tipRow(h('label', { class: 'checkrow' }, box, 'Open this project when JGPix starts'),
+    'For a computer that starts JGPix by itself: it opens this project, playing its scenes and playlists set to play on open.'));
   if (other) parts.push(h('p', { class: 'note' }, `Now ${other} opens at start.`));
   if (libraryOk()) {
     const info = h('span', { class: 'readonly' }, '…');
@@ -741,7 +741,7 @@ function renderSettings(body) {
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', title: 'Remove the files this project doesn’t use from the library', onclick: () => cleanLibraryDialog() }, 'Clean up…')));
     fetch('/media-info').then(r => r.json()).then(r => { info.textContent = fmtBytes(r.library); info.title = r.dir; }).catch(() => {});
   }
-  parts.push(tipRow(checkRow('Look for new versions', ui, 'updates', savePrefs), 'When nouPix starts and once a day, it asks GitHub for its latest release and tells you if there is a newer one. It installs nothing by itself.'),
+  parts.push(tipRow(checkRow('Look for new nouPix versions', ui, 'updates', savePrefs), 'When JGPix starts and once a day, it asks GitHub for the latest release of nouPix, which JGPix is based on, and tells you if there is a newer one. It downloads and installs nothing.'),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => checkUpdates(true) }, 'Check now')));
   body.append(sec('This computer', parts));
 }
@@ -755,7 +755,7 @@ function sendSection(s) {
   const app = /Electron/.test(navigator.userAgent), auto = bridgeUrl(), lost = !app && (location.protocol === 'file:' || !bridge.connected);
   return sec('Output',
     fps,
-    lost ? h('p', { class: 'note warn' }, 'nouPix can’t reach noupix.py. Start it, or give its address:') : null,
+    lost ? h('p', { class: 'note warn' }, 'JGPix can’t reach noupix.py. Start it, or give its address:') : null,
     lost ? row('Address', textInput(s, 'bridgeUrl', { placeholder: auto || 'ws://127.0.0.1:8080/ws', aria: 'Output connection address', onCommit: () => { commit(); connectBridge(); } })) : null,
     lost ? h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: connectBridge }, 'Reconnect')) : null);
 }
@@ -770,7 +770,7 @@ function openOutputSettings(again) {
   const s = project.settings;
   const sw = h('input', { type: 'checkbox', id: 'outputOn', checked: ui.outputOn });
   sw.addEventListener('change', () => { setOutput(sw.checked); sw.checked = ui.outputOn; });
-  const rows = [tipRow(h('label', { class: 'checkrow', for: 'outputOn' }, sw, 'Art-Net/sACN enabled'), 'On every time nouPix opens. Switch it off while another console drives the lights.'),
+  const rows = [tipRow(h('label', { class: 'checkrow', for: 'outputOn' }, sw, 'Art-Net/sACN enabled'), 'On every time JGPix opens. Switch it off while another console drives the lights.'),
     frameRateRow(s), ...protocolRows(s)];
   if (outSetEl && outSetEl.isConnected) { outSetEl.replaceChildren(...rows); return; }
   const close = () => { bg.remove(); outSetEl = null; if (ui.rightTab === 'settings') renderRight(); };

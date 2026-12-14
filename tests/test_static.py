@@ -38,4 +38,18 @@ try:
     c.close()
 finally:
     b.terminate()
+# the name the user reads is JGPix, also after a merge of nouPix: nouPix is named only in comments, the shaders' credit and
+# what tells of its new versions (a comment here is a line, or the end of one, from // or # on, and /* to */)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# what may name it: the update check, and what is copied from the nouPix app's data folder
+MAY = re.compile(r"JGPix is based on|No newer nouPix|nouPix \$\{latest\} is out|[Nn]ew nouPix version|\['nouPix', 'openLedMapper'\]")
+left = []
+names = ['index.html', 'login.html', 'remote.html', 'status.html', 'remote.webmanifest', 'noupix.py', 'player.py', 'desktop/main.js', 'desktop/package.json'] + ['js/' + n for n in sorted(os.listdir(os.path.join(ROOT, 'js'))) if n.endswith('.js')]
+for name in names:
+    text = open(os.path.join(ROOT, name), encoding='utf-8').read()
+    if name.endswith('.js'): text = re.sub(r'(?:^|(?<=\s))/\*\s.*?\*/', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S | re.M)
+    for i, line in enumerate(text.split('\n')):
+        line = re.sub(r'(^|\s)(//|#) .*$' if name.endswith(('.js', '.py')) else r'$^', '', line).replace('\\"CREDIT\\":\\"nouPix\\"', '').replace('nouled-studio/nouPix', '')
+        if 'nouPix' in line and not MAY.search(line): left.append((name, i + 1, line.strip()[:80]))
+check("the user reads JGPix everywhere, nouPix only where JGPix is said to be based on it", not left, left)
 print("FAILED:", fails or "none")

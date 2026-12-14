@@ -99,7 +99,7 @@ function openScenesWindow() {
   const w = window.open('', 'olm-scenes', 'popup,width=1180,height=460');
   if (!w) { toast('The Scenes window could not open: allow pop-up windows for this page.', 'err'); return; }
   scenesWin = w;
-  const d = dressWindow(w, 'Scenes · nouPix', 'sceneswin');
+  const d = dressWindow(w, 'Scenes · JGPix', 'sceneswin');
   d.body.append(h('div', { class: 'dockbody', id: 'dockBody' }), h('div', { class: 'toasts', id: 'toasts' }));
   watchScenes(d);
   midiCapture(d);   // learning picks a scene or a playlist there too
@@ -148,7 +148,7 @@ function openPanelWindow(k) {
   const w = window.open('', 'olm-' + k, 'popup,width=1240,height=' + (k === 'timeline' ? 600 : 480));
   if (!w) { toast(`The ${PANELS[k].replace(' (Beta)', '')} window could not open: allow pop-up windows for this page.`, 'err'); return; }
   panelWins[k] = w;
-  const d = dressWindow(w, PANELS[k].replace(' (Beta)', '') + ' · nouPix', 'panelwin');
+  const d = dressWindow(w, PANELS[k].replace(' (Beta)', '') + ' · JGPix', 'panelwin');
   d.body.append(h('div', { class: 'winbar' }), h('div', { class: 'dockbody', id: 'dockBody' }), h('div', { class: 'toasts', id: 'toasts' }));
   d.addEventListener('input', rangeInput, true);
   if (k === 'timeline') { d.addEventListener('keydown', tlDeleteKey, true); d.addEventListener('keydown', tlMarkerKey, true); }
@@ -735,7 +735,7 @@ function renderCtrlEditor(edit, c) {
     skipMatters ? h('div', { class: 'skiprow' }, h('label', { class: 'checkrow', for: 'ctrlSkip' }, skip, 'Skip ch 511–512'),
       h('span', { class: 'info', tabindex: 0, role: 'img', 'aria-label': SKIP_INFO, 'data-tip': 'Skip ch 511–512|' + SKIP_INFO }, 'i')) : null];
   // 2. Patch mode: three icons, what each is told on pointing at it; the i opens the help
-  const MODES = [['universes', 'byUni', 'Patch mode: Unis|A number of universes per output.', 'Unis'], ['pixels', 'byPx', 'Patch mode: Pix|A number of pixels per output: nouPix works out the universes.', 'Pix'],
+  const MODES = [['universes', 'byUni', 'Patch mode: Unis|A number of universes per output.', 'Unis'], ['pixels', 'byPx', 'Patch mode: Pix|A number of pixels per output: JGPix works out the universes.', 'Pix'],
     ['manual', 'byHand', 'Patch mode: Man|No outputs: each fixture its own address.', 'Man']].filter(([m]) => !(ddp && m === 'universes') && !(c.maker === 'wled' && m !== 'pixels'));
   if (c.maker === 'wled') MODES[0][2] = 'Patch mode: Pix|This device patches by pixels only: its LEDs in a row, from its universe.';
   // its name only on pointing at it, so it fits beside the protocol
@@ -973,7 +973,7 @@ function renderNodes(body) {
       savePrefs(); updateDiscoveryUI(); } }),
     n.name ? h('span', { class: 'nn' }, n.name) : null, h('span', { class: 'mono' }, `${n.ip}/${n.prefix}`));
   // only when something stops it working: not connected, or the Art-Net port taken
-  const trouble = !bridge.connected ? 'Discovery needs nouPix running on this computer (the app, or noupix.py).'
+  const trouble = !bridge.connected ? 'Discovery needs JGPix running on this computer (the app, or noupix.py).'
     : hello && !hello.discovery ? 'Discovery is off: ' + (hello.discoveryNote || 'UDP 6454 is in use') : '';
   const bar = h('div', { class: 'bar' },
     h('button', { class: 'btn primary', type: 'button', disabled: !bridge.connected, onclick: discover }, 'Discover'),
@@ -1062,7 +1062,7 @@ function addNodeAsController(n, asked) {
   if (mk.ways.length === 1) { apply(mk.ways[0]); return; }
   markPatch(); commit();
   chooseBox(`${c.name} found: how is it set up?`,
-    `Pick what ${c.name}'s own setup page says.` + (c.from1 ? ' This device numbers universes from 1, so nouPix shows them that way too: change it in Output settings.' : ''),
+    `Pick what ${c.name}'s own setup page says.` + (c.from1 ? ' This device numbers universes from 1, so JGPix shows them that way too: change it in Output settings.' : ''),
     mk.ways.map(o => ({ label: o.label, note: o.note, fn: () => apply(o) })));
 }
 // Makers whose devices nouPix sets up when Discovery adds one: the patch mode (asked when there are several ways), and
@@ -1099,7 +1099,7 @@ const isAdvatek = n => /pixlite|advatek/i.test(`${n.shortName || ''} ${n.longNam
 function advatekNote(u) {
   const plus = list => universeList(list.map(x => x + 1));
   noteBox('This device counts universes from 1',
-    'Its setup tool shows Art-Net universe 0 as universe 1. nouPix shows universes as they are sent, from 0.',
+    'Its setup tool shows Art-Net universe 0 as universe 1. JGPix shows universes as they are sent, from 0.',
     'So subtract 1 from the numbers in its setup tool: its universe 1 is universe 0 here, its 16 is 15 here.',
     ...(u.length ? [`This device listens on universes ${universeList(u)}: ${plus(u)} in its setup tool.`] : []),
     'On sACN both count from 1, so the numbers are the same.');
@@ -1144,7 +1144,7 @@ function patchHint(c) {
 }
 const PATCH_MODE_TIPS = {
   universes: ['Universes per output', 'Type how many universes each output has and where each starts (universe and channel), as on the device\'s page, then drag fixtures onto the outputs.'],
-  pixels: ['Pixels per output', 'Type the pixels each output has, as on the device\'s page: nouPix works out the universes. Then drag fixtures onto the outputs.'],
+  pixels: ['Pixels per output', 'Type the pixels each output has, as on the device\'s page: JGPix works out the universes. Then drag fixtures onto the outputs.'],
   manual: ['Manual', 'No outputs: drag fixtures onto this controller; each takes the next free address, which you change in the Inspector.']
 };
 function patchCoach() {
@@ -1163,8 +1163,8 @@ function patchCoach() {
 // The rows of the help: what the device's page looks like, and the mode that matches it
 // The three patch modes, as the help tells them: what you set, what nouPix does, where we've seen them
 const PATCH_WAYS = [
-  ['byUni', 'Unis', 'Auto-patch by universes.', 'Set how many universes each output has and where each starts (universe and channel). Drag fixtures onto an output: nouPix patches them one after another.', 'For devices whose setup page asks for universes per output.'],
-  ['byPx', 'Pix', 'Auto-patch by pixels.', 'Set how many pixels each output has: nouPix works out the universes. Each output starts right after the last (Next ch), on a new universe (Next uni) or where you type it (Man). Drag fixtures onto an output: nouPix patches them one after another.', 'For devices whose setup page asks for pixels per output.'],
+  ['byUni', 'Unis', 'Auto-patch by universes.', 'Set how many universes each output has and where each starts (universe and channel). Drag fixtures onto an output: JGPix patches them one after another.', 'For devices whose setup page asks for universes per output.'],
+  ['byPx', 'Pix', 'Auto-patch by pixels.', 'Set how many pixels each output has: JGPix works out the universes. Each output starts right after the last (Next ch), on a new universe (Next uni) or where you type it (Man). Drag fixtures onto an output: JGPix patches them one after another.', 'For devices whose setup page asks for pixels per output.'],
   ['byHand', 'Man', 'Full control.', 'No outputs. Drag fixtures onto the controller: each takes the next free address. Then set any fixture\'s universe and channel yourself, in the Inspector.', 'For advanced users: large rigs over many universes, an existing patch to copy over, DMX fixtures behind a node.']
 ];
 function patchHelp() {
@@ -1310,7 +1310,7 @@ function openMonitor() {
   const w = window.open('', 'olm-monitor', 'popup,width=1000,height=480');
   if (!w) { toast('The Channel monitor could not open: allow pop-up windows for this page.', 'err'); return; }
   monWin = w;
-  const d = dressWindow(w, 'Channel monitor · nouPix', 'monwin');
+  const d = dressWindow(w, 'Channel monitor · JGPix', 'monwin');
   w.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } });
   w.addEventListener('pagehide', () => { if (monWin === w) monClosed(); });
   monEl = d.body;

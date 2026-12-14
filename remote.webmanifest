@@ -1,7 +1,7 @@
 {
-  "name": "nouPix Remote",
-  "short_name": "nouPix",
-  "description": "Play the scenes of each zone and dim the zones of nouPix on your network.",
+  "name": "JGPix Remote",
+  "short_name": "JGPix",
+  "description": "Play the scenes of each zone and dim the zones of JGPix on your network.",
   "id": "/remote",
   "start_url": "/remote",
   "scope": "/",

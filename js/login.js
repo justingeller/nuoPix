@@ -15,7 +15,7 @@
     pwbox.hidden = r !== 'programmer';
     go.disabled = !r;
     go.textContent = r === 'remote' ? 'Open the remote' : r === 'programmer' ? 'Log in' : 'Continue';
-    say(info.host ? '' : 'nouPix on the main computer is not connected right now. You can log in and wait.');
+    say(info.host ? '' : 'JGPix on the main computer is not connected right now. You can log in and wait.');
     try { localStorage.setItem('olm.remote.role', r); } catch (e) { /* private mode */ }
     if (r === 'programmer') pw.focus();
   }
@@ -31,7 +31,7 @@
       if (!r.ok || !d.token) { say(d.error || 'Could not log in.', true); go.disabled = false; if (role === 'programmer') { pw.select(); pw.focus(); } return; }
       sessionStorage.setItem('olm.remote.token', d.token);
       location.href = '/app';
-    } catch (e) { say('nouPix is not reachable. Check the address and the network.', true); go.disabled = false; }
+    } catch (e) { say('JGPix is not reachable. Check the address and the network.', true); go.disabled = false; }
   }
   go.addEventListener('click', login);
   pwbox.addEventListener('submit', e => { e.preventDefault(); login(); });
@@ -46,6 +46,6 @@
     try { last = localStorage.getItem('olm.remote.role'); } catch (e) { /* private mode */ }
     const lb = roles.find(b => b.dataset.role === last);
     if (!role && lb && !lb.disabled) pick(last);   // unless something was chosen already
-    else if (!d.host) say('nouPix on the main computer is not connected right now. You can log in and wait.');
-  }).catch(() => say('nouPix is not reachable. Check the address and the network.', true));
+    else if (!d.host) say('JGPix on the main computer is not connected right now. You can log in and wait.');
+  }).catch(() => say('JGPix is not reachable. Check the address and the network.', true));
 })();

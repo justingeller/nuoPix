@@ -28,7 +28,7 @@ function streamPicker(src, only = src ? null : '') {
     const kinds = Object.keys(STREAM_PROTOS).filter(p => only ? p === only : p === 'ndi' || p === 'omt');
     const info = streams.info || {}, got = streams.found.filter(s => kinds.includes(s.proto)), ready = kinds.filter(p => info[p] && info[p].ok);
     let empty = null;
-    if (!bridge.connected) empty = 'nouPix isn’t connected to its bridge (noupix.py), which receives the streams.';
+    if (!bridge.connected) empty = 'JGPix isn’t connected to its bridge (noupix.py), which receives the streams.';
     else if (share && share !== shareProto()) empty = 'Syphon is for Macs and Spout for Windows: this computer has neither.';
     else if (!kinds.some(p => info[p])) empty = 'Looking…';
     else if (share && !got.length) empty = ready.length ? `No program is sending with ${STREAM_PROTOS[share]}. Turn its ${STREAM_PROTOS[share]} output on and it shows here by itself.` : null;
@@ -54,7 +54,7 @@ function streamPicker(src, only = src ? null : '') {
 /* ---------- exporting a package ---------- */
 // What goes in it, and how much it weighs, before it is written; media not in the library are named (relink them)
 async function packageDialog() {
-  if (!libraryOk()) { toast('Packages are made by nouPix started from noupix.py or the app, which keep the media.', 'warn'); return; }
+  if (!libraryOk()) { toast('Packages are made by JGPix started from noupix.py or the app, which keep the media.', 'warn'); return; }
   const list = packageMedia(), names = [...new Set(list.map(s => s.media).filter(Boolean))];
   let sizes = {};
   try { sizes = (await (await fetch('/media-info?names=' + encodeURIComponent(names.join(',')))).json()).sizes || {}; } catch (e) { /* bridge gone: all missing */ }

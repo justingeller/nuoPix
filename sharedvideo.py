@@ -329,8 +329,8 @@ class Spout:
                 return
             except (OSError, AttributeError) as e:
                 why = " The one found couldn't be used: %s" % str(e)[:200]
-        self.note = ("Spout isn't set up for nouPix. Put SpoutLibrary.dll (the 64-bit one in the Spout SDK's binaries, MD folder, version 2.007.018) "
-                     "in the folder .noupix\\spout in your home folder, then restart nouPix.%s" % why)
+        self.note = ("Spout isn't set up for JGPix. Put SpoutLibrary.dll (the 64-bit one in the Spout SDK's binaries, MD folder, version 2.007.018) "
+                     "in the folder .noupix\\spout in your home folder, then restart JGPix.%s" % why)
 
     def run(self, alive):
         while alive():

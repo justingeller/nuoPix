@@ -8,8 +8,9 @@
 // What the window shows of it is in ui-record.js. One recording at a time (the bridge's rule too).
 
 const REC_RATES = [20, 25, 40, 50];   // whole milliseconds a frame, which .fseq needs
-const rec = { mode: '', name: '', fps: 0, frames: 0, bytes: 0, total: 0, offline: false, stopping: false, sent: false, back: null, video: null };
+const rec = { mode: '', name: '', fps: 0, frames: 0, bytes: 0, total: 0, offline: false, stopping: false, sent: false, back: null, video: null, trig: false, turn: null };
 const recOn = () => !!rec.mode;
+const TRIG_LOW = 700;   // milliseconds the trigger is 0 before it goes on
 
 // The pixel map a recording is made for: where each fixture's pixels are on the canvas, and their channels in a frame
 // (the universes that go out one after another, all 512 channels of each, or those in use with DDP). Its fingerprint
@@ -58,7 +59,7 @@ function recHash(s) {   // cyrb53: 53 bits are plenty to notice a change
 // Why nothing can be recorded now, or ''
 function recRefused() {
   if (recOn()) return 'A recording is running.';
-  if (!bridge.connected) return 'nouPix isn’t connected to its bridge (noupix.py), which writes the recordings.';
+  if (!bridge.connected) return 'JGPix isn’t connected to its bridge (noupix.py), which writes the recordings.';
   ensurePatch();
   if (!universes.some(U => U.enabled && U.used)) return 'No fixture is patched to a controller yet, so nothing goes out to record. Add a controller in the Patch tab and put your fixtures on it.';
   if (ui.outputMode !== 'content') return 'Highlight is on. Turn it off first, or it is what gets recorded.';
@@ -78,6 +79,7 @@ function recStart(mode, o) {
 function recStop(keep = true, whole = false) {
   if (!recOn() || rec.stopping) return;
   if (!rec.sent) { recEnded(); return; }   // a video still getting ready
+  trigOff(whole ? 2000 / (rec.fps || 40) : 0);   // (its last picture goes out a frame or two later)
   rec.stopping = true;
   bridgeSend({ t: 'rec', op: keep ? 'stop' : 'cancel', whole });
   updateRecUI();
@@ -85,6 +87,7 @@ function recStop(keep = true, whole = false) {
 // The recording is over, or never began: everything as it was before it
 function recEnded() {
   if (!recOn()) return;
+  trigOff();
   const back = rec.back, live = !rec.offline;
   Object.assign(rec, { mode: '', fps: 0, offline: false, stopping: false, sent: false, back: null, video: null });
   if (live) startClock();
@@ -108,8 +111,54 @@ function recFrame() {
   bridge.ws.send(b);
 }
 
+/* ---------- a trigger for another recorder ---------- */
+// An ENTTEC S-Play has no way to import a show: it records the Art-Net or sACN it hears, starting when a channel rises
+// to a threshold and stopping when it falls. So while a video or what plays live is recorded, a channel of your choice
+// (universe 31, the 32nd and last an S-Play takes, channel 1 at first) is held at a value, and is 0 before and after (the bridge sends it: Trigger in noupix.py). This computer's.
+const REC_TRIG = { on: false, proto: 'artnet', ip: '', uni: 31, ch: 1, val: 255, lead: 0 };
+function recTrig() {
+  const t = Object.assign({}, REC_TRIG, isObj(ui.recTrig) ? ui.recTrig : {}), low = t.proto === 'sacn' ? 1 : 0, n = (k, a, b) => { t[k] = clamp(Math.round(numOr(t[k], REC_TRIG[k])), a, b); };
+  if (t.proto !== 'sacn') t.proto = 'artnet';
+  n('uni', low, low ? 63999 : 32767); n('ch', 1, 512); n('val', 1, 255);
+  t.uni = Math.min(t.uni, 32767 + low);
+  t.lead = clamp(numOr(t.lead, 0), 0, 10);
+  t.ip = String(t.ip || '').trim();
+  return t;
+}
+// What the bridge needs: the universe as it counts them, and where to. With no address, where the lights' frames go:
+// the recorder hears those already.
+function trigMessage(t = recTrig()) {
+  ensurePatch();
+  const sacn = t.proto === 'sacn', ips = t.ip ? [t.ip] : [...new Set(universes.filter(U => U.enabled).map(U => U.ipb.join('.')))];
+  return { uni: t.uni - (sacn ? 1 : 0), ch: t.ch, val: t.val, sacn, ips, multicast: sacn && !t.ip && !!project.settings.sacnMulticast };
+}
+// Why it can't be sent as it is set, or ''
+function trigRefused() {
+  const t = recTrig();
+  if (t.ip && !parseIP(t.ip)) return 'The trigger’s address isn’t an IP address, like 192.168.1.50.';
+  const m = trigMessage(t), on = f => f._out && f._out.lin.some(l => { const U = l >= 0 && f._out.unis[l >> 9]; return U && U.enabled && !U.ddp && U.sacn === m.sacn && U.uni === m.uni && (l & 511) === m.ch - 1 && (m.multicast || m.ips.includes(U.ipb.join('.'))); });
+  const f = project.fixtures.find(on);
+  if (f) return `${f.name} uses the trigger’s channel. Choose a channel with no pixels on it.`;
+  if (!ui.outputOn) return 'Sending is off, so the other recorder would get no light. Switch it on in Output settings.';
+  return '';
+}
+function trigSend(op) { bridgeSend(Object.assign({ t: 'trigger', op }, trigMessage())); rec.trig = op !== 'test'; }
+function trigOff(after = 0) { if (rec.trig) { rec.trig = false; bridgeSend({ t: 'trigger', op: 'off', after }); } }
+const recWait = ms => new Promise(r => setTimeout(r, ms));
+
 /* ---------- live ---------- */
-function recordLive(o) { recStart('live', o); }
+async function recordLive(o) {
+  if (!recTrig().on) { recStart('live', o); return; }
+  const me = {};
+  Object.assign(rec, { mode: 'live', name: o.name, turn: me });
+  updateRecUI();
+  trigSend('ready');
+  await recWait(TRIG_LOW);
+  if (rec.turn !== me || !recOn()) return;
+  trigSend('on');
+  await recWait(recTrig().lead * 1000);
+  if (rec.turn === me && recOn()) recStart('live', o);
+}
 
 /* ---------- one video, start to end ---------- */
 const recVideos = () => project.sources.filter(s => s.kind === 'video');
@@ -138,8 +187,11 @@ async function recordVideo(src, o) {
     Object.assign(z, { layers: [newLayer(src.id)], scene: null, _play: null });
   }
   const [a] = videoSpan(src, el), held = el._held;
-  Object.assign(rec, { mode: 'video', name: o.name, video: null });
+  const me = {}, trig = recTrig();
+  Object.assign(rec, { mode: 'video', name: o.name, video: null, turn: me });
   updateRecUI();
+  const low = performance.now() + (trig.on ? TRIG_LOW : 0);
+  if (trig.on) trigSend('ready');
   rec.back = () => {
     if (z && project.zones.includes(z)) Object.assign(z, { layers: was.layers, scene: was.scene, _play: was.play });
     el._held = held;
@@ -153,7 +205,13 @@ async function recordVideo(src, o) {
   // its first frame is in the lights before the recording starts: the colours come a frame after the picture
   const from = frameIndex;
   while (frameIndex < from + 4) await new Promise(r => setTimeout(r, 10));
-  if (rec.mode !== 'video' || rec.stopping) return;
+  const gone = () => rec.turn !== me || rec.mode !== 'video' || rec.stopping;
+  if (gone()) return;
+  if (trig.on) {
+    await recWait(Math.max(0, low - performance.now()));
+    if (gone()) return;
+    if (trig.lead) { trigSend('on'); await recWait(trig.lead * 1000); if (gone()) return; }
+  }
   const back = rec.back, ok = new Promise(r => { rec.ready = r; });
   recStart('video', Object.assign({}, o, { frames: Math.round(seconds * o.fps) }));
   rec.back = back;
@@ -161,6 +219,7 @@ async function recordVideo(src, o) {
   rec.ready = null;
   if (!went) return;
   rec.video = { src, el };
+  if (trig.on && !trig.lead) trigSend('on');
   el._held = false;
   playVideo(src, el);
 }
