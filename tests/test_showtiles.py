@@ -60,11 +60,11 @@ try:
     # ---------- the cue list's tile
     tile = pg.locator("#dockBody .vtile[data-cl]")
     t0 = tile.inner_text()
-    check("its tile: nothing playing, cue 1 on standby", "1 · Open" in t0, t0)
+    check("its tile: as a scene's, nothing playing, cue 1 on standby", "→ 1 Open" in t0 and "Cue list 1" in t0 and E("(() => { const a = $('#dockBody .vtile[data-cl]').getBoundingClientRect(), b = $('#dockBody .scene:not(.vtile)').getBoundingClientRect(); return a.width === b.width && a.height === b.height; })()"), t0.replace(chr(10), ' | '))
     tile.click(); time.sleep(0.3)
     check("a click is GO: cue 1 plays its zones", E(f"[project.zones[0].scene, project.zones[1].scene]") == [sc(0, 0), sc(1, 0)])
     t1 = pg.locator("#dockBody .vtile[data-cl]").inner_text()
-    check("…the tile says what plays and what is on standby", "1 · Open" in t1 and "2 · Next" in t1 and pg.locator("#dockBody .vtile[data-cl].live").count() == 1, t1)
+    check("…the tile says what plays and what is on standby", "Open" in t1 and "→ 2 Next" in t1 and pg.locator("#dockBody .vtile[data-cl].live").count() == 1, t1.replace(chr(10), ' | '))
     check("…the zones it plays are the cue lists' now", E(f"[project.zones[0]._by, project.zones[1]._by, project.zones[2]._by]") == ["cues", "cues", None])
     pg.locator("#dockBody .vtile[data-cl] button[aria-label='Cue after on standby']").click(); time.sleep(0.2)
     check("› puts the cue after on standby without playing", E("cueProgress(project.cueLists[0]).standby.num") == "3" and E("project.zones[0].scene") == sc(0, 0))

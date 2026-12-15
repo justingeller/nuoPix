@@ -599,53 +599,53 @@ function showRow(k, wrap) {
     title: `Stop: what the ${name.toLowerCase()} play fades to black over ${fmtV(project.settings.fade)} s (the fade for new scenes, in Settings)`,
     html: '<svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="currentColor"/></svg>',
     onclick: e => { e.stopPropagation(); stopRow(k); } });
+  // a head as a zone's: its name, its master's percentage and slider, ■
   const label = h('span', { class: 'nm' }, name), p = h('span', { class: 'mono muted', 'data-vm-pct': k }, pct(v));
-  const head = wrap ? h('div', { class: 'zhead compact vhead' }, h('div', { class: 'zt' }, label, midiSlot(r, 'vm:' + k, 110), p, stop))
-    : h('div', { class: 'zhead vhead' }, h('div', { class: 'zt' }, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
+  const head = wrap ? h('div', { class: 'zhead compact', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, label, midiSlot(r, 'vm:' + k, 110), p, stop))
+    : h('div', { class: 'zhead', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
   const tiles = h('div', { class: 'stiles' });
   for (const o of items) tiles.append(k === 'cues' ? cueListTile(o) : timelineTile(o));
-  const row = h('div', { class: 'scenerow showrow' + (wrap ? ' wrap' : '') }, head, wrap ? tiles : hscroller(tiles, 'scenes:' + k));
-  return h('div', { class: 'zoneblock vblock', 'data-vrow': k }, row);
+  const row = h('div', { class: 'scenerow' + (wrap ? ' wrap' : '') }, head, wrap ? tiles : hscroller(tiles, 'scenes:' + k));
+  return h('div', { class: 'zoneblock', 'data-vrow': k }, row);
 }
-// A cue list's tile: the cue playing and the one on standby; a click is GO, ‹ › move the standby without playing
-function cueListTile(L) {
-  const st = cueProgress(L), live = !!st.cur && project.zones.some(z => z._by === 'cues' && cueListZones(L).has(z.id));
-  const nav = (txt, lbl, fn, off) => h('button', { class: 'gbtn vnav', type: 'button', 'aria-label': lbl, title: lbl, disabled: off, onclick: e => { e.stopPropagation(); fn(); } }, txt);
-  const i = st.standby ? L.cues.indexOf(st.standby) : L.cues.length;
-  const tile = h('div', { class: 'scene vtile' + (live ? ' live' : ''), role: 'button', tabindex: 0, 'data-cl': L.id,
-    title: `${L.name}: click for GO (the cue on standby plays). ‹ › move the standby without playing.` + (L.tile.stop ? '\nIt stops the other zones when it starts.' : '') },
-    h('div', { class: 't' }, h('span', { class: 'nm' }, L.name),
-      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + L.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, L, 'cues'); } }, '⋯')),
-    h('div', { class: 'vbody' },
-      h('div', { class: 'vline' + (st.cur ? '' : ' muted') }, h('span', { class: 'vk' }, '▶'), st.cur ? st.cur.num + ' · ' + cueTitle(st.cur) : '—'),
-      h('div', { class: 'vline vsb' + (st.standby ? '' : ' muted') }, h('span', { class: 'vk' }, '→'), st.standby ? st.standby.num + ' · ' + cueTitle(st.standby) : 'the end')),
-    h('div', { class: 's' }, nav('‹', 'Cue before on standby', () => cueBack(L), i <= 0), h('span', { class: 'fill' }),
-      L.tile.stop ? h('span', { class: 'vstop', title: 'It stops the other zones when it starts' }, '■') : null,
-      nav('›', 'Cue after on standby', () => cueSkip(L), !st.standby || !cueAfter(L, st.standby))),
-    h('i', { class: 'prog' }));
-  midiButton(tile, 'cl:' + L.id);   // a MIDI pad can be its GO
+// A tile as a scene's, its ⋯ and right-click for its menu, a MIDI pad onto it
+function showTile(o, k, cls, t, s, play) {
+  const tile = h('div', { class: 'scene vtile' + cls, role: 'button', tabindex: 0, [k === 'cues' ? 'data-cl' : 'data-tlp']: o.id },
+    h('div', { class: 't' }, ...t,
+      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + o.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, o, k); } }, '⋯')),
+    h('div', { class: 's' }, ...s), h('i', { class: 'prog' }));
+  midiButton(tile, (k === 'cues' ? 'cl:' : 'tlp:') + o.id);
   tile.querySelector('.t').insertBefore(tile.querySelector(':scope > .ftag'), tile.querySelector('.t > .x'));
-  tile.addEventListener('click', () => cueTileGo(L));
-  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); cueTileGo(L); } });
-  onRightClick(tile, e => showTileMenu(at(e), L, 'cues'));
+  tile.addEventListener('click', play);
+  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); play(); } });
+  onRightClick(tile, e => showTileMenu(at(e), o, k));
   return tile;
 }
-// A timeline's tile: a click plays it from the start (looping if it loops, else once)
+// A cue list's tile: the cue playing on top (its number as a scene's key), the one on standby under it; a click is GO,
+// ‹ › move the standby without playing
+function cueListTile(L) {
+  const st = cueProgress(L), live = !!st.cur && project.zones.some(z => z._by === 'cues' && cueListZones(L).has(z.id));
+  const i = st.standby ? L.cues.indexOf(st.standby) : L.cues.length;
+  const nav = (txt, lbl, fn, off) => h('button', { class: 'vnav', type: 'button', 'aria-label': lbl, title: lbl, disabled: off, onclick: e => { e.stopPropagation(); fn(); } }, txt);
+  const tile = showTile(L, 'cues', live ? ' live' : '',
+    [st.cur ? h('span', { class: 'k' }, st.cur.num) : null, h('span', { class: 'nm' }, st.cur ? cueTitle(st.cur) : L.name)],
+    [nav('‹', 'Cue before on standby', () => cueBack(L), i <= 0),
+      h('span', { class: 'vsb' }, st.standby ? '→ ' + st.standby.num + ' ' + cueTitle(st.standby) : '→ end'),
+      nav('›', 'Cue after on standby', () => cueSkip(L), !st.standby || !cueAfter(L, st.standby))],
+    () => cueTileGo(L));
+  tile.title = `${L.name}` + (st.cur ? `\nPlaying: ${st.cur.num} · ${cueTitle(st.cur)}` : '') + `\nStandby: ${st.standby ? st.standby.num + ' · ' + cueTitle(st.standby) : 'the end'}` +
+    `\nClick for GO. ‹ › move the standby without playing.` + (L.tile.stop ? '\nIt stops the other zones when it starts.' : '');
+  return tile;
+}
+// A timeline's tile: its name, where it is and how long it is; a click plays it from the start (looping if it loops)
+const tShort = t => { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 function timelineTile(T) {
   const live = tl.id === T.id && tl.playing, loops = T.loop.mode !== 'off';
-  const tile = h('div', { class: 'scene vtile' + (live ? ' live' : ''), role: 'button', tabindex: 0, 'data-tlp': T.id,
-    title: `${T.name}: click to play it from the start${loops ? ' (it loops)' : ' (once)'}.` + (T.tile.stop ? '\nIt stops the other zones when it starts.' : '') },
-    h('div', { class: 't' }, h('span', { class: 'nm' }, T.name),
-      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + T.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, T, 'tl'); } }, '⋯')),
-    h('div', { class: 'vbody' }, h('div', { class: 'vline' }, h('span', { class: 'vk', html: lineIcon(live ? 'pause' : 'play') }), h('span', { class: 'vtime mono' }, fmtTime(tl.id === T.id ? tlPos() : 0) + ' / ' + fmtTime(T.length)))),
-    h('div', { class: 's' }, h('span', { class: 'vloop', title: loops ? 'It loops' : 'It plays once', html: lineIcon(loops ? (T.loop.mode === 'region' ? 'region' : 'loop') : 'once') }), h('span', { class: 'fill' }),
-      T.tile.stop ? h('span', { class: 'vstop', title: 'It stops the other zones when it starts' }, '■') : null),
-    h('i', { class: 'prog' }));
-  midiButton(tile, 'tlp:' + T.id);
-  tile.querySelector('.t').insertBefore(tile.querySelector(':scope > .ftag'), tile.querySelector('.t > .x'));
-  tile.addEventListener('click', () => tlTilePlay(T));
-  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); tlTilePlay(T); } });
-  onRightClick(tile, e => showTileMenu(at(e), T, 'tl'));
+  const tile = showTile(T, 'tl', live ? ' live' : '', [h('span', { class: 'nm' }, T.name)],
+    [h('span', { class: 'vloop', html: lineIcon(loops ? (T.loop.mode === 'region' ? 'region' : 'loop') : 'once') }),
+      h('span', { class: 'vtime' }, tShort(tl.id === T.id ? tlPos() : 0) + ' / ' + tShort(T.length))],
+    () => tlTilePlay(T));
+  tile.title = `${T.name}\nClick to play it from the start${loops ? ' (it loops)' : ' (once)'}.` + (T.tile.stop ? '\nIt stops the other zones when it starts.' : '');
   return tile;
 }
 function showTileMenu(anchor, o, k) {
@@ -730,9 +730,9 @@ function drawSceneProgress() {
     if (el.dataset.cl) { const L = cueListOf(el.dataset.cl), st = L && cueProgress(L); if (st && st.cur && st.k < 1) w = (st.k * 100).toFixed(1) + '%'; }
     else {
       const T = tlOf(el.dataset.tlp);
-      if (T && tl.id === T.id) { const p = tlPos(); w = (clamp(p / T.length, 0, 1) * 100).toFixed(1) + '%'; t = fmtTime(p); }
+      if (T && tl.id === T.id) { const p = tlPos(); w = (clamp(p / T.length, 0, 1) * 100).toFixed(1) + '%'; t = tShort(p); }
       const tm = el.querySelector('.vtime');
-      if (tm && T) { const s = (t || fmtTime(0)) + ' / ' + fmtTime(T.length); if (tm.textContent !== s) tm.textContent = s; }
+      if (tm && T) { const s = (t || tShort(0)) + ' / ' + tShort(T.length); if (tm.textContent !== s) tm.textContent = s; }
     }
     const pr = el.querySelector(':scope > .prog');
     if (pr && pr.style.width !== w) pr.style.width = w;
