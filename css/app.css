@@ -148,7 +148,8 @@ input, select, textarea { font-weight: 400; }
 .panelhost .scenepanel.ss-s .scenerow.wrap .stiles, .panelhost .scenepanel.ss-s .scenerow.xfcol .stiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .panelhost .scenepanel.ss-l .scenerow.wrap .stiles, .panelhost .scenepanel.ss-l .scenerow.xfcol .stiles { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
 /* a zone's stop: a small white square on its own, no box around it, turning red when pointed at */
-.btn.zstop, .btn.zstop:hover, .btn.zstop:active { flex: none; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border: 0; background: none; box-shadow: none;
+/* (.icon too: the same size pointed at or not, over .btn.icon and .btn.sm, which come later) */
+.btn.icon.zstop, .btn.icon.zstop:hover, .btn.icon.zstop:active { flex: none; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border: 0; background: none; box-shadow: none;
   color: var(--text); transition: color .15s ease; }
 .btn.zstop svg { width: 9px; height: 9px; }
 .btn.zstop:hover:not(:disabled) { color: var(--accent); }

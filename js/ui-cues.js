@@ -229,7 +229,7 @@ function cueMenu(anchor, L, c) {
 }
 // In Scenes: a cue list or a timeline as a tile in the Scenes panel (its own row there, Cue lists or Timelines)
 function sceneTileBtn(o, what) {
-  return gbtn({ icon: o.tile ? 'ok' : 'plus', text: o.tile ? 'In Scenes' : 'Add to Scenes', on: !!o.tile, label: o.tile ? 'In Scenes' : 'Add to Scenes',
+  return gbtn({ icon: o.tile ? 'ok' : 'plus', text: o.tile ? 'In Scenes' : 'To Scenes', on: !!o.tile, label: o.tile ? 'In Scenes' : 'Add to Scenes',
     title: o.tile ? `In the Scenes panel: a tile there plays this ${what}. Click to take it out.` : `Add a tile to the Scenes panel that plays this ${what}, beside the zones' scenes`,
     onclick: () => { setTile(o, !o.tile); refreshCues(); refreshTimeline(); toast(o.tile ? `${o.name} is in the Scenes panel now.` : `${o.name} taken out of the Scenes panel.`); } });
 }
