@@ -601,8 +601,14 @@ function showRow(k, wrap) {
     onclick: e => { e.stopPropagation(); stopRow(k); } });
   // a head as a zone's: its name, its master's percentage and slider, ■
   const label = h('span', { class: 'nm' }, name), p = h('span', { class: 'mono muted', 'data-vm-pct': k }, pct(v));
-  const head = wrap ? h('div', { class: 'zhead compact', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, label, midiSlot(r, 'vm:' + k, 110), p, stop))
-    : h('div', { class: 'zhead', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
+  // its mark where a zone has its colour: cues in a list with GO's triangle, or clips on tracks under a playhead
+  const mark = h('span', { class: 'vmark', 'aria-hidden': 'true', html: k === 'cues'
+    ? '<svg viewBox="0 0 12 12"><path d="M1 4.6L3.6 6L1 7.4z" fill="currentColor"/><path d="M1 1.8h10M5.4 6h5.6M1 10.2h10"/></svg>'
+    : '<svg viewBox="0 0 12 12"><path d="M1 3.6h5M4.5 8.4h6.5" stroke-width="2.4"/><path d="M8 .8v10.4"/></svg>' });
+  // (the room of a zone's playlist button and + Store kept, so the sliders and percentages line up with the zones')
+  const room = html => h('span', { class: 'gbtn ' + html[0], 'aria-hidden': 'true', style: { visibility: 'hidden' }, html: html[1] });
+  const head = wrap ? h('div', { class: 'zhead compact', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, mark, label, midiSlot(r, 'vm:' + k, 110), p, room(['plbtn', ICONS.playlist]), stop, room(['zstore', '+ Store'])))
+    : h('div', { class: 'zhead', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, mark, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
   const tiles = h('div', { class: 'stiles' });
   for (const o of items) tiles.append(k === 'cues' ? cueListTile(o) : timelineTile(o));
   const row = h('div', { class: 'scenerow' + (wrap ? ' wrap' : '') }, head, wrap ? tiles : hscroller(tiles, 'scenes:' + k));
