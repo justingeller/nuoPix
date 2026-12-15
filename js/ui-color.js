@@ -296,8 +296,10 @@ function openColorPicker(anchor, o) {
           style: { background: c.hex }, onclick: () => pickPal(c), oncontextmenu: e => palMenu(e, c) })),
           h('button', { class: 'cpchip cpadd', type: 'button', title: `Add the colour above to ${P.name}`, 'aria-label': `Add the colour above to ${P.name}`, onclick: () => open(P.id) }, '+')),
         saving && saving.pal === P.id ? saveForm(pals) : null))
-        : [h('p', { class: 'cpnone' }, 'None yet: + New palette starts one with the colour above, or ', h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'add a ready-made palette'), '.')]),
-      saving && !saving.pal ? saveForm(pals) : h('button', { class: 'cplink cpnew', type: 'button', title: 'A new palette, starting with the colour above', onclick: () => open('') }, '+ New palette')].filter(Boolean));
+        : []),
+      saving && !saving.pal ? saveForm(pals) : h('div', { class: 'cpnews' },
+        h('button', { class: 'cplink cpnew', type: 'button', title: 'A new palette, starting with the colour above', onclick: () => open('') }, '+ New palette'),
+        h('button', { class: 'cplink cpnew', type: 'button', title: 'A ready-made palette: moods, or colour theory round a hue', onclick: () => openPalettes(null, true) }, '+ Preset palette'))].filter(Boolean));
     const f = was && palBox.querySelector('.cpsave input.' + was[0].split(' ')[0]);
     if (f) { f.focus(); f.setSelectionRange(was[1], was[1]); }
   }
@@ -399,8 +401,8 @@ function ruleColors(rule, hue) {
   });
 }
 // The palettes' window: each palette with its colours (the colour, its name, where it is used), and palettes added
-// from the moods, from colour theory, or empty. focus: a palette colour to show first.
-function openPalettes(focus) {
+// from the moods, from colour theory, or empty. focus: a palette colour to show first; adding: opened at Add a palette.
+function openPalettes(focus, adding) {
   closeColorPicker();
   const D = uiDocNow();
   const st = { add: 'moods', rule: 'triadic', hue: 0 };
@@ -451,6 +453,8 @@ function openPalettes(focus) {
       adder);
     const f = focus && body.querySelector('.palc.focus');
     if (f) { f.scrollIntoView({ block: 'center' }); focus = null; }
+    // (opened to add one: at its ready-made palettes)
+    if (adding) { adding = false; body.querySelector('.paladd').scrollIntoView({ block: 'start' }); }
   }
   const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
     h('div', { class: 'modal wide palwin', role: 'dialog', 'aria-label': 'Colour palettes' },

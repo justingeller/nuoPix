@@ -47,7 +47,11 @@ try:
     check("…and, clicked, tells it in a window", pg.locator(".modal", has_text="Colour palettes").count() == 1)
     pg.keyboard.press("Escape"); time.sleep(0.2)
     if pop.count() == 0: sw().click(); time.sleep(0.3)
-    check("none yet: a line offers saving a colour or a ready-made palette", "None yet" in pop.inner_text())
+    check("none yet: + New palette and + Preset palette, nothing else", pop.locator(".cpnews .cplink").all_inner_texts() == ["+ NEW PALETTE", "+ PRESET PALETTE"] and "None yet" not in pop.inner_text(), pop.locator(".cpnews .cplink").all_inner_texts())
+    pop.locator(".cplink", has_text="+ Preset palette").click(); time.sleep(0.3)
+    check("+ Preset palette opens the palettes' window at Add a palette", pg.locator(".modal.palwin .palmood").count() > 5)
+    pg.locator(".modal.palwin footer button", has_text="Done").click(); time.sleep(0.3)
+    sw().click(); time.sleep(0.3)
 
     # ---------- + New palette: its name and its first colour in one go, this control linked to it
     hx = pop.locator("input[aria-label='Hex colour']"); hx.fill("#FF6000"); hx.press("Enter"); time.sleep(0.2)

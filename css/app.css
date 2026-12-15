@@ -1804,7 +1804,8 @@ body.panelwin > .dockbody { flex: 1; min-height: 0; overflow: hidden; }
 .cpalhd { display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
 .cpalhd .fill { flex: 1; }
 .cpalhd > span:first-child, .cplink { white-space: nowrap; }
-.cplink.cpnew { justify-self: start; padding: 2px 0; }
+.cpnews { display: flex; gap: 14px; }
+.cplink.cpnew { padding: 2px 0; }
 .cpchip.cpadd { background: none; color: var(--text2); font: 400 15px/1 var(--ui); box-shadow: inset 0 0 0 1px var(--line3); }
 .cpchip.cpadd:hover { color: var(--accent); }
 .cpstitle { font-size: 11.5px; color: var(--text2); }
@@ -1814,8 +1815,6 @@ body.panelwin > .dockbody { flex: 1; min-height: 0; overflow: hidden; }
 .cppal { display: grid; gap: 3px; }
 .cppn { font-size: 11px; color: var(--text2); }
 .cppal .cpchip.on { box-shadow: 0 0 0 2px var(--sel); }
-.cpnone { margin: 0; font-size: 11.5px; color: var(--muted); }
-.cpnone .cplink { text-transform: none; letter-spacing: 0; font: 400 11.5px var(--ui); text-decoration: underline; text-underline-offset: 2px; }
 .cpsave { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line2); background: var(--bg1); }
 .cpsrow { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px; align-items: center; }
 .cpsl { font-size: 11px; color: var(--muted); }
