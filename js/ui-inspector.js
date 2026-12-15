@@ -525,7 +525,7 @@ function renderContentTab(body) {
           if (via()) setOwnCtl(L, src.id, inp.NAME, true);
           set(c);
         };
-        const cr = colorRow(label, get, put, () => commit(), `${L.id}:${src.id}:${inp.NAME}`);
+        const cr = colorRow(label, get, put, () => commit(), `${L.id}:${src.id}:${inp.NAME}`, palLinker(L, src.id, inp.NAME));
         const sw = cr.querySelector('.cswatch');
         binders.push(() => sw._show(get()));
         ctl.push(cr);

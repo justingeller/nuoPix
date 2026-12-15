@@ -673,8 +673,13 @@ function deleteCue(L, c) {
 
 /* ---------- scenes ---------- */
 // Each zone has its own scenes. A scene is a copy of the zone's layers; recalling it crossfades that zone to it.
-const lookOf = layers => JSON.stringify(layers.map(L => [L.src, L.on, L.opacity, L.blend, L.params[L.src] || {}, (L.own && L.own[L.src]) || []]));
-const snapshotLayers = z => cloneLayers(z.layers).map(L => Object.assign(L, { params: L.src && L.params[L.src] ? { [L.src]: L.params[L.src] } : {} }));
+const lookOf = layers => JSON.stringify(layers.map(L => [L.src, L.on, L.opacity, L.blend, L.params[L.src] || {}, (L.own && L.own[L.src]) || [], (L.pal && L.pal[L.src]) || {}]));
+// (a layer's values and palette links for the source it plays, not those of sources it played before)
+const snapshotLayers = z => cloneLayers(z.layers).map(L => {
+  Object.assign(L, { params: L.src && L.params[L.src] ? { [L.src]: L.params[L.src] } : {} });
+  if (L.pal) { if (L.src && L.pal[L.src]) L.pal = { [L.src]: L.pal[L.src] }; else delete L.pal; }
+  return L;
+});
 // A scene picked by hand: the zone fades to it over the scene's own fade, and its playlist pauses
 function goScene(z, sc, cut = false) {
   if (REMOTE_CLIENT) remoteOp({ op: 'scene', zone: z.id, scene: sc.id, cut });   // the main computer fades its output too
@@ -1195,4 +1200,49 @@ function addressInSequence(ids, from) {
     lin = Math.floor(lin / 512) * 512 + pixelRun(lin % 512, f._n || pixelCount(f), w, false);
   }
   markPatch(); commit(); renderRight();
+}
+
+/* ---------- colour palettes ---------- */
+// The show's colours by name (project.palettes; model.js). A palette added from a template is the project's own copy.
+function addPalette(name, colors) {
+  const P = { id: uid(), name: name || 'Palette ' + ((project.palettes || []).length + 1), colors: (colors || []).map(([n, hex]) => ({ id: uid(), name: n, hex: hex.toUpperCase() })) };
+  (project.palettes = project.palettes || []).push(P);
+  commit({ lists: false });
+  return P;
+}
+function addPaletteColor(P, name, hex) {
+  const c = { id: uid(), name: name || 'Colour ' + (P.colors.length + 1), hex: hex.toUpperCase() };
+  P.colors.push(c);
+  commit({ lists: false });
+  return c;
+}
+// A palette colour changed: every control linked to it takes it at once. live: while dragging (commitSoft), so the
+// drag is one step of undo when it ends.
+function setPaletteColor(id, hex, live = false) {
+  const hit = palColor(id);
+  if (!hit || hit.c.hex === hex.toUpperCase()) return;
+  hit.c.hex = hex.toUpperCase();
+  paletteRepaint(id);
+  if (live) commitSoft(); else commit({ lists: false });
+}
+function renamePalette(P, name) { if (name && name.trim()) { P.name = name.trim().slice(0, 60); commit({ lists: false }); } }
+function renamePaletteColor(c, name) { if (name && name.trim()) { c.name = name.trim().slice(0, 60); commit({ lists: false }); } }
+// Removed: what linked to it keeps its colour, linked to nothing
+function removePaletteColor(id) {
+  const hit = palColor(id);
+  if (!hit) return;
+  paletteForget(id);
+  hit.P.colors = hit.P.colors.filter(c => c.id !== id);
+  commit({ lists: false });
+}
+function removePalette(P) {
+  for (const c of P.colors) paletteForget(c.id);
+  project.palettes = project.palettes.filter(x => x !== P);
+  commit({ lists: false });
+}
+function movePalette(P, by) {
+  const a = project.palettes, i = a.indexOf(P), j = i + by;
+  if (i < 0 || j < 0 || j >= a.length) return;
+  a.splice(i, 1); a.splice(j, 0, P);
+  commit({ lists: false });
 }

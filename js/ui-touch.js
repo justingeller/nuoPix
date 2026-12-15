@@ -111,7 +111,7 @@ function paintSection(z, L, src) {
   return sec('Paint',
     h('p', { class: 'note' }, 'Paint with light from a phone (Interact on the Remote page), or here. The painting is not saved with the project.'),
     ...backgroundRows(() => paintParams(L, src).background, c => { store().background = c.slice(0, 4); }, () => commit(), `${L.id}:${src.id}:bg`,
-      'Under the strokes, where nothing is painted. See-through at first, so the layers below show there.'),
+      'Under the strokes, where nothing is painted. See-through at first, so the layers below show there.', palLinker(L, src.id, 'background')),
     h('div', { class: 'actions' },
       h('button', { class: 'btn', type: 'button', title: 'A pad to paint on with the mouse, or fingers on a touch screen', onclick: () => openTouchPad(z) }, 'Interact'),
       h('button', { class: 'btn', type: 'button', onclick: () => { if (REMOTE_CLIENT) remoteOp({ op: 'paint', zone: z.id, clear: 1 }); else { paintInput(z.id, { clear: 1 }, 'tab'); toast(`${z.name}: painting cleared.`); } } }, 'Clear')));

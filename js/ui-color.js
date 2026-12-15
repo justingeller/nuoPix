@@ -1,6 +1,7 @@
 // nouPix · js/ui-color.js
 // The colour picker for the colour controls of shaders: a swatch in the panel opens a picker with a colour wheel and
-// intensity, RGB and HSV sliders, a hex box, lighting presets and recent colours.
+// intensity, RGB and HSV sliders, a hex box, lighting presets, the project's colour palettes and recent colours; the
+// window that keeps the palettes (openPalettes).
 
 /* ---------- colour math (0–1, hue in degrees) ---------- */
 function hsvToRgb(h, s, v) {
@@ -36,27 +37,39 @@ function alphaFill(c) {
   return a >= 1 ? `rgb(${rgb})` : `linear-gradient(rgba(${rgb},${a}), rgba(${rgb},${a})), ${CHECKER}`;
 }
 // get() gives the colour [r, g, b, a], set(c) changes it live, done() makes it one undo step; key names the control,
-// so the picker can find its swatch again when the panel is drawn anew
-function colorRow(label, get, set, done, key) {
-  const fill = h('i'), hex = h('span', { class: 'mono' });
-  const b = h('button', { class: 'cswatch', type: 'button', 'data-cp': key, 'aria-label': label + ': choose a colour', 'aria-haspopup': 'dialog' }, fill, hex);
-  const show = c => { const a = c[3] ?? 1; fill.style.background = alphaFill(c); hex.textContent = toHex(c) + (a < 1 ? ` ${Math.round(a * 100)}%` : ''); };
+// so the picker can find its swatch again when the panel is drawn anew. link, for a control that can follow a palette
+// colour: { get() its palette colour's id or null, set(id or null) }; linked, the swatch shows that colour's name.
+function colorRow(label, get, set, done, key, link) {
+  const fill = h('i'), hex = h('span', { class: 'mono' }), name = h('span', { class: 'cpname' });
+  const b = h('button', { class: 'cswatch', type: 'button', 'data-cp': key, 'aria-label': label + ': choose a colour', 'aria-haspopup': 'dialog' }, fill, name, hex);
+  const show = c => {
+    const a = c[3] ?? 1, hit = link && link.get() && palColor(link.get());
+    fill.style.background = alphaFill(c);
+    hex.textContent = hit ? (a < 1 ? `${Math.round(a * 100)}%` : '') : toHex(c) + (a < 1 ? ` ${Math.round(a * 100)}%` : '');
+    name.innerHTML = hit ? lineIcon('link') : '';
+    if (hit) name.append(hit.c.name);
+    b.classList.toggle('linked', !!hit);
+    b.title = hit ? `${hit.c.name}, from the palette ${hit.P.name}` : '';
+  };
   show(get());
   b._show = show;
-  b.addEventListener('click', () => (colorPop && colorPop.key === key ? closeColorPicker() : openColorPicker(b, { label, get, set, done, key })));
+  b.addEventListener('click', () => (colorPop && colorPop.key === key ? closeColorPicker() : openColorPicker(b, { label, get, set, done, key, link })));
   return row(label, b);
 }
 
 // A background's colour and under it its alpha as a slider of its own, for content drawn over other layers (Fixture
 // Colors, the Fixture Chase, Paint): at 0% the layers below show through wherever it lights nothing, so layers stack
-function backgroundRows(get, set, done, key, tip) {
+function backgroundRows(get, set, done, key, tip, link) {
   const o = { a: clamp(numOr(get()[3], 1), 0, 1) };
   const swatch = () => document.querySelector(`.cswatch[data-cp="${CSS.escape(key)}"]`);
-  const color = tipRow(colorRow('Background', get, c => { set(c); o.a = clamp(numOr(c[3], 1), 0, 1); }, () => { done(); renderRight(); }, key), tip);
+  const color = tipRow(colorRow('Background', get, c => { set(c); o.a = clamp(numOr(c[3], 1), 0, 1); }, () => { done(); renderRight(); }, key, link), tip);
   const alpha = tipRow(sliderRow('Background alpha', o, 'a', { fmt: pct, onInput: v => { const c = get().slice(0, 3).concat(v); set(c); const sw = swatch(); if (sw && sw._show) sw._show(c); }, onCommit: done }),
     'How much the background hides the layers below where nothing is lit: 0% none (they show through), 100% all.');
   return [color, alpha];
 }
+
+// A layer's colour control as one that can follow a palette colour (colorRow's link)
+const palLinker = (L, src, key) => ({ get: () => palLink(L, src, key), set: id => setPalLink(L, src, key, id) });
 
 /* ---------- the picker ---------- */
 let colorPop = null;
@@ -81,8 +94,9 @@ function drawWheelImage(px) {
 
 function openColorPicker(anchor, o) {
   closeColorPicker();
-  const before = o.get().slice();
+  const before = o.get().slice(), beforeLink = o.link ? o.link.get() : null;
   let alpha = before[3] ?? 1;
+  let keep = false;   // a change that keeps the palette link: a palette colour picked, the alpha moved
   // a colour fully see-through (none yet, as Fixture Colors' fixtures start): picking one makes it solid, unless its
   // Alpha is moved first
   let solid = alpha <= 0;
@@ -91,6 +105,7 @@ function openColorPicker(anchor, o) {
 
   // A change from anywhere: keep both RGB and HSV (hue stays put on greys and black), show it, send it to the layer
   const apply = () => {
+    if (o.link && !keep && o.link.get()) o.link.set(null);   // a colour of its own: no longer the palette's
     o.set([...rgb, alpha]);
     const sw = anchor.isConnected ? anchor : document.querySelector(`.cswatch[data-cp="${CSS.escape(o.key)}"]`);
     if (sw && sw._show) sw._show([...rgb, alpha]);
@@ -99,7 +114,7 @@ function openColorPicker(anchor, o) {
   const lift = () => { if (solid) { solid = false; alpha = 1; } };
   const fromRGB = c => { lift(); rgb = c.map(x => clamp(x, 0, 1)); const n = rgbToHsv(...rgb); hsv = [n[1] ? n[0] : hsv[0], n[2] ? n[1] : hsv[1], n[2]]; apply(); };
   const fromHSV = c => { lift(); hsv = [((c[0] % 360) + 360) % 360, clamp(c[1], 0, 1), clamp(c[2], 0, 1)]; rgb = hsvToRgb(...hsv); apply(); };
-  const done = () => { o.done(); rememberColor(toHex(rgb)); showRecent(); };
+  const done = () => { o.done(); rememberColor(toHex(rgb)); showRecent(); showPalettes(); };
 
   // a slider with its range painted in, and a number box; scale turns 0–1 into what is shown (0–255, %, °, K)
   const gslider = (label, min, max, step, get, put, track, unit = '') => {
@@ -120,7 +135,11 @@ function openColorPicker(anchor, o) {
   const grad = (n, f) => 'linear-gradient(to right,' + Array.from({ length: n }, (_, i) => css(f(i / (n - 1)))).join(',') + ')';
 
   // ---- the parts
-  const was = h('button', { class: 'cpwas', type: 'button', title: 'Before: click to go back to it', 'aria-label': 'Back to the colour before', onclick: () => { alpha = before[3] ?? 1; solid = false; fromRGB(before.slice(0, 3)); done(); } });
+  const was = h('button', { class: 'cpwas', type: 'button', title: 'Before: click to go back to it', 'aria-label': 'Back to the colour before', onclick: () => {
+    alpha = before[3] ?? 1; solid = false; fromRGB(before.slice(0, 3));
+    if (o.link) o.link.set(beforeLink);
+    done();
+  } });
   const now = h('div', { class: 'cpnow' });
   const hexIn = h('input', { type: 'text', class: 'mono', 'aria-label': 'Hex colour', spellcheck: false, maxlength: 7 });
   hexIn.addEventListener('change', () => { const c = fromHex(hexIn.value); if (c) { fromRGB(c); done(); } else hexIn.value = toHex(rgb); });
@@ -146,7 +165,7 @@ function openColorPicker(anchor, o) {
 
   // Alpha: how much of the layers below shows through where this colour is (0% all of them, 100% none), its track the
   // colour over a checkerboard
-  const alphaRow = gslider('Alpha', 0, 100, 1, () => alpha * 100, v => { solid = false; alpha = v / 100; apply(); },
+  const alphaRow = gslider('Alpha', 0, 100, 1, () => alpha * 100, v => { solid = false; alpha = v / 100; keep = true; apply(); keep = false; },
     () => `linear-gradient(to right, rgba(${rgb.map(x => Math.round(x * 255)).join(',')},0), ${css(rgb)}), ${CHECKER}`, '%');
   const intensity = () => gslider('Intensity', 0, 100, 1, () => hsv[2] * 100, v => fromHSV([hsv[0], hsv[1], v / 100]), () => grad(2, t => hsvToRgb(hsv[0], hsv[1], t)), '%');
   const parts = {
@@ -162,6 +181,55 @@ function openColorPicker(anchor, o) {
   const showMode = () => { body.replaceChildren(...parts[ui.colorMode]); refresh(); };
 
   const chip = (name, hex) => h('button', { class: 'cpchip', type: 'button', title: name, 'aria-label': name, style: { background: hex }, onclick: () => { fromRGB(fromHex(hex)); done(); } });
+  // The project's colour palettes: a colour picked here links this control to it (where it can follow one), so it
+  // changes whenever that palette colour does; right-click one for more. Save adds the colour above to a palette.
+  const palBox = h('div', { class: 'cppals' });
+  const pickPal = c => {
+    lift(); keep = true; fromRGB(fromHex(c.hex)); keep = false;
+    if (o.link) o.link.set(c.id);
+    done();
+    const sw = anchor.isConnected ? anchor : null;
+    if (sw && sw._show) sw._show(o.get());
+  };
+  const palMenu = (e, c) => {
+    e.preventDefault();
+    menu({ x: e.clientX, y: e.clientY }, [
+      { head: c.name },
+      ['Make it the colour above', () => { setPaletteColor(c.id, toHex(rgb)); showPalettes(); renderRight(); }, { title: 'Everything using it changes too' }],
+      ['Edit palettes…', () => openPalettes(c.id)],
+      '-',
+      ['Remove from the palette', () => { removePaletteColor(c.id); showPalettes(); renderRight(); }, { danger: true }]]);
+  };
+  let saving = false;
+  function showPalettes() {
+    const pals = project.palettes || [], on = o.link ? o.link.get() : null;
+    const save = saving ? (() => {
+      const nm = h('input', { type: 'text', value: colorName(rgb), 'aria-label': 'Name of the colour', maxlength: 60 });
+      const to = selectEl([...pals.map(P => [P.id, P.name]), ['', 'New palette']], pals.length ? pals[pals.length - 1].id : '', () => {}, { aria: 'Palette' });
+      const ok = () => {
+        const P = pals.find(x => x.id === to.value) || addPalette('My colours');
+        const c = addPaletteColor(P, nm.value.trim() || colorName(rgb), toHex(rgb));
+        saving = false;
+        if (o.link) { o.link.set(c.id); o.done(); const sw = anchor.isConnected ? anchor : null; if (sw && sw._show) sw._show(o.get()); }
+        showPalettes();
+      };
+      nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } if (e.key === 'Escape') { e.stopPropagation(); saving = false; showPalettes(); } });
+      setTimeout(() => { nm.focus(); nm.select(); }, 0);
+      return h('div', { class: 'cpsave' }, nm, to, h('button', { class: 'btn sm primary', type: 'button', onclick: ok }, 'Save'));
+    })() : null;
+    palBox.replaceChildren(...[
+      h('div', { class: 'cplbl cpalhd' }, h('span', null, 'Colour palettes'),
+        h('button', { class: 'pinfo', type: 'button', 'aria-label': 'What a colour palette is', 'data-tip': 'Colour palettes|' + PALETTE_INFO, onclick: () => noteBox('Colour palettes', ...PALETTE_HELP) }, 'i'),
+        h('span', { class: 'fill' }),
+        h('button', { class: 'cplink', type: 'button', title: 'Save the colour above in a palette', onclick: () => { saving = !saving; showPalettes(); } }, '+ Save'),
+        h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'Edit…')),
+      save,
+      ...(pals.some(P => P.colors.length) ? pals.filter(P => P.colors.length).map(P => h('div', { class: 'cppal' },
+        h('span', { class: 'cppn' }, P.name),
+        h('div', { class: 'cpchips' }, P.colors.map(c => h('button', { class: 'cpchip' + (c.id === on ? ' on' : ''), type: 'button', title: `${c.name} · ${P.name}`, 'aria-label': `${c.name}, palette ${P.name}`,
+          style: { background: c.hex }, onclick: () => pickPal(c), oncontextmenu: e => palMenu(e, c) })))))
+        : [h('p', { class: 'cpnone' }, 'None yet: save the colour above, or ', h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'add a ready-made palette'), '.')])].filter(Boolean));
+  }
   const recentBox = h('div', { class: 'cpchips grid' });
   const showRecent = () => { const r = recentColors(); recentBox.replaceChildren(...(r.length ? r.map(x => chip(x, x)) : [h('span', { class: 'muted', style: { gridColumn: '1 / -1' } }, 'Colours you pick show here.')])); };
 
@@ -179,18 +247,21 @@ function openColorPicker(anchor, o) {
     h('div', { class: 'cptop' }, h('div', { class: 'cpcmp' }, was, now), hexIn),
     tabs, body, alphaRow,
     h('div', { class: 'cplbl' }, 'Presets'), h('div', { class: 'cpchips grid' }, LIGHT_COLORS.map(([n, x]) => chip(n, x))),
+    palBox,
     h('div', { class: 'cplbl' }, 'Recent'), recentBox);
   const D = anchor.ownerDocument || document, W = D.defaultView || window;   // (the Cue list's or Timeline's own window too)
   D.body.append(pop);
-  showMode(); showRecent();
+  showMode(); showRecent(); showPalettes();
 
   // beside the swatch: below it, or above when there is no room, always inside the window
   const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight;
   pop.style.left = clamp(r.right - w, 8, innerWidth - w - 8) + 'px';
-  pop.style.top = (r.bottom + 6 + ht < innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - ht - 6)) + 'px';
+  pop.style.top = clamp(r.bottom + 6 + ht < innerHeight - 8 ? r.bottom + 6 : r.top - ht - 6, 8, Math.max(8, innerHeight - ht - 8)) + 'px';
 
-  const off = e => { if (!pop.contains(e.target) && !e.target.closest('.cswatch')) closeColorPicker(); };
-  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); closeColorPicker(); } };
+  // (a window opened over it, as its (i) does, has the keys and clicks to itself: the picker stays under it)
+  const over = () => [...D.querySelectorAll('.modal-bg')].some(m => pop.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const off = e => { if (!pop.contains(e.target) && !e.target.closest('.cswatch, .menu') && !over()) closeColorPicker(); };   // (a palette colour's menu is the picker's)
+  const esc = e => { if (e.key === 'Escape' && !over()) { e.stopPropagation(); closeColorPicker(); } };
   // Listening at once (not after a timeout) is safe: the click that opened it is past its pointerdown. A timeout could
   // let a quick click elsewhere on a busy page go by before it is listened for, and the picker would stay open.
   D.addEventListener('pointerdown', off, true); W.addEventListener('keydown', esc, true);
@@ -210,4 +281,110 @@ function openColorPicker(anchor, o) {
     pop.remove(); anchor.classList.remove('open');
     D.removeEventListener('pointerdown', off, true); W.removeEventListener('keydown', esc, true);
   } };
+}
+
+/* ---------- colour palettes ---------- */
+const PALETTE_INFO = 'Colours of this show, by name. Pick one and this colour follows it: change it in its palette and every content using it changes too. Macros still shift it as they play.';
+const PALETTE_HELP = ['A colour picked from a palette stays linked to it. Change that palette colour (right-click it, or Edit…) and every effect, background and fixture colour using it changes with it, in the scenes too.',
+  'The Color 1 and 2 macros, MIDI and the patch bay still shift the colour on top while they play; the palette colour stays underneath, as you chose it.',
+  'Pick any other colour and that control is your own again.'];
+// The name a lighting person would give a colour: white or grey for the pale ones, else the nearest of the presets
+function colorName(rgb) {
+  const [hh, s, v] = rgbToHsv(...rgb);
+  if (v < 0.05) return 'Off';
+  if (s < 0.18) return v > 0.8 ? 'White' : 'Grey';
+  let best = 'Red', d = 999;
+  for (const [n, x] of LIGHT_COLORS.slice(0, 14)) { const q = rgbToHsv(...fromHex(x)), e = Math.min(Math.abs(q[0] - hh), 360 - Math.abs(q[0] - hh)); if (e < d) { d = e; best = n; } }
+  return best;
+}
+// Ready-made palettes, copied into the project when added. Moods: picked for LEDs, saturated, nothing muddy (a dim
+// colour is the same colour at a lower level on a pixel).
+const PALETTE_MOODS = [
+  ['Candlelight', [['Flame', '#FF6A00'], ['Ember', '#FF3000'], ['Glow', '#FFA040'], ['Wax', '#FFD8A0']]],
+  ['Sunset', [['Sun', '#FF4000'], ['Coral', '#FF4060'], ['Amber', '#FFB000'], ['Dusk', '#7020FF']]],
+  ['Ocean', [['Lagoon', '#00FFC8'], ['Wave', '#00A0FF'], ['Deep', '#0030FF'], ['Foam', '#C8FFFF']]],
+  ['Ice', [['Frost', '#C8F4FF'], ['Glacier', '#60E0FF'], ['Arctic', '#0080FF'], ['Snow', '#FFFFFF']]],
+  ['Forest', [['Leaf', '#40FF20'], ['Fern', '#00FF80'], ['Lime', '#A0FF00'], ['Sunbeam', '#FFD000']]],
+  ['Neon club', [['Hot pink', '#FF0090'], ['Electric', '#2000FF'], ['UV', '#7000FF'], ['Acid', '#A0FF00']]],
+  ['Festive', [['Red', '#FF0000'], ['Holly', '#00FF40'], ['Gold', '#FFB000'], ['Snow', '#FFFFFF']]],
+  ['Desert', [['Sand', '#FFC070'], ['Terracotta', '#FF5020'], ['Saffron', '#FF9000'], ['Sky', '#40B0FF']]],
+  ['Whites', [['Candle', '#FF8A1A'], ['Tungsten', '#FFA757'], ['Warm', '#FFB46B'], ['Neutral', '#FFD1A3'], ['Daylight', '#FFF1E0'], ['Cool', '#E0EAFF']]]
+];
+// Colour theory: colours round the wheel from a hue you choose, at full saturation
+const PALETTE_RULES = [
+  ['complementary', 'Complementary', [0, 180], 'Two opposites: the strongest contrast.'],
+  ['split', 'Split', [0, 150, 210], 'A colour and the two beside its opposite: contrast that is easier on the eye.'],
+  ['analogous', 'Analogous', [-30, 0, 30], 'Neighbours on the wheel: calm, one mood.'],
+  ['triadic', 'Triadic', [0, 120, 240], 'Three evenly round the wheel: bright and balanced.'],
+  ['square', 'Square', [0, 90, 180, 270], 'Four evenly round the wheel: the most colourful.']
+];
+function ruleColors(rule, hue) {
+  const r = PALETTE_RULES.find(x => x[0] === rule) || PALETTE_RULES[0], seen = {};
+  return r[2].map(a => {
+    const rgb = hsvToRgb(((hue + a) % 360 + 360) % 360, 1, 1), n = colorName(rgb);
+    seen[n] = (seen[n] || 0) + 1;
+    return [seen[n] > 1 ? `${n} ${seen[n]}` : n, toHex(rgb)];
+  });
+}
+// The palettes' window: each palette with its colours (the colour, its name, where it is used), and palettes added
+// from the moods, from colour theory, or empty. focus: a palette colour to show first.
+function openPalettes(focus) {
+  closeColorPicker();
+  const D = uiDocNow();
+  const st = { add: 'moods', rule: 'triadic', hue: 0 };
+  const body = h('div', { class: 'mb' });
+  const close = () => { closeColorPicker(); bg.remove(); D.removeEventListener('keydown', key, true); renderRight(); };
+  const key = e => { if (e.key === 'Escape' && !colorPop) { e.preventDefault(); close(); } };
+  const uses = id => { const u = paletteUses(id); return u.scenes || u.live ? [u.scenes ? `${u.scenes} scene${u.scenes === 1 ? '' : 's'}` : '', u.live ? `${u.live} playing` : ''].filter(Boolean).join(' · ') : 'Not used'; };
+  const chips = list => h('div', { class: 'cpchips' }, list.map(([n, x]) => h('i', { class: 'cpchip', title: n, style: { background: x } })));
+  function draw() {
+    const pals = project.palettes || [];
+    const list = pals.map((P, i) => h('section', { class: 'palette' },
+      h('div', { class: 'palhd' },
+        h('input', { type: 'text', class: 'palname', value: P.name, 'aria-label': 'Palette name', maxlength: 60, onchange: e => renamePalette(P, e.target.value) }),
+        h('button', { class: 'btn sm', type: 'button', disabled: i === 0, 'aria-label': 'Move up', onclick: () => { movePalette(P, -1); draw(); } }, '↑'),
+        h('button', { class: 'btn sm', type: 'button', disabled: i === pals.length - 1, 'aria-label': 'Move down', onclick: () => { movePalette(P, 1); draw(); } }, '↓'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => confirmBox('Remove this palette?', `${P.name} and its ${P.colors.length} colours go. What uses them keeps its colour, no longer linked.`, 'Remove', () => { removePalette(P); draw(); }) }, 'Remove')),
+      ...P.colors.map(c => {
+        const sw = colorRow(c.name, () => fromHex(c.hex).concat(1), v => setPaletteColor(c.id, toHex(v), true), () => { setPaletteColor(c.id, c.hex); draw(); }, 'pal:' + c.id);
+        const r = h('div', { class: 'palc' + (c.id === focus ? ' focus' : '') },
+          sw.querySelector('.cswatch'),
+          h('input', { type: 'text', value: c.name, 'aria-label': 'Colour name', maxlength: 60, onchange: e => { renamePaletteColor(c, e.target.value); draw(); } }),
+          h('span', { class: 'muted uses' }, uses(c.id)),
+          h('button', { class: 'x', type: 'button', 'aria-label': 'Remove ' + c.name, onclick: () => { const u = paletteUses(c.id); const go = () => { removePaletteColor(c.id); draw(); }; if (u.scenes || u.live) confirmBox(`Remove ${c.name}?`, 'What uses it keeps its colour, no longer linked.', 'Remove', go); else go(); } }, '×'));
+        return r;
+      }),
+      h('div', { class: 'actions' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { addPaletteColor(P, P.colors.length ? 'Colour ' + (P.colors.length + 1) : 'White', P.colors.length ? P.colors[P.colors.length - 1].hex : '#FFFFFF'); draw(); } }, '+ Colour'))));
+    const adder = st.add === 'moods'
+      ? h('div', { class: 'palmoods' }, PALETTE_MOODS.map(([n, cs]) => h('button', { class: 'palmood', type: 'button', onclick: () => { addPalette(n, cs); toast(`Added the palette ${n}.`); draw(); } }, h('b', null, n), chips(cs))))
+      : st.add === 'theory'
+        ? (() => {
+          const rule = PALETTE_RULES.find(x => x[0] === st.rule), cs = ruleColors(st.rule, st.hue);
+          const hue = h('input', { type: 'range', class: 'grad', min: 0, max: 359, step: 1, value: st.hue, 'aria-label': 'Hue',
+            style: { background: 'linear-gradient(to right,' + [0, 60, 120, 180, 240, 300, 360].map(a => toHex(hsvToRgb(a % 360, 1, 1))).join(',') + ')' },
+            oninput: e => { st.hue = +e.target.value; prev.replaceWith(prev = chips(ruleColors(st.rule, st.hue))); } });
+          let prev = chips(cs);
+          return h('div', { class: 'paltheory' },
+            seg(PALETTE_RULES.map(r => [r[0], r[1]]), st.rule, v => { st.rule = v; draw(); }),
+            h('p', { class: 'note' }, rule[3]),
+            row('Starting hue', hue), prev,
+            h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { const cs2 = ruleColors(st.rule, st.hue); addPalette(`${rule[1]} · ${cs2[0][0]}`, cs2); draw(); } }, 'Add this palette')));
+        })()
+        : h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { addPalette('', []); draw(); } }, 'Add an empty palette'));
+    body.replaceChildren(
+      h('p', { class: 'note' }, PALETTE_INFO),
+      ...(list.length ? list : [h('p', { class: 'note' }, 'No palettes in this project yet. Add one below, or save a colour from any colour picker.')]),
+      h('h4', { class: 'paladd' }, 'Add a palette'),
+      seg([['moods', 'Moods'], ['theory', 'Colour theory'], ['empty', 'Empty']], st.add, v => { st.add = v; draw(); }),
+      adder);
+    const f = focus && body.querySelector('.palc.focus');
+    if (f) { f.scrollIntoView({ block: 'center' }); focus = null; }
+  }
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+    h('div', { class: 'modal wide palwin', role: 'dialog', 'aria-label': 'Colour palettes' },
+      h('header', null, 'Colour palettes'), body,
+      h('footer', null, h('button', { class: 'btn primary', type: 'button', onclick: close }, 'Done'))));
+  D.body.append(bg);
+  D.addEventListener('keydown', key, true);
+  draw();
 }

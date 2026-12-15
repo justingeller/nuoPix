@@ -115,6 +115,7 @@ SUITES = [   # name, function, part of --quick
     ("paint", simple("test_paint.py", 8276, 200), True),
     ("fxcolors", simple("test_fxcolors.py", 8278, 200), True),
     ("support", simple("test_support.py", 8280, 300), True),
+    ("palettes", simple("test_palettes.py", 8284, 300), True),
     ("shots", simple("test_shots.py", 8232, 300), True),
     ("midi", simple("test_midi.py", 8182, 400), True),
     ("macros", simple("test_macros.py", 8184, 400), True),
