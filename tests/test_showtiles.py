@@ -129,6 +129,10 @@ try:
     check("…and stops at the end of its fade, the zone's own level untouched", E("[project.zones[0].scene, project.zones[0].layers.length, project.zones[0].opacity]") == [None, 0, 1])
     E(f"recallScene(project.zones[0], project.zones[0].scenes[1], 0)"); time.sleep(0.2)
     check("a scene played after shows at full", E("Math.round(zoneLevel(project.zones[0]) * 100)") == 100)
+    E(f"(() => {{ const L = project.cueLists[0], a = L.cues[2].actions[0]; a.fade = 0.4; a.level = 0.3; commit(); cueGo(L, L.cues[2]); }})()"); time.sleep(0.9)
+    st = E("[project.zones[0].scene, Math.round(project.zones[0].opacity * 100)]")
+    check("Stop scene with a level: stopped, and the zone's level then at that (30%) for what plays next", st == [None, 30], st)
+    E("setZoneOpacity(project.zones[0], 1); project.cueLists[0].cues[2].actions[0].level = null; project.cueLists[0].cues[2].actions[0].fade = 1.2; commit()")
 
     # ---------- the cue editor: Stop scene, one scene per zone
     pg.click("#dockTabs [data-tab=cues]"); time.sleep(0.3)
@@ -144,6 +148,10 @@ try:
     check("Stop scene chosen: a stop with its fade", a.get("kind") == "stop" and "scene" not in a and "fade" in a, a)
     check("…its row: the zone, Stop scene and the fade", pg.locator("#dockBody .cueedit .caction").first.locator("select[aria-label=Scene]").count() == 0
           and pg.locator("#dockBody .cueedit .caction").first.locator("input[aria-label='Fade (s)']").count() == 1)
+    row0 = pg.locator("#dockBody .cueedit .caction").first
+    row0.locator(".clevel input[type=checkbox]").check(); time.sleep(0.3)
+    pg.locator("#dockBody .cueedit .caction").first.locator("input[aria-label='Level %']").fill("25"); pg.locator("#dockBody .cueedit .caction").first.locator("input[aria-label='Level %']").dispatch_event("change"); time.sleep(0.3)
+    check("…and a Level: ticked, the zone's level once stopped (25%)", E("project.cueLists[0].cues[0].actions[0].level") == 0.25, E("project.cueLists[0].cues[0].actions[0]"))
     n0 = E("project.cueLists[0].cues[0].actions.length")
     for _ in range(NZ + 1): pg.locator("#dockBody .cueedit button:has-text('+ Action')").click(); time.sleep(0.15)
     acts = E("project.cueLists[0].cues[0].actions.map(a => [a.zone, a.kind])")
@@ -173,12 +181,12 @@ try:
     re = E(f"""(() => {{ const p = JSON.parse(serialize());
       p.masters = {{ cues: 7, tl: 0.4 }};
       p.cueLists[0].tile = {{ stop: true, keep: ['{Z[2]}', 'gone', '{Z[2]}'] }};
-      p.cueLists[0].cues[0].actions = [{{ zone: '{Z[0]}', kind: 'stop', fade: 1 }}, {{ zone: '{Z[0]}', kind: 'scene', scene: '{sc(0, 0)}', fade: 0 }}, {{ zone: '{Z[1]}', kind: 'scene', scene: '{sc(1, 0)}', fade: 0 }}];
+      p.cueLists[0].cues[0].actions = [{{ zone: '{Z[0]}', kind: 'stop', fade: 1, level: 7 }}, {{ zone: '{Z[0]}', kind: 'scene', scene: '{sc(0, 0)}', fade: 0 }}, {{ zone: '{Z[1]}', kind: 'scene', scene: '{sc(1, 0)}', fade: 0 }}];
       p.timelines[0].tile = 'yes';
       const o = hydrate(p);
-      return [o.masters, o.cueLists[0].tile, o.cueLists[0].cues[0].actions.map(a => a.kind), o.timelines[0].tile || null]; }})()""")
+      return [o.masters, o.cueLists[0].tile, o.cueLists[0].cues[0].actions.map(a => a.kind), o.timelines[0].tile || null, o.cueLists[0].cues[0].actions[0].level]; }})()""")
     check("files: masters in range, a tile's kept zones that exist once, one scene or stop per zone (the first), a broken tile dropped",
-          re == [{"cues": 1, "tl": 0.4}, {"stop": True, "keep": [Z[2]]}, ["stop", "scene"], None], re)
+          re == [{"cues": 1, "tl": 0.4}, {"stop": True, "keep": [Z[2]]}, ["stop", "scene"], None, 1], re)
     old = E("(() => { const p = JSON.parse(serialize()); delete p.masters; for (const L of p.cueLists) delete L.tile; return hydrate(p).masters; })()")
     check("a file from before: both masters full", old == {"cues": 1, "tl": 1}, old)
     check("nothing of who plays a zone or its stop is saved", "_by" not in E("serialize()") and "_stopping" not in E("serialize()"))

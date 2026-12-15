@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   compW: 1000, compH: 640, fps: 40, gamma: 1, master: 1, whiteMode: 'off',
   artSync: false, grid: 10, bridgeUrl: '', transition: 0.5, fade: 2,
   sacnPriority: 100, sacnMulticast: false,   // sACN's priority, and unicast or multicast (each controller has its protocol)
-  sceneShots: false,   // a picture of the zone on each scene stored or updated
+  sceneShots: true,   // a picture of the scene on each one stored or updated (new projects: on)
 };
 // Blend modes, in the order the mixer shader numbers them
 const BLENDS = [['alpha', 'Alpha'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['subtract', 'Subtract'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['difference', 'Difference']];
@@ -66,7 +66,7 @@ const ui = {
   // the cue lists' panel: the list shown, the cue picked (its editor open); the side column's tab (scenes or cues)
   cueList: null, cueSel: null,
   // the timeline shown, how wide a second is on it (px), the clip picked
-  sceneSize: { bottom: 'm', left: 'm', right: 'm', window: 'm' }, tlId: null, tlZoom: 40, tlRowH: 50, tlAudioFold: false, tlSel: null, tlOpen: [],
+  sceneSize: { bottom: 'm', left: 'm', right: 'm', window: 'm' }, tlId: null, tlZoom: 40, tlRowH: 50, tlAudioFold: false, tlZFold: [], tlSel: null, tlOpen: [],
   // where the bottom panel's Scenes, Cue list and Timeline are: 'bottom', or a tab of the 'left' or 'right' panel; the
   // moved tab open on each side (null: the side's own), and each side's width while one is open
   places: { scenes: 'bottom', cues: 'bottom', timeline: 'bottom' }, sideOpen: { left: null, right: null }, sideW: { left: 480, right: 520 },
@@ -85,7 +85,7 @@ const ui = {
   autosave: false,   // every change written to the project's file too (project-io.js)
   updates: true, updateAt: 0, updateSkip: '',   // looking for a new version once a day; when it last looked; a version not to tell of (app.js)
 };
-const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
+const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
   'tempoSrc', 'tempoIn', 'tempoTrim', 'tempoBpb', 'tempoOn', 'tempoBpm', 'tempoLo', 'tempoHi'];
 let geomDirty = true, patchDirty = true;
 const markGeom = () => { geomDirty = true; };

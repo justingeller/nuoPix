@@ -53,6 +53,13 @@ try:
     # ---------- unfolding
     check("a clip has no keyframes at first; it is as tall as before", E(f"!{C}.curves") and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
     check("a zone's head over its lanes, numbered", pg.locator(f"#dockBody .tlzrow").count() == E("project.zones.length") and pg.locator("#dockBody .tllanel .tlln").count() >= E("project.zones.length"))
+    zf = pg.locator("#dockBody .tlzrow .tlfold").first
+    zn = zf.inner_text()
+    zf.click(); time.sleep(0.3)
+    check("a zone's head folds its lanes (its clips as marks on the head), kept", pg.locator("#dockBody .tlzrow.folded").count() == 1 and E("ui.tlZFold.length") == 1
+          and E("JSON.parse(localStorage.getItem('noupix.ui') || '{}').tlZFold.length") == 1, zn)
+    pg.locator("#dockBody .tlzrow.folded .tlfold").click(); time.sleep(0.3)
+    check("…and unfolds them again", pg.locator("#dockBody .tlzrow.folded").count() == 0 and E("ui.tlZFold.length") == 0)
     check("while it animates nothing, no head under its lane; + Control always on its header", pg.locator("#dockBody .tlkhead").count() == 0 and clip().locator(".tlkplus").is_visible())
     st = E("(() => { const p = $('#dockBody .tlclip .tllevel path.lv'); return p ? [p.classList.contains('none'), getComputedStyle(p).strokeDasharray, getComputedStyle(p).display] : null; })()")
     check("…its level a solid line on the picture even with no keys", st and st[0] and st[1] in ("none", "") and st[2] != "none", st)

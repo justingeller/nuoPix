@@ -46,7 +46,7 @@ function playCue(c) {
     if (a.kind === 'param') { cueParam(z, a); continue; }
     // the zone is the cue lists' now (their row's master), and no longer the timeline's
     tlRelease(z); z._by = 'cues';
-    if (a.kind === 'stop') { zoneFadeStop(z, a.fade); continue; }
+    if (a.kind === 'stop') { zoneFadeStop(z, a.fade, a.level); continue; }
     const sc = a.scene && z.scenes.find(s => s.id === a.scene);
     if (sc) { playlistManual(z, sc.id); recallScene(z, sc, a.fade); scenes = true; }
     if (a.level != null) {
@@ -108,20 +108,23 @@ function cueStop(L) {
   refreshCues(); refreshScenes();
 }
 // A zone stopped over a fade: what it plays keeps playing (and moving) as its light fades out, and stops when the fade
-// ends (zoneRun takes the light down; cueTick stops it). With no fade, at once.
-function zoneFadeStop(z, dur) {
+// ends (zoneRun takes the light down; cueTick stops it). With no fade, at once. With a level (a cue's Stop scene with
+// Level ticked), the zone's own level goes to it once stopped, for what plays there next.
+function zoneFadeStop(z, dur, level = null) {
   stopPlaylist(z);
   z._lvl = null;
-  if (!z.layers.length && !z.scene) { z._stopping = null; return; }
-  if (!(dur > 0.01)) { zoneStopNow(z); return; }
-  if (!z._stopping) z._stopping = { start: clockT, dur };
+  if (!z.layers.length && !z.scene) { z._stopping = null; if (level != null) setZoneOpacity(z, level); return; }
+  if (!(dur > 0.01)) { zoneStopNow(z, level); return; }
+  if (!z._stopping) z._stopping = { start: clockT, dur, level };
+  else if (level != null) z._stopping.level = level;
 }
-function zoneStopNow(z) {
+function zoneStopNow(z, level = z._stopping ? z._stopping.level : null) {
   z._stopping = null; z._fade = null; z._by = null;
   z.layers = []; z.scene = null; z._tlAnim = false;
   if (ui.zone === z.id) ui.layer = null;
   syncMedia(); refreshScenes(); renderSrcList();
   if (ui.rightTab === 'content' && ui.zone === z.id) renderRight();
+  if (level != null) setZoneOpacity(z, level);
   remoteLiveChanged();
 }
 // Every zone but these stops over the fade (a cue list or a timeline played from the Scenes panel, with Stop the other

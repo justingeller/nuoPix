@@ -146,9 +146,9 @@ function openPanelWindow(k) {
   if (k === 'scenes') { openScenesWindow(); return; }
   if (panelWinOpen(k)) { raiseWindow(panelWins[k]); return; }
   const w = window.open('', 'olm-' + k, 'popup,width=1240,height=' + (k === 'timeline' ? 600 : 480));
-  if (!w) { toast(`The ${PANELS[k].replace(' (Beta)', '')} window could not open: allow pop-up windows for this page.`, 'err'); return; }
+  if (!w) { toast(`The ${PANELS[k]} window could not open: allow pop-up windows for this page.`, 'err'); return; }
   panelWins[k] = w;
-  const d = dressWindow(w, PANELS[k].replace(' (Beta)', '') + ' · nouPix', 'panelwin');
+  const d = dressWindow(w, PANELS[k] + ' · nouPix', 'panelwin');
   d.body.append(h('div', { class: 'winbar' }), h('div', { class: 'dockbody', id: 'dockBody' }), h('div', { class: 'toasts', id: 'toasts' }));
   d.addEventListener('input', rangeInput, true);
   if (k === 'timeline') { d.addEventListener('keydown', tlDeleteKey, true); d.addEventListener('keydown', tlMarkerKey, true); }
@@ -210,7 +210,7 @@ const PLACE_ICONS = {
   window: placeIcon('<rect x="2" y="5" width="9" height="8"/><path d="M5 5V2.5h9V10h-3"/>'),
 };
 // (the cue lists and the timeline are betas, and say so)
-const PANELS = { scenes: 'Scenes', cues: 'Cue lists (Beta)', timeline: 'Timeline (Beta)' };
+const PANELS = { scenes: 'Scenes', cues: 'Cue lists', timeline: 'Timeline' };
 const PANEL_DRAW = { scenes: b => renderScenes(b, 'side'), cues: b => renderCues(b), timeline: b => renderTimeline(b) };
 const placeOf = k => { const p = (ui.places || {})[k]; return p === 'left' || p === 'right' ? p : 'bottom'; };
 const movedTo = side => Object.keys(PANELS).filter(k => placeOf(k) === side);
@@ -228,7 +228,7 @@ function panelPlaces(k) {
   const now = panelWinOpen(k) ? 'window' : placeOf(k), n = PANELS[k];
   const list = [['bottom', `${n} at the bottom`, 'In the bottom panel'], ['left', `${n} in the left panel`, 'One more tab there; its ✕ brings it back'],
     ['right', `${n} in the right panel`, 'One more tab there, next to Inspector, Content and Settings; its ✕ brings it back']];
-  list.push(['window', 'Open in a window', k === 'scenes' ? 'The scenes and playlists in a window of their own, to put on another screen' : `The ${n.replace(' (Beta)', '').toLowerCase()} in a window of their own, to put on another screen`]);
+  list.push(['window', 'Open in a window', k === 'scenes' ? 'The scenes and playlists in a window of their own, to put on another screen' : `The ${n.toLowerCase()} in a window of their own, to put on another screen`]);
   return h('div', { class: 'spos', role: 'group', 'aria-label': 'Where the ' + n.toLowerCase() + ' are' },
     list.map(([p, name, what]) => h('button', { type: 'button', class: p === now ? 'on' : '', html: PLACE_ICONS[p], 'data-place': p,
       'aria-label': name, 'aria-pressed': String(p === now), 'data-tip': name + '|' + what, onclick: () => setPanelPlace(k, p) })));
@@ -347,7 +347,7 @@ function initSides() {
 }
 // The Cue lists' or the Timeline's tab while they have their own window
 function renderPanelAway(body, k) {
-  const n = PANELS[k].replace(' (Beta)', '');
+  const n = PANELS[k];
   body.append(h('div', { class: 'scenesaway' },
     h('p', null, `The ${n.toLowerCase()} ${k === 'cues' ? 'are' : 'is'} in ${k === 'cues' ? 'their' : 'its'} own window.`),
     h('div', { class: 'actions' },

@@ -17,6 +17,9 @@ const TL_LABEL = 132;
 const tlRow = () => clamp(Math.round(ui.tlRowH) || 50, 30, 160);
 const tlKeys = new Set();   // the keys picked (Delete takes them; dragged together)
 const tlIsOpen = c => ui.tlOpen.includes(c.id);
+// A zone's lanes folded in the timeline (this computer's, kept): only its head shows, its clips as marks on it
+const tlZFolded = z => (ui.tlZFold || []).includes(z.id);
+function tlFoldZone(z) { ui.tlZFold = tlZFolded(z) ? ui.tlZFold.filter(id => id !== z.id) : (ui.tlZFold || []).concat(z.id); savePrefs(); refreshTimeline(); }
 function tlToggleOpen(c) { ui.tlOpen = tlIsOpen(c) ? ui.tlOpen.filter(x => x !== c.id) : ui.tlOpen.concat(c.id); refreshTimeline(); }
 const tlCurveKey = cv => cv.src + '|' + cv.ctl;
 let tlDrag = false, tlPending = false, tlSnap = true;
@@ -214,14 +217,18 @@ function tlTracks(T, mine) {
   // each zone: a head with its name (and + − for its lanes) over the lanes it holds, numbered, the highest on top (where
   // clips overlap, the highest shows); under a lane, the control tracks of its clips unfolded
   for (const z of project.zones.slice().reverse()) {
-    const n = (T.lanes && T.lanes[z.id]) || 1, clips = T.tracks[z.id] || [], tag = z.tag ? { '--tag': z.tag } : null;
-    grid.append(h('div', { class: 'tlrow tlzrow', style: tag },
-      h('div', { class: 'tllabel', style: tag }, h('span', { class: 'tlz' }, z.name),
+    const n = (T.lanes && T.lanes[z.id]) || 1, clips = T.tracks[z.id] || [], tag = z.tag ? { '--tag': z.tag } : null, folded = tlZFolded(z);
+    grid.append(h('div', { class: 'tlrow tlzrow' + (folded ? ' folded' : ''), style: tag },
+      h('div', { class: 'tllabel', style: tag },
+        h('button', { type: 'button', class: 'tlfold tlz', 'aria-expanded': String(!folded), title: folded ? `Show ${z.name}'s lanes` : `Fold ${z.name}'s lanes (its clips keep playing)`,
+          onclick: () => tlFoldZone(z) }, folded ? '▸ ' : '▾ ', h('span', null, z.name), folded && clips.length ? h('span', { class: 'tlkn mono' }, String(clips.length)) : null),
         h('span', { class: 'tllbtns' },
           h('button', { type: 'button', class: 'tllb', title: 'A lane underneath: the clips already there stay put, over it (a clip on a higher lane shows over the ones below)', 'aria-label': 'Add a lane to ' + z.name, onclick: () => addLane(T, z) }, '+'),
           n > 1 ? h('button', { type: 'button', class: 'tllb', title: 'Remove an empty lane (the bottom one, else the top one)', 'aria-label': 'Remove a lane from ' + z.name, onclick: () => removeLane(T, z) }, '−') : null)),
-      h('div', { class: 'tllane', style: { width: W + 'px' } })));
-    for (let k = n - 1; k >= 0; k--) {
+      h('div', { class: 'tllane', style: { width: W + 'px' } },
+        // folded, its clips as thin marks on the head, where they are in time
+        folded ? clips.map(c => h('span', { class: 'tlzmark', style: { left: c.start * ui.tlZoom + 'px', width: Math.max(2, c.dur * ui.tlZoom) + 'px' } })) : null)));
+    for (let k = folded ? -1 : n - 1; k >= 0; k--) {
       const lane = h('div', { class: 'tllane tltrack' + (beats ? ' beats' : ''), style: laneStyle(), 'data-zone': z.id, 'data-lane': k,
         title: 'Drag a scene of ' + z.name + ' here, or double-click to pick one' + (n > 1 ? '. Where clips overlap, the highest lane\'s shows.' : '') });
       for (const c of clips) if ((c.lane || 0) === k) lane.append(clipEl(T, z, c));
@@ -1072,9 +1079,9 @@ function tlFit(T) {
   end = Math.min(end * 1.03, T.length);
   // the tracks in units of a track's height (an unfolded clip's control tracks too), and what stays the same: the ruler,
   // the sections, each zone's head and each unfolded clip's
-  let rows = project.zones.reduce((n, z) => n + ((T.lanes && T.lanes[z.id]) || 1), 0) + (ui.tlAudioFold ? 0 : Math.max(1, T.audios.length));
+  let rows = project.zones.reduce((n, z) => n + (tlZFolded(z) ? 0 : (T.lanes && T.lanes[z.id]) || 1), 0) + (ui.tlAudioFold ? 0 : Math.max(1, T.audios.length));
   let fixed = 24 + 22 * 2 + (ui.tlAudioFold ? 22 : 0) + 4 + project.zones.length * 25;
-  for (const cs of Object.values(T.tracks)) for (const c of cs) if (tlIsOpen(c) || tlParamCurves(c).length) {
+  for (const [zid, cs] of Object.entries(T.tracks)) for (const c of cs) if (!tlZFolded({ id: zid }) && (tlIsOpen(c) || tlParamCurves(c).length)) {
     fixed += 23;
     if (tlIsOpen(c)) for (const cv of tlParamCurves(c)) { const i = tlRowInput(cv); rows += i && i.TYPE === 'color' ? 0.45 : 1; fixed += i && i.TYPE === 'color' ? 1 : -7; }
   }

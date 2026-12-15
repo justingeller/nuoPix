@@ -38,7 +38,7 @@ function actionText(a) {
     return (z ? z.name : '?') + ' ▸ ' + ctlName(a.src, inp) + ' → ' + valueText(inp, a.value);
   }
   const z = zoneById(a.zone), sc = z && z.scenes.find(s => s.id === a.scene);
-  if (a.kind === 'stop') return (z ? z.name : '?') + ' ■ Stop' + (a.fade > 0 ? ' · ' + fmtV(a.fade) + ' s' : '');
+  if (a.kind === 'stop') return (z ? z.name : '?') + ' ■ Stop' + (a.fade > 0 ? ' · ' + fmtV(a.fade) + ' s' : '') + (a.level != null ? ' · level ' + pct(a.level) : '');
   return [z ? z.name : '?', sc ? '▸ ' + sc.name : '', a.level != null ? (a.level > 0 ? '▲' : '▼') + pct(a.level) : ''].filter(Boolean).join(' ');
 }
 function thenText(L, c) {
@@ -157,7 +157,7 @@ function cueEditor(L, c) {
       onchange: ch(t => {
         if (t.value !== 'param' && a.kind === 'param' && taken(a).has(a.zone)) { toast(`${z.name} already plays or stops a scene in this cue.`, 'warn'); return; }
         if (t.value === 'param') { const f = firstControl(z); if (f) { delete a.scene; delete a.level; Object.assign(a, f); } else toast(`${z.name} plays no effect with controls.`, 'warn'); }
-        else if (t.value === 'stop') { plain(a); a.kind = 'stop'; delete a.scene; delete a.level; }
+        else if (t.value === 'stop') { plain(a); a.kind = 'stop'; delete a.scene; if (!('level' in a)) a.level = null; }
         else { plain(a); a.kind = 'scene'; a.scene = a.scene || ''; if (!('level' in a)) a.level = null; }
       }) },
       h('option', { value: 'scene', selected: a.kind === 'scene' }, 'Play scene'), h('option', { value: 'stop', selected: a.kind === 'stop' }, 'Stop scene'),
@@ -174,15 +174,16 @@ function cueEditor(L, c) {
           opts.map(o => h('option', { value: o.key, selected: o.key === key }, o.label))),
         valueEditor(a, ch), fade, del);
     }
-    if (a.kind === 'stop') return h('div', { class: 'caction' }, zone, kind, h('span', { class: 'fill' }), fade, del);
+    // its level: where a scene played takes the zone's level over the fade; once a stop is done, the level the zone keeps
+    const level = h('label', { class: 'clevel', title: a.kind === 'stop' ? 'Once stopped, the zone\'s level goes to this, for what plays there next (off: the level stays)' : 'Its level goes to this (off: the level stays)' },
+      h('input', { type: 'checkbox', checked: a.level != null, onchange: ch(t => { a.level = t.checked ? (a.kind === 'stop' ? 0 : 1) : null; }) }), 'Level',
+      h('input', { type: 'number', min: 0, max: 100, step: 1, value: a.level != null ? Math.round(a.level * 100) : '', disabled: a.level == null, 'aria-label': 'Level %',
+        onchange: ch(t => { a.level = clamp((+t.value || 0) / 100, 0, 1); }) }), '%');
+    if (a.kind === 'stop') return h('div', { class: 'caction' }, zone, kind, h('span', { class: 'fill' }), level, fade, del);
     return h('div', { class: 'caction' }, zone, kind,
       h('select', { 'aria-label': 'Scene', title: 'The scene it plays (Keep: what plays stays)', onchange: ch(t => { a.scene = t.value; }) },
         h('option', { value: '', selected: !a.scene }, 'Keep scene'), (z ? z.scenes : []).map(sc => h('option', { value: sc.id, selected: sc.id === a.scene }, sc.name))),
-      h('label', { class: 'clevel', title: 'Its level goes to this (off: the level stays)' },
-        h('input', { type: 'checkbox', checked: a.level != null, onchange: ch(t => { a.level = t.checked ? 1 : null; }) }), 'Level',
-        h('input', { type: 'number', min: 0, max: 100, step: 1, value: a.level != null ? Math.round(a.level * 100) : '', disabled: a.level == null, 'aria-label': 'Level %',
-          onchange: ch(t => { a.level = clamp((+t.value || 0) / 100, 0, 1); }) }), '%'),
-      fade, del);
+      level, fade, del);
   });
   const others = L.cues.filter(o => o !== c);
   // Enter takes what was typed (and leaves the field, so the panel shows it)
@@ -228,7 +229,7 @@ function cueMenu(anchor, L, c) {
 }
 // In Scenes: a cue list or a timeline as a tile in the Scenes panel (its own row there, Cue lists or Timelines)
 function sceneTileBtn(o, what) {
-  return gbtn({ icon: o.tile ? 'ok' : 'plus', text: 'Scenes', on: !!o.tile, label: o.tile ? 'In Scenes' : 'Add to Scenes',
+  return gbtn({ icon: o.tile ? 'ok' : 'plus', text: o.tile ? 'In Scenes' : 'Add to Scenes', on: !!o.tile, label: o.tile ? 'In Scenes' : 'Add to Scenes',
     title: o.tile ? `In the Scenes panel: a tile there plays this ${what}. Click to take it out.` : `Add a tile to the Scenes panel that plays this ${what}, beside the zones' scenes`,
     onclick: () => { setTile(o, !o.tile); refreshCues(); refreshTimeline(); toast(o.tile ? `${o.name} is in the Scenes panel now.` : `${o.name} taken out of the Scenes panel.`); } });
 }

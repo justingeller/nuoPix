@@ -1663,7 +1663,10 @@ body.sceneswin > .dockbody { height: 100%; }
 /* a zone's head over its lanes (its name, + − for lanes); its lanes numbered under it */
 .tlrow.tlzrow { height: 24px; background: var(--bg1); }
 .tlzrow .tllabel { padding-right: 8px; }
-.tlzrow .tlz { font-size: 12px; }
+.tlzrow .tlz { flex: 1; min-width: 0; display: flex; gap: 2px; font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; color: var(--text); }
+.tlzrow .tlz span { overflow: hidden; text-overflow: ellipsis; }
+.tlzrow .tlz .tlkn { flex: none; margin-left: 6px; font-size: 10px; font-weight: 400; color: var(--muted); }
+.tlzmark { position: absolute; top: 9px; height: 6px; background: color-mix(in srgb, var(--tag, var(--fader)) 55%, transparent); pointer-events: none; }
 .tlzrow .tllb { width: 16px; height: 16px; font-size: 11px; }
 .tllabel.tllanel { justify-content: flex-end; padding-right: 12px; }
 .tllanel .tlln { font-size: 10.5px; }

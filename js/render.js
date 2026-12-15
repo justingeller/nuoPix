@@ -353,10 +353,11 @@ function drawPreview(c, z) {
 }
 // A zone's picture now, w × hh, in a 2D canvas (a scene's picture). A zone the output doesn't draw (hidden under
 // another, or at level 0) is drawn first, its layers as they are.
-function zonePicture(z, w, hh) {
+function zonePicture(z, w, hh, fresh) {
   if (!mixer.ok || mixer.lost()) return null;
   const i = project.zones.indexOf(z);
-  if (i >= 0 && hiddenZone(i)) { renderLook(z.layers, 0, z); mixer.zone(z, null, 1); }
+  // (drawn now: a zone the output leaves out, or other layers than it shows, as a scene's own; the next frame draws it again)
+  if (fresh || (i >= 0 && hiddenZone(i))) { renderLook(z.layers, 0, z); mixer.zone(z, null, 1); }
   return mixer.grab(z, w, hh);
 }
 function renderContent() {

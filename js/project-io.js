@@ -143,7 +143,7 @@ function fixCueLists(list, zones) {
           const v = a.value, ok = typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (Array.isArray(v) && v.length && v.length <= 4 && v.every(x => typeof x === 'number' && isFinite(x)));
           return typeof a.src === 'string' && a.src && typeof a.ctl === 'string' && a.ctl && ok ? { zone: a.zone, kind: 'param', src: a.src, ctl: a.ctl, value: v, fade } : null;
         }
-        if (a.kind === 'stop') return { zone: a.zone, kind: 'stop', fade };
+        if (a.kind === 'stop') return { zone: a.zone, kind: 'stop', fade, level: a.level == null || !isFinite(a.level) ? null : clamp(+a.level, 0, 1) };
         return { zone: a.zone, kind: 'scene', scene: zs.get(a.zone).scenes.some(sc => sc.id === a.scene) ? a.scene : '',
           level: a.level == null || !isFinite(a.level) ? null : clamp(+a.level, 0, 1), fade };
       }).filter(Boolean).filter(function (a) {
