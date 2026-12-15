@@ -99,6 +99,8 @@ const LINE_ICONS = {
   audio: '<path d="M2 7v2M4.5 5v6M7 3v10M9.5 6v4"/><path d="M13 9.5v5M10.5 12h5"/>',
   snap: '<path d="M4 2v6a4 4 0 008 0V2"/><path d="M4 5h2.5M9.5 5H12"/>',
   plus: '<path d="M8 3v10M3 8h10"/>',
+  // save: a disk, for writing a colour over the one it was (Overwrite in a colour palette)
+  save: '<path d="M3 3h8l2 2v8H3z"/><path d="M5.5 3v3h4.5V3"/><rect x="5.5" y="9" width="5" height="4"/>',
   more: '<circle cx="3.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1" fill="currentColor" stroke="none"/>',
   hzoom: '<path d="M1.5 8h13"/><path d="M4 5.5L1.5 8 4 10.5M12 5.5l2.5 2.5-2.5 2.5"/>',
   vzoom: '<path d="M8 1.5v13"/><path d="M5.5 4L8 1.5 10.5 4M5.5 12L8 14.5 10.5 12"/>',

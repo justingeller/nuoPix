@@ -1787,10 +1787,11 @@ body.panelwin > .dockbody { flex: 1; min-height: 0; overflow: hidden; }
 .cpnote .cpnm b { font-weight: 500; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cpnote .cpnm span { font-size: 10.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cpnote .cplk svg { display: block; width: 13px; height: 13px; stroke: var(--text2); fill: none; stroke-width: 1.4; }
-.cpnote.changed { padding: 7px 8px; background: var(--bg1); border: 1px solid var(--line2); border-left: 2px solid var(--accent); justify-content: space-between; }
+.cpnote.changed { justify-content: space-between; }
+.cpnote .cpsave1 { color: var(--text2); }
+.cpnote .cpsave1:hover, .cpnote .cpsave1:focus-visible { color: var(--text); }
 .cpnote .cpow { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cpnote .cparr { color: var(--muted); font-size: 12px; }
-.cpnote.changed .btn { flex: none; }
 .owmodal { width: min(380px, 100%); }
 .owmodal .owrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
 .owmodal .owc { display: grid; gap: 4px; }

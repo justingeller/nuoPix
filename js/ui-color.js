@@ -205,7 +205,7 @@ function openColorPicker(anchor, o) {
     palNote.replaceChildren(
       h('div', { class: 'cpow' }, sq(hit.c.hex), h('span', { class: 'cparr' }, '→'), sq(hex),
         h('span', { class: 'cpnm' }, h('b', null, hit.c.name), h('span', null, hit.P.name))),
-      h('button', { class: 'btn sm', type: 'button', title: `${hit.c.name} becomes this colour, in everything using it`, onclick: () => overwrite(hit) }, 'Overwrite'));
+      gbtn({ icon: 'save', cls: 'cpsave1', label: `Overwrite ${hit.c.name}`, title: `Overwrite ${hit.c.name}: it becomes this colour, in everything using it`, onclick: () => overwrite(hit) }));
   };
   // Asks first, showing the palette colour before and after and what uses it
   const overwrite = hit => {
