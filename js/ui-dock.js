@@ -652,7 +652,46 @@ function timelineTile(T) {
       h('span', { class: 'vtime' }, tShort(tl.id === T.id ? tlPos() : 0) + ' / ' + tShort(T.length))],
     () => tlTilePlay(T));
   tile.title = `${T.name}\nClick to play it from the start${loops ? ' (it loops)' : ' (once)'}.` + (T.tile.stop ? '\nIt stops the other zones when it starts.' : '');
+  tlMiniOn(tile, T);
   return tile;
+}
+// A timeline's picture behind its tile's name, as a scene's snapshot: a band per zone with clips (top zone first),
+// each clip where it is in time with its scene's snapshot (one drawn for it when it has none); no curves. Drawn once for what is on
+// it (tlMiniKey), out of the frame (the snapshots are decoded first), and put on every tile showing it.
+const tlMinis = new Map();
+const tlMiniKey = T => JSON.stringify([T.id, ui.theme, project.zones.map(z => [z.id, z.tag || '', (T.tracks[z.id] || []).map(c => {
+  const sc = z.scenes.find(s => s.id === c.scene); return [c.start, c.dur, c.lane || 0, sc && sc.thumb ? sc.thumb.length + sc.thumb.slice(-24) : 0]; })])]);
+function tlMiniOn(tile, T) {
+  const key = tlMiniKey(T), url = tlMinis.get(key);
+  if (url) { tile.classList.add('shot'); tile.style.setProperty('--shot', `url("${url}")`); return; }
+  if (url === null) return;   // nothing on it
+  tlMinis.set(key, undefined);
+  tlMini(T).then(u => {
+    tlMinis.set(key, u);
+    if (u) for (const t of scenesRoots().flatMap(r => $$(`.vtile[data-tlp="${CSS.escape(T.id)}"]`, r))) { t.classList.add('shot'); t.style.setProperty('--shot', `url("${u}")`); }
+  }, () => tlMinis.delete(key));
+}
+async function tlMini(T) {
+  const zs = project.zones.slice().reverse().filter(z => (T.tracks[z.id] || []).length);
+  if (!zs.length) return null;
+  const end = Math.max(...zs.flatMap(z => T.tracks[z.id].map(c => c.start + c.dur))) || T.length;
+  const W = 192, H = 84, gap = 2, rh = (H - gap * (zs.length - 1)) / zs.length;
+  const cv = h('canvas', { width: W, height: H }), g = cv.getContext('2d');
+  const img = async u => { const i = new Image(); i.src = u; try { await i.decode(); return i; } catch (e) { return null; } };
+  for (const [r, z] of zs.entries()) {
+    const y = r * (rh + gap);
+    // the lower lanes first: where clips overlap, the higher lane's shows, as when it plays
+    for (const c of T.tracks[z.id].slice().sort((a, b) => (a.lane || 0) - (b.lane || 0))) {
+      const x = Math.round(c.start / end * W), w = Math.max(2, Math.round(c.dur / end * W) - 1);
+      const sc = z.scenes.find(s => s.id === c.scene), im = sc ? (sc.thumb ? await img(sc.thumb) : scenePicture(z, sc)) : null;
+      if (im) {
+        // the snapshot covering the clip's box, cut to its shape
+        const k = Math.max(w / im.width, rh / im.height), sw = Math.min(im.width, w / k), sh = Math.min(im.height, rh / k);
+        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, rh);
+      } else { g.fillStyle = z.tag || getComputedStyle(document.documentElement).getPropertyValue('--fader').trim() || 'gray'; g.globalAlpha = 0.55; g.fillRect(x, y, w, rh); g.globalAlpha = 1; }
+    }
+  }
+  return cv.toDataURL('image/png');
 }
 function showTileMenu(anchor, o, k) {
   const what = SHOW_ROWS[k][1];

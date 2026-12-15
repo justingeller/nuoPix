@@ -79,6 +79,9 @@ try:
     E("setRowMaster('cues', 1)")
 
     # ---------- the timeline's tile
+    pic = E("(() => { const t = $('#dockBody .vtile[data-tlp]'); return [t.classList.contains('shot'), t.style.getPropertyValue('--shot').slice(0, 30)]; })()")
+    check("the timeline's tile shows a picture of its clips (their scenes drawn where they are in time)", pic[0] and pic[1].startswith('url("data:image/png'), pic)
+
     pg.locator("#dockBody .vtile[data-tlp]").click(); time.sleep(0.4)
     check("a timeline's tile plays it from the start", E("tl.playing && tl.id === project.timelines[0].id") and E("project.zones[1].scene") == sc(1, 1) and E("project.zones[1]._by") == "tl")
     E("setRowMaster('tl', 0.25)"); time.sleep(0.2)

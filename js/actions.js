@@ -716,17 +716,21 @@ function storeScene(z) {
   syncContentSoon();   // now a scene: its controls follow the macros, and the Content tab marks them
   toast(`Stored ${sc.name} in ${z.name}. Use ⋯ on its button to rename it or change its fade time.`);
 }
-// A scene's picture: its own content, small (160 wide), kept with the scene and shown on its button; drawn from the
-// scene's layers whatever the zone plays now (another scene, a fade, something edited), else the zone as it looks.
-// False when it shows nothing.
-function sceneShot(z, sc) {
+// The picture of a scene's own content, 160 wide, in a 2D canvas (null when nothing draws): a snapshot, the clips on a
+// timeline's tile
+function scenePicture(z, sc) {
   const w = 160, hh = clamp(Math.round(w * z.h / Math.max(1, z.w)), 24, 160);
   const own = z.scene === sc.id && !z._fade && lookOf(z.layers) === lookOf(sc.layers);
   const was = [z.layers, z._fade];
   if (!own) { z.layers = sc.layers; z._fade = null; }
-  let c;
   // Fixture Colors on top: its colours in bands (tempo.js)
-  try { c = fxColorShot(z, w, hh) || zonePicture(z, w, hh, !own); } finally { z.layers = was[0]; z._fade = was[1]; }
+  try { return fxColorShot(z, w, hh) || zonePicture(z, w, hh, !own); } finally { z.layers = was[0]; z._fade = was[1]; }
+}
+// A scene's picture: its own content, small (160 wide), kept with the scene and shown on its button; drawn from the
+// scene's layers whatever the zone plays now (another scene, a fade, something edited), else the zone as it looks.
+// False when it shows nothing.
+function sceneShot(z, sc) {
+  const c = scenePicture(z, sc);
   if (!c) return false;
   sc.thumb = c.toDataURL('image/jpeg', 0.8);
   return true;
