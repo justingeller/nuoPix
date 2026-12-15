@@ -117,7 +117,11 @@ try:
     cf = pg.locator(".modal", has_text="Overwrite Wave?")
     check("Overwrite Wave asks first: what changes and where it is used", cf.count() == 1 and "#FFFF00" in cf.inner_text() and cf.locator(".owc").count() == 2 and "Nothing else uses it now" in cf.inner_text(), cf.inner_text() if cf.count() else "")
     check("…nothing changed while it asks", ev(f"palColor('{wave['id']}').c.hex") != "#FFFF00")
+    check("…with its name in a field, to rename it in the same go", cf.locator("input[aria-label='Name of the colour']").input_value() == "Wave")
+    cf.locator("input[aria-label='Name of the colour']").fill("Sun wave")
     cf.locator("footer button", has_text="Overwrite").click(); time.sleep(0.3)
+    check("…renamed as it is overwritten", ev(f"palColor('{wave['id']}').c.name") == "Sun wave")
+    ev(f"palColor('{wave['id']}').c.name = 'Wave'")
     check("…the picker still open under it", pop.count() == 1)
     check("Overwrite Wave: Wave becomes the colour picked (yellow), the scene with it, and the control follows it again", ev(f"palColor('{wave['id']}').c.hex") == "#FFFF00"
           and ev(f"{Z}.scenes[0].layers[0].params['b-solid'].color.map(v => Math.round(v * 255))") == [255, 255, 0, 255] and link() == wave["id"] and note.locator("button").count() == 0)

@@ -212,7 +212,16 @@ function openColorPicker(anchor, o) {
     const id = hit.c.id, hex = toHex(rgb), u = paletteUses(id);
     const where = [u.scenes ? `${u.scenes} scene${u.scenes === 1 ? '' : 's'}` : '', u.live ? `${u.live} layer${u.live === 1 ? '' : 's'} playing now` : ''].filter(Boolean).join(' and ');
     const close = () => { bg.remove(); D.removeEventListener('keydown', key, true); };
-    const ok = () => { close(); setPaletteColor(id, hex); if (o.link) o.link.set(id); done(); renderRight(); showPalNote(); };
+    // (its name can change in the same go)
+    const nameIn = h('input', { type: 'text', class: 'owname', value: hit.c.name, 'aria-label': 'Name of the colour', maxlength: 60 });
+    const ok = () => {
+      close();
+      const nm = nameIn.value.trim();
+      if (nm && nm !== hit.c.name) hit.c.name = nm.slice(0, 60);
+      setPaletteColor(id, hex);
+      if (o.link) o.link.set(id);
+      done(); renderRight(); showPalNote();
+    };
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Enter') { e.preventDefault(); ok(); } };
     const card = (hx, label) => h('div', { class: 'owc' }, h('i', { style: { background: hx } }), h('span', { class: 'mono' }, hx), h('small', null, label));
     const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
@@ -220,12 +229,13 @@ function openColorPicker(anchor, o) {
         h('header', null, `Overwrite ${hit.c.name}?`),
         h('div', { class: 'mb' },
           h('div', { class: 'owrow' }, card(hit.c.hex, 'Now'), h('span', { class: 'owarr' }, '→'), card(hex, 'Becomes')),
+          row('Name', nameIn),
           h('p', null, h('b', null, hit.c.name), ` in ${hit.P.name}. `, where ? `Everything using it changes with it: ${where}.` : 'Nothing else uses it now.'),
           h('p', { class: 'muted' }, 'This colour follows it again. Undo takes it back.')),
         h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Overwrite'))));
     D.body.append(bg);
     D.addEventListener('keydown', key, true);
-    bg.querySelector('.btn.primary').focus();
+    nameIn.focus(); nameIn.select();
   };
   const pickPal = c => {
     lift(); keep = true; fromRGB(fromHex(c.hex)); keep = false;
