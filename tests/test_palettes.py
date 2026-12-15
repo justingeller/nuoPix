@@ -1,5 +1,5 @@
 # Colour palettes: the show's colours by name, in the colour picker under Presets (with its (i)). None at first; the
-# colour picked saved in a palette by name (+ Save) and the control linked to it; a ready-made palette added from the
+# colour picked saved in a new palette by name, the palette named in the same go (+ Create new) and the control linked to it; a ready-made palette added from the
 # window (a mood, and colour theory round a hue); a palette colour picked for an effect's colour linking it (the swatch
 # showing its name); the link kept in a scene; the palette colour changed (right-click Make it the colour above, and in
 # the window) changing every linked control, playing and in scenes, as one step of undo; another colour picked by hand
@@ -49,21 +49,27 @@ try:
     if pop.count() == 0: sw().click(); time.sleep(0.3)
     check("none yet: a line offers saving a colour or a ready-made palette", "None yet" in pop.inner_text())
 
-    # ---------- + Save: the colour above into a palette, by name, and this control linked to it
+    # ---------- + Create new: a new palette named and its first colour saved in one go, this control linked to it
     hx = pop.locator("input[aria-label='Hex colour']"); hx.fill("#FF6000"); hx.press("Enter"); time.sleep(0.2)
-    pop.locator(".cplink", has_text="+ Save").click(); time.sleep(0.2)
-    nm = pop.locator(".cpsave input[aria-label='Name of the colour']")
-    check("+ Save asks a name, the colour's lighting name at first", nm.count() == 1 and nm.input_value() == "Orange", nm.input_value() if nm.count() else None)
-    nm.fill("Brand orange"); nm.press("Enter"); time.sleep(0.3)
+    pop.locator(".cplink", has_text="+ Create new").click(); time.sleep(0.2)
+    pn = pop.locator(".cpsave input[aria-label='Name of the new palette']"); nm = pop.locator(".cpsave input[aria-label='Name of the colour']")
+    check("+ Create new with no palettes yet: a new palette, its name and the colour's (its lighting name at first)", pn.count() == 1 and nm.count() == 1 and nm.input_value() == "Orange"
+          and pop.locator(".cpsave select").input_value() == "", nm.input_value() if nm.count() else None)
+    pn.fill("Brand"); nm.fill("Brand orange"); pop.locator(".cpsave button", has_text="Create").click(); time.sleep(0.3)
     P = ev("olm.project.palettes")
-    check("…saved in a new palette, My colours", len(P) == 1 and P[0]["name"] == "My colours" and P[0]["colors"][0]["name"] == "Brand orange" and P[0]["colors"][0]["hex"] == "#FF6000", P)
+    check("…the palette made with its name and its first colour at once", len(P) == 1 and P[0]["name"] == "Brand" and P[0]["colors"][0]["name"] == "Brand orange" and P[0]["colors"][0]["hex"] == "#FF6000", P)
     check("…and this colour linked to it: the swatch shows its name", link() == P[0]["colors"][0]["id"] and "Brand orange" in sw().inner_text(), sw().inner_text())
+    hx.fill("#FFD1A3"); hx.press("Enter"); time.sleep(0.2)
+    pop.locator(".cplink", has_text="+ Create new").click(); time.sleep(0.2)
+    check("…again: the last palette chosen, no palette name asked", pop.locator(".cpsave select").input_value() == P[0]["id"] and pn.count() == 0)
+    nm.fill("Stage white"); nm.press("Enter"); time.sleep(0.3)
+    check("…the colour added to it", [c["name"] for c in ev("olm.project.palettes[0].colors")] == ["Brand orange", "Stage white"])
     pg.keyboard.press("Escape"); time.sleep(0.2)
 
     # ---------- a ready-made palette: a mood, and colour theory round a hue
     ev("openPalettes()"); time.sleep(0.3)
     win = pg.locator(".modal.palwin")
-    check("the palettes' window: My colours, and Add a palette with Moods, Colour theory, Empty", win.count() == 1 and win.locator(".palname").first.input_value() == "My colours"
+    check("the palettes' window: Brand, and Add a palette with Moods, Colour theory, Empty", win.count() == 1 and win.locator(".palname").first.input_value() == "Brand"
           and [b.strip().lower() for b in win.locator(".mb > .seg button").all_inner_texts()] == ["moods", "colour theory", "empty"])
     win.locator(".palmood", has_text="Ocean").click(); time.sleep(0.3)
     oc = ev("olm.project.palettes.find(P => P.name === 'Ocean')")
@@ -74,7 +80,7 @@ try:
     tri = ev("olm.project.palettes[olm.project.palettes.length - 1]")
     check("colour theory: Triadic from red, three colours a third of the wheel apart", tri["name"] == "Triadic · Red" and [c["hex"] for c in tri["colors"]] == ["#FF0000", "#00FF00", "#0000FF"], tri)
     used = win.locator(".palette").first.locator(".palc .uses").first.inner_text()
-    check("each colour says where it is used", used == "1 playing", used)
+    check("each colour says where it is used", used == "Not used", used)
     win.locator("footer button", has_text="Done").click(); time.sleep(0.3)
 
     # ---------- a palette colour picked: linked; kept in a scene
