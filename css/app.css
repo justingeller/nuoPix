@@ -1648,8 +1648,9 @@ body.sceneswin > .dockbody { height: 100%; }
 .swatchdot { display: inline-block; width: 14px; height: 14px; vertical-align: middle; }
 /* keyframes: a clip unfolded shows a row per curve under its strip, the line in aluminium (what you move), keys as
    small diamonds (a square on Hold, hollow when eased), the one picked white; colours as a band */
-.tlclip .tlhdr { padding-right: 30px; }
-.tlkplus { position: absolute; top: 0; right: 10px; width: 16px; height: 15px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 14px; cursor: pointer; z-index: 3; }
+.tlclip .tlhdr { padding-right: 84px; }
+.tlkplus { position: absolute; top: 1px; right: 8px; height: 14px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: 600 9px/14px var(--label); letter-spacing: .1em;
+  text-transform: uppercase; white-space: nowrap; cursor: pointer; z-index: 3; }
 .tlkplus:hover { color: var(--text); }
 /* the level on the picture: its line in aluminium (dashed while it has no keys), its keys on it */
 .tllevel { position: absolute; left: 0; right: 0; top: 15px; height: calc(var(--tlrow, 50px) - 25px); pointer-events: none; }
@@ -1697,8 +1698,6 @@ body.sceneswin > .dockbody { height: 100%; }
 .tlkb { flex: none; width: 16px; height: 16px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 16px; cursor: pointer; opacity: 0; }
 .tlkrow:hover .tlkb { opacity: 1; }
 .tlkb:hover { color: var(--text); }
-.tlkadd { flex: none; height: 18px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 9.5px var(--label); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-.tlkadd:hover { color: var(--text); }
 
 /* panels moved to a side: one more tab there, with a ✕; their body; the side's inner edge dragged for its width */
 aside { position: relative; }

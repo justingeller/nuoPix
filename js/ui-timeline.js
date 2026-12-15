@@ -295,7 +295,7 @@ function clipEl(T, z, c) {
     h('span', { class: 'tledge l' }), h('span', { class: 'tledge r' }),
     h('span', { class: 'tlfin' }), h('span', { class: 'tlfout' }),
     h('button', { type: 'button', class: 'tlkplus', title: 'Animate a control of its scene\'s effects', 'aria-label': 'Add a control to animate',
-      onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); curveMenu(e.currentTarget, T, z, c); } }, '+'),
+      onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); curveMenu(e.currentTarget, T, z, c); } }, '+ Control'),
   );
   paintClip(el, c);
   // the fades' handles, on the line where each ramp meets the level: dragged for its length, right-clicked for its shape
@@ -641,14 +641,13 @@ const tlKH = col => (col ? Math.max(18, Math.round(tlRow() * 0.45)) : Math.max(2
 function controlRows(T, z, c, laneStyle) {
   const sc = z.scenes.find(s => s.id === c.scene), tag = z.tag ? { '--tag': z.tag } : null, x = c.start * ui.tlZoom + 'px', w = Math.max(4, c.dur * ui.tlZoom) + 'px';
   const cvs = tlParamCurves(c), open = tlIsOpen(c);
-  const add = h('button', { type: 'button', class: 'tlkadd', title: 'Animate a control of its scene\'s effects', onclick: e => curveMenu(e.currentTarget, T, z, c) }, '+ Control');
   const rows = [h('div', { class: 'tlrow tlkhead', 'data-clip-of': c.id },
     h('div', { class: 'tllabel', style: tag },
       h('button', { type: 'button', class: 'tlfold', 'aria-expanded': String(open), title: (open ? 'Fold' : 'Unfold') + ' its controls (' + cvs.length + ')',
         'aria-label': (open ? 'Fold' : 'Unfold') + ' the controls of ' + (sc ? sc.name : 'the clip'), onclick: () => tlToggleOpen(c) },
         open ? '▾ ' : '▸ ', h('span', null, sc ? sc.name : '?'), open ? null : h('span', { class: 'tlkn mono' }, String(cvs.length)))),
     h('div', { class: 'tllane', style: laneStyle() },
-      h('span', { class: 'tlkspan', style: { left: x, width: w } }, add, cvs.length ? null : h('span', { class: 'tlkhint' }, 'Nothing animated yet'))))];
+      h('span', { class: 'tlkspan', style: { left: x, width: w } }, cvs.length ? null : h('span', { class: 'tlkhint' }, 'Nothing animated yet: + Control on the clip'))))];
   if (!open) return rows;
   for (const cv of cvs) {
     const inp = tlRowInput(cv), name = tlCurveName(cv, inp), col = !!inp && inp.TYPE === 'color', H = tlKH(col);

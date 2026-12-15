@@ -53,7 +53,7 @@ try:
     # ---------- unfolding
     check("a clip has no keyframes at first; it is as tall as before", E(f"!{C}.curves") and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
     check("a zone's head over its lanes, numbered", pg.locator(f"#dockBody .tlzrow").count() == E("project.zones.length") and pg.locator("#dockBody .tllanel .tlln").count() >= E("project.zones.length"))
-    check("while it animates nothing, no head under its lane; a + always on its header", pg.locator("#dockBody .tlkhead").count() == 0 and clip().locator(".tlkplus").is_visible())
+    check("while it animates nothing, no head under its lane; + Control always on its header", pg.locator("#dockBody .tlkhead").count() == 0 and clip().locator(".tlkplus").is_visible())
     st = E("(() => { const p = $('#dockBody .tlclip .tllevel path.lv'); return p ? [p.classList.contains('none'), getComputedStyle(p).strokeDasharray, getComputedStyle(p).display] : null; })()")
     check("…its level a solid line on the picture even with no keys", st and st[0] and st[1] in ("none", "") and st[2] != "none", st)
     clip().locator(".tlkplus").click(); time.sleep(0.2)
@@ -61,10 +61,10 @@ try:
     check("its + offers the Level and the scene's effect", any("Level" in t for t in items) and any(E(f"srcById('{S}').name") in t for t in items), items)
     pg.keyboard.press("Escape")
     E(f"(() => {{ const T = {TT}, z = zoneById('{Z}'); addCurve(T, z, {C}, {{ kind: 'level' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{F}' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{COL}' }}); }})()"); time.sleep(0.3)
-    check("with controls, a head under its lane: its scene's name and how many, folded, + Control; the clip as tall as before", pg.locator("#dockBody .tlkhead").count() == 1
+    check("with controls, a head under its lane: its scene's name and how many, folded; + Control on the clip; the clip as tall as before", pg.locator("#dockBody .tlkhead").count() == 1
           and pg.locator("#dockBody .tlkrow").count() == 0 and pg.locator("#dockBody .tlkhead .tlfold").get_attribute("aria-expanded") == "false"
           and E(f"zoneById('{Z}').scenes.find(s => s.id === {C}.scene).name") in pg.locator("#dockBody .tlkhead .tlfold").inner_text()
-          and pg.locator("#dockBody .tlkhead .tlkadd").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
+          and clip().locator(".tlkplus").inner_text().lower() == "+ control" and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
     pg.locator("#dockBody .tlkhead .tlfold").click(); time.sleep(0.3)
     cv = E(f"{C}.curves.map(c => [c.kind, c.ctl || '', c.keys.length, c.keys[0].t, c.keys[1].t])")
     check("a curve added has two keys, at the clip's start and end", cv == [["level", "", 2, 0, 8], ["param", F, 2, 0, 8], ["param", COL, 2, 0, 8]], cv)
