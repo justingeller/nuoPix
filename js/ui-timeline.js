@@ -245,7 +245,7 @@ function tlTracks(T, mine) {
       const label = h('div', { class: 'tllabel tllanel', style: tag },
         h('span', { class: 'tlln mono', title: 'Lane ' + (k + 1) + (n > 1 && k === n - 1 ? ': shows over the lanes below' : '') }, String(k + 1)));
       grid.append(h('div', { class: 'tlrow' + (k ? ' sub' : '') }, label, lane));
-      for (const c of clips.filter(c => (c.lane || 0) === k && tlIsOpen(c)).sort((a, b) => a.start - b.start)) grid.append(...controlRows(T, z, c, laneStyle));
+      for (const c of clips.filter(c => (c.lane || 0) === k && (tlIsOpen(c) || tlParamCurves(c).length)).sort((a, b) => a.start - b.start)) grid.append(...controlRows(T, z, c, laneStyle));
     }
   }
   // over all of it: the loop's region and the playhead
@@ -294,9 +294,8 @@ function clipEl(T, z, c) {
       ),
     h('span', { class: 'tledge l' }), h('span', { class: 'tledge r' }),
     h('span', { class: 'tlfin' }), h('span', { class: 'tlfout' }),
-    h('button', { type: 'button', class: 'tlunf', 'aria-expanded': String(open), 'aria-label': (open ? 'Fold ' : 'Unfold ') + (sc ? sc.name : 'the clip') + '\'s keyframes',
-      title: open ? 'Fold its keyframes' : keyed ? 'Its keyframes (' + c.curves.length + ')' : 'Keyframes: animate its level and its effects\' controls',
-      onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); tlToggleOpen(c); } }, keyed ? '◆' : ''),
+    h('button', { type: 'button', class: 'tlkplus', title: 'Animate a control of its scene\'s effects', 'aria-label': 'Add a control to animate',
+      onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); curveMenu(e.currentTarget, T, z, c); } }, '+'),
   );
   paintClip(el, c);
   // the fades' handles, on the line where each ramp meets the level: dragged for its length, right-clicked for its shape
@@ -361,12 +360,13 @@ function clipEl(T, z, c) {
     const win = el.ownerDocument.defaultView;
     win.addEventListener('pointermove', mv); win.addEventListener('pointerup', up); win.addEventListener('pointercancel', up);
   });
-  // (the clip holds the pointer once pressed, so a double-click on its picture comes here: a level key, when unfolded)
+  // (the clip holds the pointer once pressed, so a double-click on its picture comes here: a level key; on its header,
+  // its control tracks folded or unfolded, or with none yet, what to animate)
   el.addEventListener('dblclick', e => {
     e.stopPropagation();
     const ov = el.querySelector('.tllevel'), r = ov && ov.getBoundingClientRect();
-    if (tlIsOpen(c) && r && e.clientY >= r.top && e.clientY <= r.bottom && ov._dbl) { ov._dbl(e); return; }
-    tlToggleOpen(c);
+    if (r && e.clientY >= r.top && e.clientY <= r.bottom && ov._dbl) { ov._dbl(e); return; }
+    if (tlParamCurves(c).length || tlIsOpen(c)) tlToggleOpen(c); else curveMenu({ x: e.clientX, y: e.clientY }, T, z, c);
   });
   onRightClick(el, e => clipMenu(e, T, z, c));
   return el;
@@ -458,7 +458,8 @@ function clipMenu(anchor, T, z, c) {
   menu(anchor, [
     { head: (z.scenes.find(s => s.id === c.scene) || { name: '?' }).name + ' · ' + z.name },
     ['Play from here', () => { tlSeek(T, c.start); tlPlay(T); }],
-    [tlIsOpen(c) ? 'Fold keyframes' : 'Keyframes', () => tlToggleOpen(c)],
+    ['Animate a control…', () => curveMenu(anchor, T, z, c)],
+    tlParamCurves(c).length ? [tlIsOpen(c) ? 'Fold its controls' : 'Unfold its controls', () => tlToggleOpen(c)] : null,
     ['Scene', null, { sub: z.scenes.map(sc => [sc.name, () => { c.scene = sc.id; tl.clips[z.id] = undefined; commit({ lists: false }); refreshTimeline(); }, { key: sc.id === c.scene ? '✓' : '' }]) }],
     ['Duplicate after it', () => duplicateClip(T, z, c)],
     ['Delete', () => deleteClip(T, z, c), { key: 'Del' }],
@@ -636,17 +637,19 @@ function keyEl(c, cv, k, x, y) {
 // A clip unfolded: under its lane, a head (its scene's name to fold them, + Control) and a track per control of its
 // effects it animates (the controls are the scene's), each with its name on the left and its curve over the clip's
 // time; a colour a band of its colours, each key in its own colour
-const tlKH = col => (col ? Math.max(30, Math.round(tlRow() * 0.65)) : Math.max(48, Math.round(tlRow() * 1.1)));
+const tlKH = col => (col ? Math.max(18, Math.round(tlRow() * 0.45)) : Math.max(28, tlRow() - 8));
 function controlRows(T, z, c, laneStyle) {
   const sc = z.scenes.find(s => s.id === c.scene), tag = z.tag ? { '--tag': z.tag } : null, x = c.start * ui.tlZoom + 'px', w = Math.max(4, c.dur * ui.tlZoom) + 'px';
-  const cvs = tlParamCurves(c);
+  const cvs = tlParamCurves(c), open = tlIsOpen(c);
   const add = h('button', { type: 'button', class: 'tlkadd', title: 'Animate a control of its scene\'s effects', onclick: e => curveMenu(e.currentTarget, T, z, c) }, '+ Control');
   const rows = [h('div', { class: 'tlrow tlkhead', 'data-clip-of': c.id },
     h('div', { class: 'tllabel', style: tag },
-      h('button', { type: 'button', class: 'tlfold', 'aria-expanded': 'true', title: 'Fold its controls', 'aria-label': 'Fold the controls of ' + (sc ? sc.name : 'the clip'), onclick: () => tlToggleOpen(c) },
-        '▾ ', h('span', null, sc ? sc.name : '?'))),
+      h('button', { type: 'button', class: 'tlfold', 'aria-expanded': String(open), title: (open ? 'Fold' : 'Unfold') + ' its controls (' + cvs.length + ')',
+        'aria-label': (open ? 'Fold' : 'Unfold') + ' the controls of ' + (sc ? sc.name : 'the clip'), onclick: () => tlToggleOpen(c) },
+        open ? '▾ ' : '▸ ', h('span', null, sc ? sc.name : '?'), open ? null : h('span', { class: 'tlkn mono' }, String(cvs.length)))),
     h('div', { class: 'tllane', style: laneStyle() },
       h('span', { class: 'tlkspan', style: { left: x, width: w } }, add, cvs.length ? null : h('span', { class: 'tlkhint' }, 'Nothing animated yet'))))];
+  if (!open) return rows;
   for (const cv of cvs) {
     const inp = tlRowInput(cv), name = tlCurveName(cv, inp), col = !!inp && inp.TYPE === 'color', H = tlKH(col);
     const g = h('span', { class: 'tlkgraph' + (col ? ' color' : ''), 'data-clip': c.id, 'data-curve': tlCurveKey(cv), style: { left: x, width: w, height: H + 'px' },
@@ -746,7 +749,7 @@ function paintLevel(el, T, z, c) {
   ov.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${ghost}<path d="${mid}" class="lv${cv ? '' : ' none'}"/>` +
     (fi > 0 ? `<path d="${ramp(0, fi)}" class="fd"/>` : '') + (fo > 0 ? `<path d="${ramp(m1, c.dur)}" class="fd"/>` : '') + '</svg>';
   ov.title = el.classList.contains('tlaclip') ? 'Volume: double-click the waveform to add a key, drag the line between two keys up or down'
-    : tlIsOpen(c) ? 'Level: double-click the picture to add a key, drag the line between two keys up or down' : '';
+    : 'Level: double-click the picture to add a key, drag the line between two keys up or down';
   if (cv) for (const k of cv.keys) if (k.t >= -1e-6 && k.t <= c.dur + 1e-6) ov.append(keyEl(c, cv, k, k.t * ui.tlZoom, tlYOf(clamp(k.v, 0, 1), H)));
   const fin = el.querySelector('.tlfin'), fout = el.querySelector('.tlfout');
   if (fin) fin.style.top = 15 + tlYOf(lvAt(fi), H) + 'px';
@@ -767,12 +770,14 @@ function wireLevel(ov, T, z, c, el) {
   const fAt = ev => clamp(tlFOf(ev.clientY - ov.getBoundingClientRect().top, tlStripH()), 0, 1);
   const ensure = () => tlLevelCurve(c) || addCurve(T, z, c, { kind: 'level' }, true);
   ov.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || !(tlIsOpen(c) || el.classList.contains('tlaclip'))) return;
+    if (e.button !== 0) return;
     const kel = e.target.closest('.tlkey');
     if (kel) { e.stopPropagation(); e.preventDefault(); pressKey(e, T, z, c, el, kel); return; }
     const t = (e.clientX - ov.getBoundingClientRect().left) / ui.tlZoom, cv = tlLevelCurve(c);
-    // (over a fade the line is its ramp: the clip moves)
+    // (over a fade the line is its ramp: the clip moves; a clip not picked yet is picked first, so a short track's
+    // line doesn't take the press meant for the clip)
     if (t < (c.fadeIn || 0) || t > c.dur - (c.fadeOut || 0)) return;
+    if (!el.classList.contains('tlaclip') && ui.tlSel !== c.id && !tlIsOpen(c)) return;
     const y = tlYOf(cv ? clamp(+tlCurveAt(cv, t, TL_LEVEL) || 0, 0, 1) : 1, tlStripH());
     if (Math.abs(e.clientY - ov.getBoundingClientRect().top - y) > 5) return;
     // the line: the two keys either side of the mouse move up or down together
@@ -895,7 +900,7 @@ function curveMenu(anchor, T, z, c) {
   const items = [{ head: 'Animate in this clip' }];
   if (!has('level')) items.push(['Level, on the picture', () => addCurve(T, z, c, { kind: 'level' })]);
   for (const s of srcs) {
-    const sub = controlsOf(s).filter(inp => !has(s.id + '|' + inp.NAME)).map(inp => [inp.LABEL || inp.NAME, () => addCurve(T, z, c, { kind: 'param', src: s.id, ctl: inp.NAME })]);
+    const sub = controlsOf(s).filter(inp => !has(s.id + '|' + inp.NAME)).map(inp => [inp.LABEL || inp.NAME, () => { if (!tlIsOpen(c)) ui.tlOpen = ui.tlOpen.concat(c.id); addCurve(T, z, c, { kind: 'param', src: s.id, ctl: inp.NAME }); }]);
     if (sub.length) items.push([s.name, null, { sub }]);
   }
   if (items.length === 1) items.push(['Nothing more to animate', null, { disabled: true }]);
@@ -1070,9 +1075,9 @@ function tlFit(T) {
   // the sections, each zone's head and each unfolded clip's
   let rows = project.zones.reduce((n, z) => n + ((T.lanes && T.lanes[z.id]) || 1), 0) + (ui.tlAudioFold ? 0 : Math.max(1, T.audios.length));
   let fixed = 24 + 22 * 2 + (ui.tlAudioFold ? 22 : 0) + 4 + project.zones.length * 25;
-  for (const cs of Object.values(T.tracks)) for (const c of cs) if (tlIsOpen(c)) {
+  for (const cs of Object.values(T.tracks)) for (const c of cs) if (tlIsOpen(c) || tlParamCurves(c).length) {
     fixed += 23;
-    for (const cv of tlParamCurves(c)) { const i = tlRowInput(cv); rows += i && i.TYPE === 'color' ? 0.65 : 1.1; fixed += 1; }
+    if (tlIsOpen(c)) for (const cv of tlParamCurves(c)) { const i = tlRowInput(cv); rows += i && i.TYPE === 'color' ? 0.45 : 1; fixed += i && i.TYPE === 'color' ? 1 : -7; }
   }
   ui.tlRowH = clamp(Math.floor((sc.clientHeight - fixed) / Math.max(1, rows)), 30, 160);
   ui.tlZoom = clamp((sc.clientWidth - TL_LABEL - 12) / end, 4, 240);

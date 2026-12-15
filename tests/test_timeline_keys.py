@@ -52,21 +52,25 @@ try:
 
     # ---------- unfolding
     check("a clip has no keyframes at first; it is as tall as before", E(f"!{C}.curves") and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
-    clip().hover(); pg.locator("#dockBody .tlclip .tlunf").first.click(); time.sleep(0.3)
     check("a zone's head over its lanes, numbered", pg.locator(f"#dockBody .tlzrow").count() == E("project.zones.length") and pg.locator("#dockBody .tllanel .tlln").count() >= E("project.zones.length"))
-    check("its ▸ unfolds it: a head under its lane with its scene's name and + Control, the clip as tall as before", pg.locator("#dockBody .tlkhead").count() == 1
-          and E(f"zoneById('{Z}').scenes.find(s => s.id === {C}.scene).name") in pg.locator("#dockBody .tlkhead .tlfold").inner_text()
-          and pg.locator("#dockBody .tlkhead .tlkadd").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
-    check("…its level a dashed line on the picture while it has no keys", pg.locator("#dockBody .tlclip.open .tllevel path.none").count() == 1)
-    pg.locator("#dockBody .tlkhead .tlkadd").click(); time.sleep(0.2)
+    check("while it animates nothing, no head under its lane; a + always on its header", pg.locator("#dockBody .tlkhead").count() == 0 and clip().locator(".tlkplus").is_visible())
+    st = E("(() => { const p = $('#dockBody .tlclip .tllevel path.lv'); return p ? [p.classList.contains('none'), getComputedStyle(p).strokeDasharray, getComputedStyle(p).display] : null; })()")
+    check("…its level a solid line on the picture even with no keys", st and st[0] and st[1] in ("none", "") and st[2] != "none", st)
+    clip().locator(".tlkplus").click(); time.sleep(0.2)
     items = E("[...document.querySelectorAll('.menu button')].map(b => b.textContent.trim())")
-    check("+ Control offers the Level and the scene's effect", any("Level" in t for t in items) and any(E(f"srcById('{S}').name") in t for t in items), items)
+    check("its + offers the Level and the scene's effect", any("Level" in t for t in items) and any(E(f"srcById('{S}').name") in t for t in items), items)
     pg.keyboard.press("Escape")
     E(f"(() => {{ const T = {TT}, z = zoneById('{Z}'); addCurve(T, z, {C}, {{ kind: 'level' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{F}' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{COL}' }}); }})()"); time.sleep(0.3)
+    check("with controls, a head under its lane: its scene's name and how many, folded, + Control; the clip as tall as before", pg.locator("#dockBody .tlkhead").count() == 1
+          and pg.locator("#dockBody .tlkrow").count() == 0 and pg.locator("#dockBody .tlkhead .tlfold").get_attribute("aria-expanded") == "false"
+          and E(f"zoneById('{Z}').scenes.find(s => s.id === {C}.scene).name") in pg.locator("#dockBody .tlkhead .tlfold").inner_text()
+          and pg.locator("#dockBody .tlkhead .tlkadd").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
+    pg.locator("#dockBody .tlkhead .tlfold").click(); time.sleep(0.3)
     cv = E(f"{C}.curves.map(c => [c.kind, c.ctl || '', c.keys.length, c.keys[0].t, c.keys[1].t])")
     check("a curve added has two keys, at the clip's start and end", cv == [["level", "", 2, 0, 8], ["param", F, 2, 0, 8], ["param", COL, 2, 0, 8]], cv)
-    check("…a track for each control, its name on the left (the level stays on the picture, with its two keys there)", pg.locator("#dockBody .tlkrow").count() == 2
-          and item(0).get_attribute("data-curve") == f"{S}|{F}" and item(0).locator(".tlcn").inner_text() != "" and pg.locator("#dockBody .tllevel .tlkey").count() == 2)
+    check("▸ unfolds a track for each control, about the clip's height, its name on the left (the level stays on the picture, with its two keys there)", pg.locator("#dockBody .tlkrow").count() == 2
+          and item(0).get_attribute("data-curve") == f"{S}|{F}" and item(0).locator(".tlcn").inner_text() != "" and pg.locator("#dockBody .tllevel .tlkey").count() == 2
+          and abs(item(0).bounding_box()["height"] - clip().bounding_box()["height"]) <= 2)
     gb0, cb0 = graph(0).bounding_box(), clip().bounding_box()
     check("…its curve over the clip's time, its two keys on it", graph(0).locator("path").count() == 1 and graph(0).locator(".tlkey").count() == 2
           and abs(gb0["x"] - cb0["x"]) < 2 and abs(gb0["width"] - cb0["width"]) < 2, (gb0, cb0))
@@ -186,9 +190,9 @@ try:
     check("undo brings it back", E(f"{C}.curves.length") == 3)
     check("the clip stays unfolded through undo", pg.locator("#dockBody .tlclip.open").count() == 1)
     clip().dblclick(position={"x": 30, "y": 8}); time.sleep(0.3)
-    check("a double-click on its header folds it; its ◆ says it has keyframes, the level's line stays on its picture",
-          pg.locator("#dockBody .tlclip.open").count() == 0 and pg.locator("#dockBody .tlclip.keyed").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2
-          and pg.locator("#dockBody .tlclip .tllevel path.lv:not(.none)").count() == 1)
+    check("a double-click on its header folds it; its head stays (to unfold it again), the level's line and keys on its picture",
+          pg.locator("#dockBody .tlclip.open").count() == 0 and pg.locator("#dockBody .tlkhead").count() == 1 and pg.locator("#dockBody .tlkrow").count() == 0
+          and abs(clip().bounding_box()["height"] - 42) < 2 and pg.locator("#dockBody .tlclip .tllevel path.lv:not(.none)").count() == 1 and pg.locator("#dockBody .tllevel .tlkey").first.is_visible())
 
     # ---------- a colour's keys: picked in the list, the graph's height its band, each key larger in its own colour; a click opens the colour picker
     E(f"(() => {{ const c = {C}; c.curves[2].keys = [{{ t: 0, v: [1, 0, 0, 1], ease: 'linear' }}, {{ t: c.dur, v: [0, 0, 1, 1], ease: 'linear' }}]; ui.tlOpen = [c.id]; tlKeys.clear(); commit({{ lists: false }}); refreshTimeline(); }})()"); time.sleep(0.3)
@@ -196,11 +200,11 @@ try:
     look = crow.evaluate("""g => { const k = [...g.querySelectorAll('.tlkey')], r = g.getBoundingClientRect();
       return [k.length, k.map(e => getComputedStyle(e).backgroundColor), k.every(e => { const q = e.getBoundingClientRect(); return e.classList.contains('col') && q.width >= 12 && Math.abs(q.top + q.height / 2 - (r.top + r.height / 2)) < 2; }),
         getComputedStyle(g).backgroundImage.startsWith('linear-gradient'), r.height]; }""")
-    check("a colour's track: a band of its colours, its keys larger, each in its own colour, in the middle", look[0] == 2 and look[1] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"] and look[2] and look[3] and look[4] >= 30, look)
+    check("a colour's track: a band of its colours, its keys larger, each in its own colour, in the middle", look[0] == 2 and look[1] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"] and look[2] and look[3] and look[4] >= 18, look)
     E("ui.tlRowH = 150; refreshTimeline()"); time.sleep(0.3)
     hh = graph(1).bounding_box()["height"]
     E("ui.tlRowH = 50; refreshTimeline()"); time.sleep(0.3)
-    check("…taller with the tracks' height", hh > 90, hh)
+    check("…taller with the tracks' height", hh > 60, hh)
     crow.locator(".tlkey").first.click(); time.sleep(0.3)
     check("…a click on a key opens the colour picker there", pg.locator(".cpop").count() == 1 and ("at " + E(f"fmtTime({C}.start)")) in pg.locator(".cpop .cpt").text_content(), pg.locator(".cpop").count())
     hx = pg.locator(".cpop input[aria-label='Hex colour']"); hx.fill("#00ff00"); hx.press("Enter"); time.sleep(0.3)
@@ -218,7 +222,7 @@ try:
 
     # ---------- ▾ in the head folds the control tracks
     pg.locator("#dockBody .tlkhead .tlfold").click(); time.sleep(0.3)
-    check("▾ in its head folds its control tracks", pg.locator("#dockBody .tlkrow").count() == 0 and pg.locator("#dockBody .tlkhead").count() == 0 and pg.locator("#dockBody .tlclip.open").count() == 0)
+    check("▾ in its head folds its control tracks, the head staying", pg.locator("#dockBody .tlkrow").count() == 0 and pg.locator("#dockBody .tlkhead").count() == 1 and pg.locator("#dockBody .tlclip.open").count() == 0)
     E(f"ui.tlOpen = [{C}.id]; refreshTimeline()"); time.sleep(0.3)
 
     # ---------- fades: ramps on the picture up to the level, their shape from their handle's menu; eases in and out

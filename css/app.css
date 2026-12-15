@@ -1649,25 +1649,15 @@ body.sceneswin > .dockbody { height: 100%; }
 /* keyframes: a clip unfolded shows a row per curve under its strip, the line in aluminium (what you move), keys as
    small diamonds (a square on Hold, hollow when eased), the one picked white; colours as a band */
 .tlclip .tlhdr { padding-right: 30px; }
-.tlclip.open .tlhdr { padding-right: 48px; }
-.tlunf { position: absolute; top: 1px; right: 12px; height: 14px; min-width: 14px; padding: 0 2px; border: 0; background: none; color: var(--fader);
-  font-size: 8px; line-height: 14px; cursor: pointer; z-index: 3; opacity: 0; }
-.tlunf::after { content: '\25B8'; margin-left: 2px; color: var(--muted); font-size: 9px; }
-.tlclip.open .tlunf::after { content: '\25BE'; }
-.tlclip:hover .tlunf, .tlclip.sel .tlunf, .tlclip.keyed .tlunf, .tlclip.open .tlunf { opacity: 1; }
-.tlunf:hover::after { color: var(--text); }
+.tlkplus { position: absolute; top: 0; right: 10px; width: 16px; height: 15px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 14px; cursor: pointer; z-index: 3; }
+.tlkplus:hover { color: var(--text); }
 /* the level on the picture: its line in aluminium (dashed while it has no keys), its keys on it */
 .tllevel { position: absolute; left: 0; right: 0; top: 15px; height: calc(var(--tlrow, 50px) - 25px); pointer-events: none; }
-.tlclip.open .tllevel { pointer-events: auto; cursor: crosshair; }
+.tlclip .tllevel { pointer-events: auto; }
 .tllevel svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .tllevel path { fill: none; stroke: var(--fader); stroke-width: 1.5; }
-.tllevel path.none { stroke-dasharray: 3 3; opacity: .5; }
 .tllevel path.fd { opacity: .85; }
 .tllevel path.ghost { stroke-dasharray: 2 3; opacity: .3; stroke-width: 1; }
-.tlclip:not(.open) .tllevel path.ghost { display: none; }
-.tlclip:not(.open) .tllevel path { opacity: .55; }
-.tlclip:not(.open) .tllevel path.none { display: none; }
-.tlclip:not(.open) .tllevel .tlkey { display: none; }
 .tlband { position: fixed; z-index: 1000; border: 1px solid var(--sel); background: color-mix(in srgb, var(--sel) 10%, transparent); pointer-events: none; }
 /* a zone's head over its lanes (its name, + − for lanes); its lanes numbered under it */
 .tlrow.tlzrow { height: 24px; background: var(--bg1); }
@@ -1682,6 +1672,7 @@ body.sceneswin > .dockbody { height: 100%; }
 .tlkhead .tlfold { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 0; border: 0; background: none; color: var(--text2); font-size: 11px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
 .tlkhead .tlfold span { overflow: hidden; text-overflow: ellipsis; }
 .tlkhead .tlfold:hover { color: var(--text); }
+.tlkhead .tlkn { flex: none; margin-left: 6px; font-size: 10px; font-weight: 400; color: var(--muted); }
 .tlkspan { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line2); border-right: 1px solid var(--line2); }
 .tlkspan { display: flex; align-items: center; gap: 10px; padding-left: 8px; box-sizing: border-box; overflow: hidden; }
 .tlkhint { font-size: 10.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
