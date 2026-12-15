@@ -196,10 +196,14 @@ function openColorPicker(anchor, o) {
       ? [h('span', { html: lineIcon('link') }), h('span', null, h('b', null, hit.c.name), ` from ${hit.P.name}`)]
       : [h('span', null, `Changed from `, h('b', null, hit.c.name)), h('span', { class: 'fill' }),
         h('button', { class: 'btn sm', type: 'button', title: `${hit.c.name} becomes this colour, in everything using it`, onclick: () => {
-          setPaletteColor(lastPal, toHex(rgb));
-          if (o.link) o.link.set(lastPal);
-          done(); renderRight(); showPalNote();
-        } }, 'Update ' + hit.c.name)]));
+          const id = lastPal, hex = toHex(rgb), u = paletteUses(id);
+          const where = [u.scenes ? `${u.scenes} scene${u.scenes === 1 ? '' : 's'}` : '', u.live ? `${u.live} playing now` : ''].filter(Boolean).join(' and ');
+          confirmBox(`Overwrite ${hit.c.name}?`, `${hit.c.name} in the palette ${hit.P.name} becomes ${hex}. ${where ? `Everything using it changes with it: ${where}.` : 'Nothing else uses it now.'} This colour follows it again. Undo takes it back.`, 'Overwrite', () => {
+            setPaletteColor(id, hex);
+            if (o.link) o.link.set(id);
+            done(); renderRight(); showPalNote();
+          });
+        } }, 'Overwrite ' + hit.c.name)]));
   };
   const pickPal = c => {
     lift(); keep = true; fromRGB(fromHex(c.hex)); keep = false;
