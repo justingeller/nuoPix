@@ -61,6 +61,7 @@ function renderTimeline(body) {
       onclick: () => { ui.tlId = K.id; ui.tlSel = null; refreshTimeline(); }, oncontextmenu: e => { e.preventDefault(); timelineMenu(e.currentTarget, K); } }, K.name)),
     gbtn({ icon: 'plus', label: '+ New timeline', title: 'A new timeline: scenes on a track per zone, with an audio file', onclick: () => addTimeline() }),
     h('span', { class: 'fill' }),
+    T ? sceneTileBtn(T, 'timeline') : null,
     T ? gbtn({ icon: 'more', label: T.name + ' menu', title: T.name + ': rename, length, delete', onclick: e => timelineMenu(e.currentTarget, T) }) : null));
   if (!T) {
     panel.append(h('div', { class: 'cueempty' }, h('p', null, 'No timelines yet. A timeline plays scenes on a track per zone, in time with an audio file.'),
@@ -502,6 +503,7 @@ function waveform(A) {
 }
 function timelineMenu(anchor, T) {
   menu(anchor, [
+    [T.tile ? 'Remove from Scenes' : 'Add to Scenes', () => { setTile(T, !T.tile); refreshTimeline(); }],
     ['Rename…', () => timelineDialog(T)],
     ['Length…', () => timelineDialog(T)],
     ['Delete', () => confirmBox(`Delete ${T.name}?`, `Its clips go with it. ${MOD}Z brings it back.`, 'Delete', () => deleteTimeline(T))],

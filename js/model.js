@@ -99,7 +99,7 @@ function blankProject(name = 'Untitled') {
     fixtures: [], groups: [], controllers: [], sources: builtinSources(), zones: [newZone({ w: settings.compW, h: settings.compH, layers: [newLayer('b-rainbow')] })], guide: null,
     midi: { maps: [], order: [] }, macros: defaultMacros(), macroLinks: {},
     xfade: { on: false, a: '', b: '', x: 0, mode: 'mix', phone: false, own: true },
-    cueLists: [], timelines: [], palettes: [],
+    cueLists: [], timelines: [], palettes: [], masters: { cues: 1, tl: 1 },
   };
 }
 // A MIDI mapping (midi.js): a control (key: midi:<port>:<channel>:cc|note:<number>) drives a target (to: master,
@@ -368,8 +368,15 @@ const xfDriven = z => { const p = xfZones(); return !!p && p.includes(z); };
 // A zone's level as it shows: its own (its slider, MIDI, a phone) and, for A and B while the X-Fader is on, times the
 // fader's share for it, so each zone's slider is the most it can reach and the X-Fader mixes within that
 function zoneLevel(z) {
-  const own = clamp(numOr(z.opacity, 1), 0, 1), p = xfZones(), i = p ? p.indexOf(z) : -1;
+  const own = clamp(numOr(z.opacity, 1), 0, 1) * zoneRun(z), p = xfZones(), i = p ? p.indexOf(z) : -1;
   return i < 0 ? own : own * xfLevels(project.xfade.x, project.xfade.mode)[i];
+}
+// What a zone's level is multiplied by while it runs: the master of the Scenes panel's Cue lists or Timelines row
+// while one of those plays it (z._by: 'cues', 'tl'; never saved), and a stop fading it out (z._stopping, cues.js)
+function zoneRun(z) {
+  let k = z._by && project.masters ? clamp(numOr(project.masters[z._by], 1), 0, 1) : 1;
+  if (z._stopping) k *= clamp(1 - (clockT - z._stopping.start) / z._stopping.dur, 0, 1);
+  return k;
 }
 // Its modes: how A's and B's levels go as it moves; each with a small graph of them, A's level and B's,
 // from the fader's left to its right

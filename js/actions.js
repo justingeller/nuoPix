@@ -648,7 +648,7 @@ function recordCue(L) {
 }
 // Its zones as they show now (their scene and level), keeping each action's fade
 function updateCueFromNow(c) {
-  for (const a of c.actions) { const z = zoneById(a.zone); if (z) { a.scene = z.scene || ''; a.level = z.opacity; } }
+  for (const a of c.actions) { const z = zoneById(a.zone); if (z && a.kind === 'scene') { a.scene = z.scene || ''; a.level = z.opacity; } }
   commit({ lists: false }); refreshCues();
 }
 function moveCue(L, c, d) {
@@ -684,6 +684,7 @@ const snapshotLayers = z => cloneLayers(z.layers).map(L => {
 function goScene(z, sc, cut = false) {
   if (REMOTE_CLIENT) remoteOp({ op: 'scene', zone: z.id, scene: sc.id, cut });   // the main computer fades its output too
   else playlistManual(z, sc.id);
+  tlRelease(z); z._by = null;   // (by hand: no cue list's or timeline's any more)
   recallScene(z, sc, cut ? 0 : sc.fade);
   if (ui.zone !== z.id || !z.layers.some(L => L.id === ui.layer)) ui.layer = null;
   ui.zone = z.id;
@@ -694,6 +695,7 @@ function goScene(z, sc, cut = false) {
 // A zone's content stopped: it fades to black over the fade for new scenes (Settings), its playlist stops; a step of undo
 function stopZone(z) {
   if (REMOTE_CLIENT) remoteOp({ op: 'stop', zone: z.id }); else stopPlaylist(z);
+  tlRelease(z); z._by = null; z._stopping = null;
   if (!z.layers.length && !z.scene) return;
   startFade(z, project.settings.fade, null);
   z.layers = []; z.scene = null; z._tlAnim = false;
@@ -1245,4 +1247,31 @@ function movePalette(P, by) {
   if (i < 0 || j < 0 || j >= a.length) return;
   a.splice(i, 1); a.splice(j, 0, P);
   commit({ lists: false });
+}
+
+/* ---------- cue lists and timelines in the Scenes panel ---------- */
+// A cue list or a timeline stored as a scene: a tile in the Scenes panel's Cue lists or Timelines row (o.tile: stop the
+// other zones when it starts, and the zones that keep playing then); removed, it goes
+function setTile(o, on) {
+  if (on && !o.tile) o.tile = { stop: false, keep: [] };
+  else if (!on) delete o.tile;
+  commit();
+}
+function setTileOptions(o, stop, keep) {
+  if (!o.tile) return;
+  o.tile.stop = !!stop; o.tile.keep = keep.filter(id => zoneById(id));
+  commit();
+}
+// A row's master: how much of the light of the zones a cue list or the timeline plays shows (zoneRun)
+function setRowMaster(k, v, from) {
+  project.masters[k] = clamp(v, 0, 1);
+  for (const r of scenesRoots().flatMap(root => $$(`[data-vm="${k}"]`, root))) if (r !== from) { r.value = project.masters[k]; rangeFill(r); }
+  for (const t of scenesRoots().flatMap(root => $$(`[data-vm-pct="${k}"]`, root))) t.textContent = pct(project.masters[k]);
+}
+// ■ on a row: what its cue lists or timeline play stops, over the fade for new scenes
+function stopRow(k) {
+  if (k === 'cues') for (const L of project.cueLists) cueStop(L); else tlPause();
+  for (const z of project.zones) if (z._by === k) zoneFadeStop(z, project.settings.fade);
+  if (k === 'tl') tlStop(tlOf(tl.id));
+  refreshScenes();
 }

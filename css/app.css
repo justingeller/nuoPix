@@ -727,6 +727,27 @@ body.touchwin { height: 100vh; margin: 0; background: var(--pad); overflow: hidd
 .scene .s .fill { flex: 1; }
 .scene .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; max-width: calc(100% - var(--cut)); background: var(--live); }
 .scene.dragging { opacity: .4; }
+/* the Cue lists and Timelines rows: a tile per cue list or timeline in Scenes, the cue playing and the one on standby */
+.scene.vtile, .scenepanel .scenerow.wrap .scene.vtile { width: 184px; height: auto; min-height: 54px; grid-template-rows: auto 1fr auto; row-gap: 1px; }
+.scenerow.wrap .scene.vtile { width: auto; }
+.vtile .vbody { display: flex; flex-direction: column; justify-content: center; min-width: 0; font-size: 11.5px; color: var(--text2); }
+.vtile .vline { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vtile .vline.vsb { color: var(--muted); }
+.vtile .vline.muted { color: var(--muted); }
+.vtile .vk { flex: none; width: 10px; font-size: 9px; color: var(--muted); display: inline-flex; }
+.vtile .vk svg { width: 9px; height: 9px; }
+.vtile.live .vline:not(.vsb) .vk { color: var(--live); }
+.vtile .s { align-items: center; padding-right: 0; }
+.vtile .vnav { height: 16px; min-width: 20px; padding: 0 4px; font-size: 16px; line-height: 1; color: var(--text2); }
+.vtile .vnav:hover:not(:disabled) { color: var(--text); }
+.vtile .vnav:disabled { opacity: .3; }
+.vtile .vloop { display: inline-flex; color: var(--muted); }
+.vtile .vloop svg { width: 12px; height: 12px; }
+.vtile .vstop { font-size: 8px; color: var(--muted); }
+.vhead .nm { font-family: var(--label); text-transform: uppercase; letter-spacing: .04em; font-size: 11px; color: var(--text2); }
+.vblock { border-top: 1px dashed var(--line2); }
+.modal .checkrow.off { opacity: .45; }
+.modal .tkeep { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0 22px; max-height: 240px; overflow: auto; }
 .dragging { opacity: .45; }
 .drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .drop-after { box-shadow: inset 0 -2px 0 var(--accent); }

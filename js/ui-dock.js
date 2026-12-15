@@ -246,6 +246,14 @@ function setPanelPlace(k, p) {
   // the stage has another size: the whole canvas in view again
   requestAnimationFrame(() => { resizeView(); fitView(); redrawStage(); });
 }
+// A panel brought into view where it is: its window, its side's tab or the bottom panel's
+function showPanel(k) {
+  if (panelWinOpen(k)) { openPanelWindow(k); return; }
+  const p = placeOf(k);
+  if (p === 'bottom') { ui.dockTab = k; ui.dockCollapsed = false; savePrefs(); renderDock(); return; }
+  if (!sideShown(p)) (p === 'left' ? showLeft : showRight)(true);
+  openSideTab(p, k);
+}
 // A side's tab picked: a moved one, or (null) the side's own
 function openSideTab(side, k) {
   ui.sideOpen = Object.assign({}, ui.sideOpen, { [side]: k });
@@ -571,7 +579,105 @@ function renderScenes(body, where = 'dock') {
   }
   if (xf) rows.prepend(h('div', { class: 'xfpair' }, pair[0], pair[1]));
   if (!project.zones.length) rows.append(h('div', { class: 'empty' }, 'No zones yet.'));
+  for (const k of ['cues', 'tl']) { const b = showRow(k, where === 'side'); if (b) rows.append(b); }
   body.append(h('div', { class: 'scenepanel ss-' + sceneSizeAt(place) }, rows, foot));
+}
+// The Scenes panel's Cue lists and Timelines rows: a tile for each cue list or timeline added to Scenes (o.tile), under
+// a head with the row's master (how much of the light of the zones they play shows) and ■ (what they play stops)
+const SHOW_ROWS = { cues: ['Cue lists', 'cue list'], tl: ['Timelines', 'timeline'] };
+function showRow(k, wrap) {
+  const items = (k === 'cues' ? project.cueLists : project.timelines).filter(o => o.tile);
+  if (!items.length) return null;
+  const [name] = SHOW_ROWS[k], v = clamp(numOr(project.masters[k], 1), 0, 1);
+  const r = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: v, 'data-vm': k, 'aria-label': name + ' master',
+    title: `${name}' master: how much of the light of the zones ${k === 'cues' ? 'the cue lists play' : 'the timeline plays'} shows` });
+  r.addEventListener('input', () => setRowMaster(k, parseFloat(r.value), r));
+  r.addEventListener('change', commitSoft);
+  r.addEventListener('click', e => e.stopPropagation());
+  const playing = project.zones.some(z => z._by === k) || (k === 'tl' && tl.playing);
+  const stop = h('button', { class: 'btn sm icon zstop', type: 'button', disabled: !playing, 'aria-label': 'Stop ' + name,
+    title: `Stop: what the ${name.toLowerCase()} play fades to black over ${fmtV(project.settings.fade)} s (the fade for new scenes, in Settings)`,
+    html: '<svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="currentColor"/></svg>',
+    onclick: e => { e.stopPropagation(); stopRow(k); } });
+  const label = h('span', { class: 'nm' }, name), p = h('span', { class: 'mono muted', 'data-vm-pct': k }, pct(v));
+  const head = wrap ? h('div', { class: 'zhead compact vhead' }, h('div', { class: 'zt' }, label, midiSlot(r, 'vm:' + k, 110), p, stop))
+    : h('div', { class: 'zhead vhead' }, h('div', { class: 'zt' }, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
+  const tiles = h('div', { class: 'stiles' });
+  for (const o of items) tiles.append(k === 'cues' ? cueListTile(o) : timelineTile(o));
+  const row = h('div', { class: 'scenerow showrow' + (wrap ? ' wrap' : '') }, head, wrap ? tiles : hscroller(tiles, 'scenes:' + k));
+  return h('div', { class: 'zoneblock vblock', 'data-vrow': k }, row);
+}
+// A cue list's tile: the cue playing and the one on standby; a click is GO, ‹ › move the standby without playing
+function cueListTile(L) {
+  const st = cueProgress(L), live = !!st.cur && project.zones.some(z => z._by === 'cues' && cueListZones(L).has(z.id));
+  const nav = (txt, lbl, fn, off) => h('button', { class: 'gbtn vnav', type: 'button', 'aria-label': lbl, title: lbl, disabled: off, onclick: e => { e.stopPropagation(); fn(); } }, txt);
+  const i = st.standby ? L.cues.indexOf(st.standby) : L.cues.length;
+  const tile = h('div', { class: 'scene vtile' + (live ? ' live' : ''), role: 'button', tabindex: 0, 'data-cl': L.id,
+    title: `${L.name}: click for GO (the cue on standby plays). ‹ › move the standby without playing.` + (L.tile.stop ? '\nIt stops the other zones when it starts.' : '') },
+    h('div', { class: 't' }, h('span', { class: 'nm' }, L.name),
+      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + L.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, L, 'cues'); } }, '⋯')),
+    h('div', { class: 'vbody' },
+      h('div', { class: 'vline' + (st.cur ? '' : ' muted') }, h('span', { class: 'vk' }, '▶'), st.cur ? st.cur.num + ' · ' + cueTitle(st.cur) : '—'),
+      h('div', { class: 'vline vsb' + (st.standby ? '' : ' muted') }, h('span', { class: 'vk' }, '→'), st.standby ? st.standby.num + ' · ' + cueTitle(st.standby) : 'the end')),
+    h('div', { class: 's' }, nav('‹', 'Cue before on standby', () => cueBack(L), i <= 0), h('span', { class: 'fill' }),
+      L.tile.stop ? h('span', { class: 'vstop', title: 'It stops the other zones when it starts' }, '■') : null,
+      nav('›', 'Cue after on standby', () => cueSkip(L), !st.standby || !cueAfter(L, st.standby))),
+    h('i', { class: 'prog' }));
+  midiButton(tile, 'cl:' + L.id);   // a MIDI pad can be its GO
+  tile.querySelector('.t').insertBefore(tile.querySelector(':scope > .ftag'), tile.querySelector('.t > .x'));
+  tile.addEventListener('click', () => cueTileGo(L));
+  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); cueTileGo(L); } });
+  onRightClick(tile, e => showTileMenu(at(e), L, 'cues'));
+  return tile;
+}
+// A timeline's tile: a click plays it from the start (looping if it loops, else once)
+function timelineTile(T) {
+  const live = tl.id === T.id && tl.playing, loops = T.loop.mode !== 'off';
+  const tile = h('div', { class: 'scene vtile' + (live ? ' live' : ''), role: 'button', tabindex: 0, 'data-tlp': T.id,
+    title: `${T.name}: click to play it from the start${loops ? ' (it loops)' : ' (once)'}.` + (T.tile.stop ? '\nIt stops the other zones when it starts.' : '') },
+    h('div', { class: 't' }, h('span', { class: 'nm' }, T.name),
+      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + T.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, T, 'tl'); } }, '⋯')),
+    h('div', { class: 'vbody' }, h('div', { class: 'vline' }, h('span', { class: 'vk', html: lineIcon(live ? 'pause' : 'play') }), h('span', { class: 'vtime mono' }, fmtTime(tl.id === T.id ? tlPos() : 0) + ' / ' + fmtTime(T.length)))),
+    h('div', { class: 's' }, h('span', { class: 'vloop', title: loops ? 'It loops' : 'It plays once', html: lineIcon(loops ? (T.loop.mode === 'region' ? 'region' : 'loop') : 'once') }), h('span', { class: 'fill' }),
+      T.tile.stop ? h('span', { class: 'vstop', title: 'It stops the other zones when it starts' }, '■') : null),
+    h('i', { class: 'prog' }));
+  midiButton(tile, 'tlp:' + T.id);
+  tile.querySelector('.t').insertBefore(tile.querySelector(':scope > .ftag'), tile.querySelector('.t > .x'));
+  tile.addEventListener('click', () => tlTilePlay(T));
+  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); tlTilePlay(T); } });
+  onRightClick(tile, e => showTileMenu(at(e), T, 'tl'));
+  return tile;
+}
+function showTileMenu(anchor, o, k) {
+  const what = SHOW_ROWS[k][1];
+  menu(anchor, [
+    !isEl(anchor) && { head: o.name },
+    ['Stop the other zones…', () => tileOptions(o, k), { title: `Whether it stops the zones it doesn't play when it starts, and the ones it leaves alone` }],
+    ['Open the ' + what, () => { if (k === 'cues') { ui.cueList = o.id; showPanel('cues'); refreshCues(); } else { ui.tlId = o.id; showPanel('timeline'); refreshTimeline(); } }],
+    ['Remove from Scenes', () => { setTile(o, false); refreshCues(); refreshTimeline(); }],
+  ]);
+}
+// Its options: stop the other zones when it starts, but for the ones ticked (a bar's light…)
+function tileOptions(o, k) {
+  const own = k === 'cues' ? cueListZones(o) : tlZones(o), tmp = { stop: o.tile.stop, keep: new Set(o.tile.keep) };
+  const others = project.zones.slice().reverse().filter(z => !own.has(z.id));
+  const close = () => bg.remove();
+  const save = () => { setTileOptions(o, tmp.stop, [...tmp.keep]); close(); };
+  const list = h('div', { class: 'tkeep' });
+  const draw = () => list.replaceChildren(...(others.length ? others.map(z => h('label', { class: 'checkrow' + (tmp.stop ? '' : ' off') },
+    h('input', { type: 'checkbox', checked: tmp.keep.has(z.id), disabled: !tmp.stop, onchange: e => { if (e.target.checked) tmp.keep.add(z.id); else tmp.keep.delete(z.id); } }), zoneTag(z), z.name))
+    : [h('p', { class: 'note' }, `It plays on every zone.`)]));
+  draw();
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+    h('div', { class: 'modal', role: 'dialog', 'aria-label': o.name + ' in Scenes' },
+      h('header', null, o.name),
+      h('div', { class: 'mb' },
+        h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', checked: tmp.stop, 'aria-label': 'Stop the other zones when it starts', onchange: e => { tmp.stop = e.target.checked; draw(); } }),
+          'Stop the other zones when it starts'),
+        h('p', { class: 'note' }, `They fade out over the fade for new scenes. Tick the ones that keep playing:`),
+        list),
+      h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save'))));
+  uiDocNow().body.append(bg);
 }
 // The crossfader, while it is on: A's preview and zone, the fader, B's zone and preview
 function xfadeStrip() {
@@ -619,7 +725,19 @@ function drawXfPreviews(force) {
   mixer.forgetGone();
 }
 function drawSceneProgress() {
-  for (const el of scenesRoots().flatMap(r => $$('.scene', r))) {
+  for (const el of scenesRoots().flatMap(r => $$('.vtile', r))) {
+    let w = '0px', t = null;
+    if (el.dataset.cl) { const L = cueListOf(el.dataset.cl), st = L && cueProgress(L); if (st && st.cur && st.k < 1) w = (st.k * 100).toFixed(1) + '%'; }
+    else {
+      const T = tlOf(el.dataset.tlp);
+      if (T && tl.id === T.id) { const p = tlPos(); w = (clamp(p / T.length, 0, 1) * 100).toFixed(1) + '%'; t = fmtTime(p); }
+      const tm = el.querySelector('.vtime');
+      if (tm && T) { const s = (t || fmtTime(0)) + ' / ' + fmtTime(T.length); if (tm.textContent !== s) tm.textContent = s; }
+    }
+    const pr = el.querySelector(':scope > .prog');
+    if (pr && pr.style.width !== w) pr.style.width = w;
+  }
+  for (const el of scenesRoots().flatMap(r => $$('.scene:not(.vtile)', r))) {
     const z = zoneById(el.dataset.zone), f = z && z._fade;
     const w = f && f.scene === el.dataset.id ? (clamp((clockT - f.start) / f.dur, 0, 1) * 100).toFixed(1) + '%' : '0px';
     if (el.lastChild.style.width !== w) el.lastChild.style.width = w;

@@ -1,5 +1,5 @@
 // nouPix · js/cues.js
-// Cue lists: GO plays the cue on standby (each of its actions: a zone's scene, its level, over the action's fade) and
+// Cue lists: GO plays the cue on standby (each of its actions: a zone's scene, its level, or a stop, over the action's fade) and
 // puts the next on standby; a cue can go on by itself after a wait (to the next cue or to another); levels fade on the
 // frame clock. Only the main window plays them. Nothing of it is saved but the lists themselves.
 
@@ -33,7 +33,7 @@ function cueGo(L, c) {
   r.standby = next ? next.id : null;
   if (c.then !== 'wait' && next) r.auto = { cue: next.id, at: clockT + c.wait };
   playCue(c);
-  refreshCues();
+  refreshCues(); refreshScenes();
 }
 // Its actions: scenes fade in over their action's fade, levels move there over it
 function playCue(c) {
@@ -44,6 +44,9 @@ function playCue(c) {
     const z = zoneById(a.zone);
     if (!z) continue;
     if (a.kind === 'param') { cueParam(z, a); continue; }
+    // the zone is the cue lists' now (their row's master), and no longer the timeline's
+    tlRelease(z); z._by = 'cues';
+    if (a.kind === 'stop') { zoneFadeStop(z, a.fade); continue; }
     const sc = a.scene && z.scenes.find(s => s.id === a.scene);
     if (sc) { playlistManual(z, sc.id); recallScene(z, sc, a.fade); scenes = true; }
     if (a.level != null) {
@@ -84,20 +87,58 @@ function cueBack(L) {
   const r = cueState(L), s = cueOf(L, r.standby), i = s ? L.cues.indexOf(s) : L.cues.length;
   const prev = L.cues[Math.max(0, i - 1)];
   r.standby = prev ? prev.id : null; r.auto = null;
-  refreshCues();
+  refreshCues(); refreshScenes();
+}
+// Skip: the cue after the one on standby goes on standby (nothing plays)
+function cueSkip(L) {
+  if (!L) return;
+  const r = cueState(L), s = cueOf(L, r.standby), next = s ? cueAfter(L, s) : null;
+  if (!next) return;
+  r.standby = next.id; r.auto = null;
+  refreshCues(); refreshScenes();
 }
 // Put a cue on standby without playing it
-function cueStandby(L, c) { const r = cueState(L); r.standby = c ? c.id : null; r.auto = null; refreshCues(); }
+function cueStandby(L, c) { const r = cueState(L); r.standby = c ? c.id : null; r.auto = null; refreshCues(); refreshScenes(); }
 // Stop: nothing goes on by itself, the levels stop where they are (the scenes' fades finish)
 function cueStop(L) {
   const r = L && cueState(L);
   if (r) r.auto = null;
   for (const z of project.zones) z._lvl = null;
   cueFades = [];
-  refreshCues();
+  refreshCues(); refreshScenes();
+}
+// A zone stopped over a fade: what it plays keeps playing (and moving) as its light fades out, and stops when the fade
+// ends (zoneRun takes the light down; cueTick stops it). With no fade, at once.
+function zoneFadeStop(z, dur) {
+  stopPlaylist(z);
+  z._lvl = null;
+  if (!z.layers.length && !z.scene) { z._stopping = null; return; }
+  if (!(dur > 0.01)) { zoneStopNow(z); return; }
+  if (!z._stopping) z._stopping = { start: clockT, dur };
+}
+function zoneStopNow(z) {
+  z._stopping = null; z._fade = null; z._by = null;
+  z.layers = []; z.scene = null; z._tlAnim = false;
+  if (ui.zone === z.id) ui.layer = null;
+  syncMedia(); refreshScenes(); renderSrcList();
+  if (ui.rightTab === 'content' && ui.zone === z.id) renderRight();
+  remoteLiveChanged();
+}
+// Every zone but these stops over the fade (a cue list or a timeline played from the Scenes panel, with Stop the other
+// zones on): the zones it plays itself and those it keeps
+function stopZonesBut(keep, dur) { for (const z of project.zones) if (!keep.has(z.id)) zoneFadeStop(z, dur); }
+// The zones a cue list plays on: in any of its cues
+const cueListZones = L => new Set(L.cues.flatMap(c => c.actions.map(a => a.zone)));
+// GO from its tile in the Scenes panel: first, with Stop the other zones, the zones it doesn't play on stop
+function cueTileGo(L) {
+  if (!L) return;
+  if (L.tile && L.tile.stop) stopZonesBut(new Set([...cueListZones(L), ...L.tile.keep]), project.settings.fade);
+  cueGo(L);
 }
 // Every frame on the main window: levels fading, cues going on by themselves
 function cueTick() {
+  // zones fading out to a stop: stopped at the end
+  for (const z of project.zones) if (z._stopping && clockT - z._stopping.start >= z._stopping.dur) zoneStopNow(z);
   for (const z of project.zones) {
     const f = z._lvl;
     if (!f) continue;

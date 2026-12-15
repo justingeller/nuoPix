@@ -9,7 +9,7 @@
 
 // Where it is: the timeline (id), playing or not, the position (pos, seconds) when it last started or stopped and the
 // clock then (at), the clip each zone shows (clips: zone id -> clip id or null)
-const tl = { id: null, playing: false, pos: 0, at: 0, clips: {} };
+const tl = { id: null, playing: false, pos: 0, at: 0, clips: {}, free: new Set() };   // free: zones taken back by hand
 const tlOf = id => project.timelines.find(T => T.id === id) || null;
 const tlEnd = T => (T.loop.mode === 'region' ? T.loop.b : T.length);
 const tlStart = T => (T.loop.mode === 'region' ? T.loop.a : 0);
@@ -56,24 +56,41 @@ function tlAudioSync(T, p, play, seek = true) {
 }
 function tlPlay(T) {
   if (REMOTE_CLIENT || !T) return;
-  if (tl.id !== T.id) { tlHalt(); tl.id = T.id; tl.clips = {}; tl.pos = tlStart(T); }
+  if (tl.id !== T.id) { tlHalt(); tl.id = T.id; tl.clips = {}; tl.pos = tlStart(T); tl.free = new Set(); }
   if (tl.pos >= tlEnd(T) - 0.01) tl.pos = tlStart(T);
   tl.playing = true; tl.at = clockT;
   tlApply(T, tl.pos, true);
   tlAudioSync(T, tl.pos, true);
-  refreshTimeline();
+  refreshTimeline(); refreshScenes();
 }
 function tlPause() {
   if (!tl.playing) return;
   tl.pos = tlPos(); tl.playing = false;
   tlAudioSync(tlOf(tl.id), tl.pos, false);
-  refreshTimeline();
+  refreshTimeline(); refreshScenes();
+}
+// Played from its tile in the Scenes panel: from the start, every zone its own again; first, with Stop the other
+// zones, the zones without clips on it (and not kept) stop over the fade for new scenes
+function tlTilePlay(T) {
+  if (REMOTE_CLIENT || !T) return;
+  if (T.tile && T.tile.stop) stopZonesBut(new Set([...tlZones(T), ...T.tile.keep]), project.settings.fade);
+  tlStop(T); tl.free = new Set();
+  tlPlay(T);
+}
+// The zones a timeline plays on: those with clips
+const tlZones = T => new Set(Object.entries(T.tracks).filter(([, c]) => c.length).map(([z]) => z));
+// A zone picked by hand (a scene, a stop, a cue): the timeline playing leaves it alone until it is played again
+function tlRelease(z) {
+  const T = tl.id && tlOf(tl.id);
+  if (z._by === 'tl') z._by = null;
+  if (T && (T.tracks[z.id] || []).length) tl.free.add(z.id);
 }
 // Stop: back to the start (or the loop's), the zones left as they are
 function tlStop(T) {
   tlPause();
-  if (T) { tl.id = T.id; tl.pos = tlStart(T); tl.clips = {}; }
-  refreshTimeline();
+  if (T) { tl.id = T.id; tl.pos = tlStart(T); tl.clips = {}; tl.free = new Set(); }
+  for (const z of project.zones) if (z._by === 'tl') z._by = null;
+  refreshTimeline(); refreshScenes();
 }
 function tlHalt() { for (const a of tlAudios.values()) a.pause(); tl.playing = false; }
 // The playhead put somewhere (the ruler clicked or dragged): what is there shows at once
@@ -270,7 +287,8 @@ function tlApply(T, p, jump) {
   let scenes = false;
   for (const [zid, clips] of Object.entries(T.tracks)) {
     const z = zoneById(zid);
-    if (!z || !clips.length) continue;
+    if (!z || !clips.length || tl.free.has(zid)) continue;
+    z._by = 'tl';
     const c = tlWinner(clips, p), prevId = tl.clips[zid] ?? undefined;
     if ((c ? c.id : null) !== prevId) {
       const sc = c && z.scenes.find(s => s.id === c.scene), old = prevId ? clips.find(x => x.id === prevId) : null;
@@ -312,7 +330,7 @@ function tlTick() {
   let p = tlPos();
   const end = tlEnd(T);
   if (p >= end) {
-    if (T.loop.mode === 'off') { tl.pos = Math.min(p, T.length); tl.playing = false; tlApply(T, tl.pos, false); tlAudioSync(T, 0, false); refreshTimeline(); return; }
+    if (T.loop.mode === 'off') { tl.pos = Math.min(p, T.length); tl.playing = false; tlApply(T, tl.pos, false); tlAudioSync(T, 0, false); refreshTimeline(); refreshScenes(); return; }
     p = tlStart(T) + (p - end) % Math.max(0.1, end - tlStart(T));
     tl.pos = p; tl.at = clockT;
     tlApply(T, p, true);

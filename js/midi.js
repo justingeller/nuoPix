@@ -28,6 +28,7 @@ const midiPortOn = name => !(ui.midiOff || []).includes(name);
 // What a mapping drives, from its target: a fader (0 to 1), a toggle (on or off) or a trigger (a press does it).
 // Null when it is gone: a zone, scene or playlist deleted. m:<macro> is a macro of All zones, mz:<zone>:<macro> a
 // zone's own (.0 to .2: the parts of a colour, as its mode has them); p:<source>:<control> a control of an effect.
+const SHOW_NAMES = { cues: 'Cue lists', tl: 'Timelines' };
 function midiTarget(t) {
   if (t.startsWith('p:')) return effectTarget(t);
   const mt = macroTargetOf(t);
@@ -47,6 +48,19 @@ function midiTarget(t) {
   if (t.startsWith('gr:')) {   // a group's dimmer
     const g = groupById(t.slice(3));
     return g ? { kind: 'fader', label: groupName(g) + ' dimmer', get: () => groupLevel(g), set: v => { setGroupLevel(g, v); remoteChanged(); commitSoft(); } } : null;
+  }
+  // the Scenes panel's Cue lists and Timelines rows: their masters, a cue list's GO, a timeline played from the start
+  if (t === 'vm:cues' || t === 'vm:tl') {
+    const k = t.slice(3), name = SHOW_NAMES[k];
+    return { kind: 'fader', label: name + ' master', get: () => clamp(numOr(project.masters[k], 1), 0, 1), set: v => { setRowMaster(k, v); commitSoft(); } };
+  }
+  if (t.startsWith('cl:')) {
+    const L = cueListOf(t.slice(3));
+    return L ? { kind: 'trigger', label: L.name + ' · GO', get: () => 0, set: () => cueTileGo(L) } : null;
+  }
+  if (t.startsWith('tlp:')) {
+    const T = tlOf(t.slice(4));
+    return T ? { kind: 'trigger', label: T.name + ' · play', get: () => (tl.id === T.id && tl.playing ? 1 : 0), set: () => tlTilePlay(T) } : null;
   }
   const [k, zid, id] = t.split(':'), z = zid ? zoneById(zid) : null;
   if (!z) return null;

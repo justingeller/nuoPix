@@ -124,6 +124,12 @@ function fixPalettes(list) {
 }
 // Cue lists: actions on zones that exist, scenes of their zone (or none), levels and times in range, numbers as text,
 // targets that are cues of the same list
+// A cue list's or timeline's tile in the Scenes panel: whether it stops the other zones when it starts, and the
+// zones it leaves alone then (ones that exist)
+function fixTile(t, zs) {
+  if (!isObj(t)) return null;
+  return { stop: t.stop === true, keep: [...new Set((Array.isArray(t.keep) ? t.keep : []).filter(id => zs.has(id)))] };
+}
 function fixCueLists(list, zones) {
   const ids = new Set(), zs = new Map(zones.map(z => [z.id, z]));
   return (Array.isArray(list) ? list : []).filter(isObj).map((L, i) => {
@@ -137,13 +143,23 @@ function fixCueLists(list, zones) {
           const v = a.value, ok = typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (Array.isArray(v) && v.length && v.length <= 4 && v.every(x => typeof x === 'number' && isFinite(x)));
           return typeof a.src === 'string' && a.src && typeof a.ctl === 'string' && a.ctl && ok ? { zone: a.zone, kind: 'param', src: a.src, ctl: a.ctl, value: v, fade } : null;
         }
+        if (a.kind === 'stop') return { zone: a.zone, kind: 'stop', fade };
         return { zone: a.zone, kind: 'scene', scene: zs.get(a.zone).scenes.some(sc => sc.id === a.scene) ? a.scene : '',
           level: a.level == null || !isFinite(a.level) ? null : clamp(+a.level, 0, 1), fade };
-      }).filter(Boolean),
+      }).filter(Boolean).filter(function (a) {
+        // One scene played or stopped per zone in a cue (the first); controls set on it too
+        if (a.kind === 'param') return true;
+        if (this.has(a.zone)) return false;
+        this.add(a.zone);
+        return true;
+      }, new Set()),
       then: ['wait', 'next', 'goto'].includes(c.then) ? c.then : 'wait', wait: clamp(numOr(c.wait, 0), 0, 86400), target: c.target,
     }));
     for (const c of cues) if (c.then !== 'goto' || !cueIds.has(c.target)) { c.target = ''; if (c.then === 'goto') c.then = 'wait'; }
-    return { id: uniqueId(L.id, ids), name: typeof L.name === 'string' && L.name ? L.name : 'Cue list ' + (i + 1), cues };
+    const o = { id: uniqueId(L.id, ids), name: typeof L.name === 'string' && L.name ? L.name : 'Cue list ' + (i + 1), cues };
+    const tile = fixTile(L.tile, zs);
+    if (tile) o.tile = tile;
+    return o;
   });
 }
 // Timelines: clips on tracks of zones that exist, of their zone's scenes, in range, in order; an audio file from the
@@ -206,7 +222,8 @@ function fixTimelines(list, zones) {
     });
     return { id: uniqueId(T.id, ids), name: typeof T.name === 'string' && T.name ? T.name : 'Timeline ' + (i + 1), length, audios,
       grid: T.grid === 'bars' ? 'bars' : 'sec', bpm: clamp(numOr(T.bpm, 120), 20, 300), beat0: clamp(numOr(T.beat0, 0), 0, 60), markers: fixMarkers(T.markers, length),
-      loop: { mode: ['off', 'all', 'region'].includes(L.mode) ? L.mode : 'off', a: Math.min(a, b), b: Math.max(b, Math.min(a, b) + 0.1) }, tracks, lanes };
+      loop: { mode: ['off', 'all', 'region'].includes(L.mode) ? L.mode : 'off', a: Math.min(a, b), b: Math.max(b, Math.min(a, b) + 0.1) }, tracks, lanes,
+      ...(fixTile(T.tile, zs) ? { tile: fixTile(T.tile, zs) } : {}) };
   });
 }
 function hydrate(p) {
@@ -314,6 +331,8 @@ function hydrate(p) {
   });
   out.cueLists = fixCueLists(p.cueLists, out.zones);
   out.timelines = fixTimelines(p.timelines, out.zones);
+  const M = isObj(p.masters) ? p.masters : {};
+  out.masters = { cues: clamp(numOr(M.cues, 1), 0, 1), tl: clamp(numOr(M.tl, 1), 0, 1) };
   out.midi = fixMidi(p.midi);
   out.macros = fixMacros(p.macros);
   // each zone's own macros; a file from before them: every zone as All zones' are
