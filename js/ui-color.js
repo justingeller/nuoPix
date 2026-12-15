@@ -184,10 +184,28 @@ function openColorPicker(anchor, o) {
   // The project's colour palettes: a colour picked here links this control to it (where it can follow one), so it
   // changes whenever that palette colour does; right-click one for more. Save adds the colour above to a palette.
   const palBox = h('div', { class: 'cppals' });
+  // The palette colour this control follows, or followed until a colour was picked by hand here: a line says so, and
+  // offers to make that palette colour this one (Update), for everything using it
+  let lastPal = beforeLink;
+  const palNote = h('div', { class: 'cpnote' });
+  const showPalNote = () => {
+    const hit = lastPal && palColor(lastPal), on = o.link && o.link.get();
+    if (!hit) { palNote.replaceChildren(); return; }
+    const sameHex = hit.c.hex === toHex(rgb);
+    palNote.replaceChildren(...(on === lastPal && sameHex
+      ? [h('span', { html: lineIcon('link') }), h('span', null, h('b', null, hit.c.name), ` from ${hit.P.name}`)]
+      : [h('span', null, `Changed from `, h('b', null, hit.c.name)), h('span', { class: 'fill' }),
+        h('button', { class: 'btn sm', type: 'button', title: `${hit.c.name} becomes this colour, in everything using it`, onclick: () => {
+          setPaletteColor(lastPal, toHex(rgb));
+          if (o.link) o.link.set(lastPal);
+          done(); renderRight(); showPalNote();
+        } }, 'Update ' + hit.c.name)]));
+  };
   const pickPal = c => {
     lift(); keep = true; fromRGB(fromHex(c.hex)); keep = false;
+    lastPal = c.id;
     if (o.link) o.link.set(c.id);
-    done();
+    done(); showPalNote();
     const sw = anchor.isConnected ? anchor : null;
     if (sw && sw._show) sw._show(o.get());
   };
@@ -195,7 +213,7 @@ function openColorPicker(anchor, o) {
     e.preventDefault();
     menu({ x: e.clientX, y: e.clientY }, [
       { head: c.name },
-      ['Make it the colour above', () => { setPaletteColor(c.id, toHex(rgb)); showPalettes(); renderRight(); }, { title: 'Everything using it changes too' }],
+      ['Make it the colour above', () => { setPaletteColor(c.id, toHex(rgb)); showPalettes(); showPalNote(); renderRight(); }, { title: 'Everything using it changes too' }],
       ['Edit palettes…', () => openPalettes(c.id)],
       '-',
       ['Remove from the palette', () => { removePaletteColor(c.id); showPalettes(); renderRight(); }, { danger: true }]]);
@@ -248,6 +266,7 @@ function openColorPicker(anchor, o) {
     if (document.activeElement !== hexIn) hexIn.value = toHex(rgb);
     if (ui.colorMode === 'wheel') drawWheel();
     for (const el of body.children) if (el._sync) el._sync();
+    showPalNote();
   }
 
   const pop = h('div', { class: 'cpop', role: 'dialog', 'aria-label': 'Colour: ' + o.label },
@@ -255,7 +274,7 @@ function openColorPicker(anchor, o) {
     h('div', { class: 'cptop' }, h('div', { class: 'cpcmp' }, was, now), hexIn),
     tabs, body, alphaRow,
     h('div', { class: 'cplbl' }, 'Presets'), h('div', { class: 'cpchips grid' }, LIGHT_COLORS.map(([n, x]) => chip(n, x))),
-    palBox,
+    palNote, palBox,
     h('div', { class: 'cplbl' }, 'Recent'), recentBox);
   const D = anchor.ownerDocument || document, W = D.defaultView || window;   // (the Cue list's or Timeline's own window too)
   D.body.append(pop);

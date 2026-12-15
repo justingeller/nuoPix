@@ -1780,6 +1780,11 @@ body.panelwin > .dockbody { flex: 1; min-height: 0; overflow: hidden; }
 .cswatch .cpname svg { width: 12px; height: 12px; flex: none; stroke: var(--text2); fill: none; stroke-width: 1.4; }
 .cswatch.linked .mono { margin-left: auto; color: var(--muted); }
 .cppals { display: grid; gap: 6px; }
+.cpnote { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text2); }
+.cpnote:empty { display: none; }
+.cpnote b { font-weight: 500; color: var(--text); }
+.cpnote .fill { flex: 1; }
+.cpnote svg { width: 12px; height: 12px; stroke: var(--text2); fill: none; stroke-width: 1.4; }
 .cpalhd { display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
 .cpalhd .fill { flex: 1; }
 .cpalhd > span:first-child, .cplink { white-space: nowrap; }
