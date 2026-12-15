@@ -113,8 +113,23 @@ function fixPlaylists(list, scenes) {
   }
   return out;
 }
+// Colour palettes: each a name and its colours, each colour an id of its own across them all, a name and a hex
+function fixPalettes(list) {
+  const ids = new Set(), name = (v, d) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : d);
+  return (Array.isArray(list) ? list : []).filter(isObj).map((P, i) => ({
+    id: uniqueId(P.id, ids), name: name(P.name, 'Palette ' + (i + 1)),
+    colors: (Array.isArray(P.colors) ? P.colors : []).filter(c => isObj(c) && /^#[0-9a-f]{6}$/i.test(c.hex)).slice(0, 48)
+      .map((c, j) => ({ id: uniqueId(c.id, ids), name: name(c.name, 'Colour ' + (j + 1)), hex: c.hex.toUpperCase() }))
+  }));
+}
 // Cue lists: actions on zones that exist, scenes of their zone (or none), levels and times in range, numbers as text,
 // targets that are cues of the same list
+// A cue list's or timeline's tile in the Scenes panel: whether it stops the other zones when it starts, and the
+// zones it leaves alone then (ones that exist)
+function fixTile(t, zs) {
+  if (!isObj(t)) return null;
+  return { stop: t.stop === true, keep: [...new Set((Array.isArray(t.keep) ? t.keep : []).filter(id => zs.has(id)))] };
+}
 function fixCueLists(list, zones) {
   const ids = new Set(), zs = new Map(zones.map(z => [z.id, z]));
   return (Array.isArray(list) ? list : []).filter(isObj).map((L, i) => {
@@ -128,13 +143,23 @@ function fixCueLists(list, zones) {
           const v = a.value, ok = typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (Array.isArray(v) && v.length && v.length <= 4 && v.every(x => typeof x === 'number' && isFinite(x)));
           return typeof a.src === 'string' && a.src && typeof a.ctl === 'string' && a.ctl && ok ? { zone: a.zone, kind: 'param', src: a.src, ctl: a.ctl, value: v, fade } : null;
         }
+        if (a.kind === 'stop') return { zone: a.zone, kind: 'stop', fade, level: a.level == null || !isFinite(a.level) ? null : clamp(+a.level, 0, 1) };
         return { zone: a.zone, kind: 'scene', scene: zs.get(a.zone).scenes.some(sc => sc.id === a.scene) ? a.scene : '',
           level: a.level == null || !isFinite(a.level) ? null : clamp(+a.level, 0, 1), fade };
-      }).filter(Boolean),
+      }).filter(Boolean).filter(function (a) {
+        // One scene played or stopped per zone in a cue (the first); controls set on it too
+        if (a.kind === 'param') return true;
+        if (this.has(a.zone)) return false;
+        this.add(a.zone);
+        return true;
+      }, new Set()),
       then: ['wait', 'next', 'goto'].includes(c.then) ? c.then : 'wait', wait: clamp(numOr(c.wait, 0), 0, 86400), target: c.target,
     }));
     for (const c of cues) if (c.then !== 'goto' || !cueIds.has(c.target)) { c.target = ''; if (c.then === 'goto') c.then = 'wait'; }
-    return { id: uniqueId(L.id, ids), name: typeof L.name === 'string' && L.name ? L.name : 'Cue list ' + (i + 1), cues };
+    const o = { id: uniqueId(L.id, ids), name: typeof L.name === 'string' && L.name ? L.name : 'Cue list ' + (i + 1), cues };
+    const tile = fixTile(L.tile, zs);
+    if (tile) o.tile = tile;
+    return o;
   });
 }
 // Timelines: clips on tracks of zones that exist, of their zone's scenes, in range, in order; an audio file from the
@@ -150,7 +175,7 @@ function fixCurves(list) {
     if (seen.has(key)) return null;
     seen.add(key);
     const keys = (Array.isArray(cv.keys) ? cv.keys : []).filter(k => isObj(k) && okV(k.v))
-      .map(k => ({ t: clamp(numOr(k.t, 0), -36000, 36000), v: Array.isArray(k.v) ? k.v.slice() : level ? clamp(+k.v || 0, 0, 1) : k.v, ease: ['linear', 'ease', 'hold'].includes(k.ease) ? k.ease : 'linear' }))
+      .map(k => ({ t: clamp(numOr(k.t, 0), -36000, 36000), v: Array.isArray(k.v) ? k.v.slice() : level ? clamp(+k.v || 0, 0, 1) : k.v, ease: ['linear', 'ease', 'in', 'out', 'hold'].includes(k.ease) ? k.ease : 'linear' }))
       .sort((a, b) => a.t - b.t);
     if (!keys.length) return null;
     return level ? { kind: 'level', keys } : { kind: 'param', src: cv.src, ctl: cv.ctl, keys };
@@ -172,6 +197,8 @@ function fixTimelines(list, zones) {
       const ok = clips.filter(c => isObj(c) && z.scenes.some(sc => sc.id === c.scene)).map(c => {
         const start = clamp(numOr(c.start, 0), 0, length), dur = clamp(numOr(c.dur, 4), 0.1, length);
         const out = { id: uniqueId(c.id, clipIds), scene: c.scene, start, dur, fadeIn: clamp(numOr(c.fadeIn, 1), 0, dur), fadeOut: clamp(numOr(c.fadeOut, 1), 0, dur), lane: clamp(Math.round(numOr(c.lane, 0)), 0, 15) };
+        // its fades' shapes (straight when absent)
+        for (const k of ['fadeInEase', 'fadeOutEase']) if (['ease', 'in', 'out'].includes(c[k])) out[k] = c[k];
         const curves = fixCurves(c.curves);
         if (curves.length) out.curves = curves;
         return out;
@@ -197,7 +224,8 @@ function fixTimelines(list, zones) {
     });
     return { id: uniqueId(T.id, ids), name: typeof T.name === 'string' && T.name ? T.name : 'Timeline ' + (i + 1), length, audios,
       grid: T.grid === 'bars' ? 'bars' : 'sec', bpm: clamp(numOr(T.bpm, 120), 20, 300), beat0: clamp(numOr(T.beat0, 0), 0, 60), markers: fixMarkers(T.markers, length),
-      loop: { mode: ['off', 'all', 'region'].includes(L.mode) ? L.mode : 'off', a: Math.min(a, b), b: Math.max(b, Math.min(a, b) + 0.1) }, tracks, lanes };
+      loop: { mode: ['off', 'all', 'region'].includes(L.mode) ? L.mode : 'off', a: Math.min(a, b), b: Math.max(b, Math.min(a, b) + 0.1) }, tracks, lanes,
+      ...(fixTile(T.tile, zs) ? { tile: fixTile(T.tile, zs) } : {}) };
   });
 }
 function hydrate(p) {
@@ -253,6 +281,8 @@ function hydrate(p) {
   for (const s of out.sources) delete s.params;
   delete out.activeSource; delete out.layers; delete out.scenes;
   const known = new Set(out.sources.map(s => s.id));
+  out.palettes = fixPalettes(p.palettes);
+  const palIds = new Set(out.palettes.flatMap(P => P.colors.map(c => c.id)));
   const fixLayer = l => {
     const L = Object.assign(newLayer(), l);
     if (!isId(L.id)) L.id = uid();
@@ -265,6 +295,14 @@ function hydrate(p) {
       for (const [k, v] of Object.entries(L.own)) { const names = Array.isArray(v) ? [...new Set(v.filter(n => typeof n === 'string' && n))] : []; if (names.length) L.own[k] = names; else delete L.own[k]; }
       if (!Object.keys(L.own).length) delete L.own;
     } else delete L.own;
+    // its colours linked to palette colours: per effect, a control (or 'colors.<id>') to a palette colour that exists
+    if (isObj(L.pal)) {
+      for (const [k, v] of Object.entries(L.pal)) {
+        const keys = isObj(v) ? Object.fromEntries(Object.entries(v).filter(([n, id]) => typeof n === 'string' && n && palIds.has(id))) : {};
+        if (Object.keys(keys).length) L.pal[k] = keys; else delete L.pal[k];
+      }
+      if (!Object.keys(L.pal).length) delete L.pal;
+    } else delete L.pal;
     // the Rainbow's Colors choice, until 1.6.2: Color A to B is its first two colours; Rainbow its five as they start
     // (colours set meanwhile showed nothing then, and stay out of it)
     const rb = L.params['b-rainbow'];
@@ -295,6 +333,8 @@ function hydrate(p) {
   });
   out.cueLists = fixCueLists(p.cueLists, out.zones);
   out.timelines = fixTimelines(p.timelines, out.zones);
+  const M = isObj(p.masters) ? p.masters : {};
+  out.masters = { cues: clamp(numOr(M.cues, 1), 0, 1), tl: clamp(numOr(M.tl, 1), 0, 1) };
   out.midi = fixMidi(p.midi);
   out.macros = fixMacros(p.macros);
   // each zone's own macros; a file from before them: every zone as All zones' are

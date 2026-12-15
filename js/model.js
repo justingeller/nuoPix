@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS = {
   compW: 1000, compH: 640, fps: 40, gamma: 1, master: 1, whiteMode: 'off',
   artSync: false, grid: 10, bridgeUrl: '', transition: 0.5, fade: 2,
   sacnPriority: 100, sacnMulticast: false,   // sACN's priority, and unicast or multicast (each controller has its protocol)
-  sceneShots: false,   // a picture of the zone on each scene stored or updated
+  sceneShots: true,   // a picture of the scene on each one stored or updated (new projects: on)
 };
 // Blend modes, in the order the mixer shader numbers them
 const BLENDS = [['alpha', 'Alpha'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['subtract', 'Subtract'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['difference', 'Difference']];
@@ -66,7 +66,7 @@ const ui = {
   // the cue lists' panel: the list shown, the cue picked (its editor open); the side column's tab (scenes or cues)
   cueList: null, cueSel: null,
   // the timeline shown, how wide a second is on it (px), the clip picked
-  sceneSize: { bottom: 'm', left: 'm', right: 'm', window: 'm' }, tlId: null, tlZoom: 40, tlRowH: 50, tlAudioFold: false, tlSel: null, tlOpen: [],
+  sceneSize: { bottom: 'm', left: 'm', right: 'm', window: 'm' }, tlId: null, tlZoom: 40, tlRowH: 50, tlAudioFold: false, tlZFold: [], tlSel: null, tlOpen: [],
   // where the bottom panel's Scenes, Cue list and Timeline are: 'bottom', or a tab of the 'left' or 'right' panel; the
   // moved tab open on each side (null: the side's own), and each side's width while one is open
   places: { scenes: 'bottom', cues: 'bottom', timeline: 'bottom' }, sideOpen: { left: null, right: null }, sideW: { left: 480, right: 520 },
@@ -85,7 +85,7 @@ const ui = {
   autosave: false,   // every change written to the project's file too (project-io.js)
   updates: true, updateAt: 0, updateSkip: '',   // looking for a new version once a day; when it last looked; a version not to tell of (app.js)
 };
-const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip',
+const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
   'tempoSrc', 'tempoIn', 'tempoTrim', 'tempoBpb', 'tempoOn', 'tempoBpm', 'tempoLo', 'tempoHi'];
 let geomDirty = true, patchDirty = true;
 const markGeom = () => { geomDirty = true; };
@@ -99,7 +99,7 @@ function blankProject(name = 'Untitled') {
     fixtures: [], groups: [], controllers: [], sources: builtinSources(), zones: [newZone({ w: settings.compW, h: settings.compH, layers: [newLayer('b-rainbow')] })], guide: null,
     midi: { maps: [], order: [] }, macros: defaultMacros(), macroLinks: {},
     xfade: { on: false, a: '', b: '', x: 0, mode: 'mix', phone: false, own: true },
-    cueLists: [], timelines: [],
+    cueLists: [], timelines: [], palettes: [], masters: { cues: 1, tl: 1 },
   };
 }
 // A MIDI mapping (midi.js): a control (key: midi:<port>:<channel>:cc|note:<number>) drives a target (to: master,
@@ -161,6 +161,54 @@ function builtinSources() {
 // A layer plays one source. Parameters are kept per source, so switching back restores them.
 function newLayer(src = null) { return { id: uid(), src, params: {}, opacity: 1, blend: 'alpha', on: true }; }
 const cloneLayers = layers => JSON.parse(JSON.stringify(layers));
+// Colour palettes: the show's colours, by name (project.palettes: [{ id, name, colors: [{ id, name, hex }] }]). A
+// colour control linked to one (L.pal[source][key] = its id; the key a control's name, or 'colors.<id>' for a fixture's
+// or a group's colour in Fixture Colors) takes that colour, and takes it again whenever it changes (paletteRepaint).
+// Macros still act on top of it as the layer draws; a colour picked by hand ends the link (setPalLink(…, null)).
+const hexRgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
+function palColor(id, p = project) {
+  for (const P of p.palettes || []) { const c = P.colors.find(c => c.id === id); if (c) return { P, c }; }
+  return null;
+}
+const palLink = (L, src, key) => (L && L.pal && L.pal[src] && L.pal[src][key]) || null;
+function setPalLink(L, src, key, id) {
+  if (id) { L.pal = L.pal || {}; (L.pal[src] = L.pal[src] || {})[key] = id; return; }
+  if (!L.pal || !L.pal[src]) return;
+  delete L.pal[src][key];
+  if (!Object.keys(L.pal[src]).length) delete L.pal[src];
+  if (!Object.keys(L.pal).length) delete L.pal;
+}
+// Writes a colour at a link's place in a layer, keeping that control's own alpha (a see-through one comes out solid)
+function palValue(L, src, key, rgb) {
+  const q = L.params[src] = Object.assign({}, L.params[src] || {});
+  const k = key.startsWith('colors.') ? key.slice(7) : null;
+  const was = k ? (q.colors || {})[k] : q[key];
+  const v = [rgb[0], rgb[1], rgb[2], Array.isArray(was) && was[3] > 0 ? was[3] : 1];
+  if (k) { q.colors = Object.assign({}, q.colors || {}); q.colors[k] = v; } else q[key] = v;
+}
+// every layer of the project: playing in its zone, and in its zone's scenes
+const allLayers = (p = project) => p.zones.flatMap(z => z.layers.concat(...z.scenes.map(sc => sc.layers)));
+const palKeys = L => Object.entries(L.pal || {}).flatMap(([src, keys]) => Object.entries(keys).map(([key, id]) => ({ src, key, id })));
+// A palette colour changed: every control linked to it takes it. How many controls that was.
+function paletteRepaint(id, p = project) {
+  const hit = palColor(id, p);
+  if (!hit) return 0;
+  const rgb = hexRgb(hit.c.hex);
+  let n = 0;
+  for (const L of allLayers(p)) for (const k of palKeys(L)) if (k.id === id) { palValue(L, k.src, k.key, rgb); n++; }
+  return n;
+}
+// Where a palette colour is used: the scenes that link to it, and the layers playing now that do
+function paletteUses(id, p = project) {
+  let scenes = 0, live = 0;
+  for (const z of p.zones) {
+    for (const sc of z.scenes) if (sc.layers.some(L => palKeys(L).some(k => k.id === id))) scenes++;
+    for (const L of z.layers) live += palKeys(L).filter(k => k.id === id).length;
+  }
+  return { scenes, live };
+}
+// A palette colour removed: what linked to it keeps its colour and links to nothing
+function paletteForget(id, p = project) { for (const L of allLayers(p)) for (const k of palKeys(L)) if (k.id === id) setPalLink(L, k.src, k.key, null); }
 // A zone is a rectangle of the canvas with its own layers, scenes and playlists; content is drawn to fit it.
 // Zones later in the list are higher up and cover the ones below, as far as their opacity goes.
 function newZone(props = {}) { return Object.assign({ id: uid(), name: 'Zone 1', tag: '', x: 0, y: 0, w: 1000, h: 640, opacity: 1, layers: [], scenes: [], scene: null, playlists: [], macros: defaultMacros() }, props); }
@@ -320,8 +368,15 @@ const xfDriven = z => { const p = xfZones(); return !!p && p.includes(z); };
 // A zone's level as it shows: its own (its slider, MIDI, a phone) and, for A and B while the X-Fader is on, times the
 // fader's share for it, so each zone's slider is the most it can reach and the X-Fader mixes within that
 function zoneLevel(z) {
-  const own = clamp(numOr(z.opacity, 1), 0, 1), p = xfZones(), i = p ? p.indexOf(z) : -1;
+  const own = clamp(numOr(z.opacity, 1), 0, 1) * zoneRun(z), p = xfZones(), i = p ? p.indexOf(z) : -1;
   return i < 0 ? own : own * xfLevels(project.xfade.x, project.xfade.mode)[i];
+}
+// What a zone's level is multiplied by while it runs: the master of the Scenes panel's Cue lists or Timelines row
+// while one of those plays it (z._by: 'cues', 'tl'; never saved), and a stop fading it out (z._stopping, cues.js)
+function zoneRun(z) {
+  let k = z._by && project.masters ? clamp(numOr(project.masters[z._by], 1), 0, 1) : 1;
+  if (z._stopping) k *= clamp(1 - (clockT - z._stopping.start) / z._stopping.dur, 0, 1);
+  return k;
 }
 // Its modes: how A's and B's levels go as it moves; each with a small graph of them, A's level and B's,
 // from the fader's left to its right

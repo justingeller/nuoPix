@@ -245,27 +245,37 @@ try:
         d = bytearray(239); d[0:8] = b"Art-Net\x00"; d[8:10] = (0x2100).to_bytes(2, "little"); d[10:14] = socket.inet_aton(ip); d[173] = len(bits)
         for i, (b, o) in enumerate(zip(bits, outs)): d[174 + i] = 0x80 if o else 0; d[182 + i] = b; d[190 + i] = i
         return noupix.parse_poll_reply(bytes(d), (ip, 6454))
-    # DiGidot (OEM 0x0FD0) lists its ports with the sACN bit set on Art-Net, and no ports at all on sACN
-    def digidot(bits, oem=0x0FD0):
-        d = bytearray(239); d[0:8] = b"Art-Net\x00"; d[8:10] = (0x2100).to_bytes(2, "little"); d[10:14] = socket.inet_aton("10.0.0.10")
-        d[20], d[21] = oem >> 8, oem & 0xFF; d[173] = len(bits); d[212] = 0x09
-        for i, b in enumerate(bits): d[174 + i] = 0xC0; d[182 + i] = b; d[190 + i] = i + 1
-        return noupix.parse_poll_reply(bytes(d), ("10.0.0.10", 6454))
-    dg = [digidot([1, 1])["sacn"], digidot([])["sacn"], digidot([1, 1], oem=0x0FD1)["sacn"], digidot([], oem=0x0FD1)["sacn"], digidot([1, 1])["oem"]]
-    check("a DiGidot is on Art-Net while it lists its ports (its sACN bit set all the same), on sACN with none; other makers' by the bit, as the standard says",
-          dg == [False, True, True, False, 0x0FD0], dg)
+    # A device of any maker is read by the standard: GoodOutputA bit 0 on its outputs. On sACN its ports report sACN
+    # universes, counted from 1, which nouPix keeps one lower (its universes count from 0 inside)
+    def node4(bits, oem=0x0FD0, ip="10.0.0.10"):
+        d = bytearray(239); d[0:8] = b"Art-Net\x00"; d[8:10] = (0x2100).to_bytes(2, "little"); d[10:14] = socket.inet_aton(ip)
+        d[20], d[21] = oem >> 8, oem & 0xFF; d[173] = len(bits); d[212] = 0x19
+        for i, b in enumerate(bits): d[174 + i] = 0x80; d[182 + i] = 0x80 | b; d[190 + i] = [2, 3, 4, 1][i]
+        return noupix.parse_poll_reply(bytes(d), (ip, 6454))
+    dg = [node4([0, 0, 0, 0])["sacn"], node4([1, 1, 1, 1])["sacn"], node4([])["sacn"], node4([1, 1, 1, 1], oem=0x0FD1)["sacn"]]
+    check("every maker read by the standard: the sACN bit clear on Art-Net, set on sACN; no ports, Art-Net", dg == [False, True, False, True], dg)
+    un = [node4([0, 0, 0, 0])["outUniverses"], node4([1, 1, 1, 1])["outUniverses"]]
+    check("its universes: on Art-Net as reported (2, 3, 4, 1), on sACN one lower inside (sACN's 2, 3, 4, 1)", un == [[2, 3, 4, 1], [1, 2, 3, 0]], un)
     mixed = [reply2("10.0.0.70", [0, 1], [True, False])["sacn"], reply2("10.0.0.71", [1, 0], [True, True])["sacn"], reply2("10.0.0.72", [1, 1], [True, True])["sacn"]]
     check("the sACN bit counts on outputs only, and on all of them", mixed == [False, False, True], mixed)
     a, s_ = reply("10.0.0.61"), reply("10.0.0.62", sacn=True, switch=True, out=False)
     check("the bridge reads what a device receives: Art-Net, or sACN and that it can switch", a["sacn"] is False and a["canSwitch"] is False and s_["sacn"] is True and s_["canSwitch"] is True and s_["outUniverses"] == [], (a, s_))
-    E("nodes => { olm.bridge.nodes.clear(); nodes.forEach(n => olm.bridge.nodes.set(n.ip + '#0', n)); olm.ui.scanOff = []; olm.ui.discFilter = 'both'; }", [a, s_])
+    s4 = node4([1, 1, 1, 1], ip="10.0.0.63")
+    E("nodes => { olm.bridge.nodes.clear(); nodes.forEach(n => olm.bridge.nodes.set(n.ip + '#0', n)); olm.ui.scanOff = []; olm.ui.discFilter = 'both'; }", [a, s_, s4])
     pg.click("text=Discovery…"); time.sleep(0.3)
     check("the Patch tab's Discovery… opens the window; there is no Nodes tab", pg.locator(".modal[aria-label='Discovery']").count() == 1 and pg.locator("#dockTabs [data-tab=nodes]").count() == 0)
     rows = lambda: pg.eval_on_selector_all(".modal .nodes tbody tr", "rs => rs.map(r => [r.cells[0].textContent, r.cells[3].textContent, r.querySelector('button').disabled])")
-    check("All: each device says its protocol, and either can be added", rows() == [["10.0.0.61", "Art-Net", False], ["10.0.0.62", "sACNcan switch", False]], rows())
+    check("All: each device says its protocol, and either can be added", rows() == [["10.0.0.61", "Art-Net", False], ["10.0.0.62", "sACNcan switch", False], ["10.0.0.63", "sACNcan switch", False]], rows())
+    unis = pg.eval_on_selector_all(".modal .nodes tbody tr", "rs => rs.map(r => r.cells[4].textContent)")
+    check("the universes column: an sACN device's as sACN counts them (1, 2, 3, 4)", unis[2] == "1, 2, 3, 4" and pg.locator(".modal .nodes thead th", has_text="Universes").count() == 1, unis)
+    pg.locator(".modal .nodes tbody tr", has_text="10.0.0.63").locator("button").click(); time.sleep(0.3)
+    c = E("olm.project.controllers.find(c => c.ip === '10.0.0.63')")
+    check("…added on sACN from its first universe: sACN universe 1, 4 universes", c and c["protocol"] == "sacn" and c["startUniverse"] == 0 and c["upo"] == 4 and c["discovered"] == [0, 1, 2, 3]
+          and E("uniLabel(0, olm.project.controllers.find(c => c.ip === '10.0.0.63'))") == 1, c)
+    E("$$('.toast').forEach(t => t.remove()); olm.project.controllers = olm.project.controllers.filter(c => c.ip !== '10.0.0.63'); markPatch(); commit(); updateDiscoveryUI()"); time.sleep(0.2)
     dseg = lambda label: pg.locator(".modal .seg button", has_text=label).first
     dseg("sACN").click(); time.sleep(0.2)
-    check("filtered to sACN: only the sACN device", [r[0] for r in rows()] == ["10.0.0.62"], rows())
+    check("filtered to sACN: only the sACN devices", [r[0] for r in rows()] == ["10.0.0.62", "10.0.0.63"], rows())
     dseg("Art-Net").click(); time.sleep(0.2)
     check("filtered to Art-Net: only the Art-Net device", [r[0] for r in rows()] == ["10.0.0.61"], rows())
     dseg("All").click(); time.sleep(0.2)

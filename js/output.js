@@ -173,6 +173,7 @@ function oldFrame() {
 }
 function sendFrame(black = false) {
   if (!bridge.connected || !outFrame) return;
+  if (bridge.ws.readyState !== 1) return;   // closing (the bridge restarting): nothing sent until it is back
   if (bridge.ws.bufferedAmount > 2e6) { outStats.dropped++; return; }
   outFrame.u8[1] = frameFlags();
   let buf = outFrame.buf;
@@ -298,4 +299,4 @@ function connectBridge() {
     bridge.retry = setTimeout(connectBridge, 2000);
   };
 }
-function bridgeSend(obj) { if (bridge.connected) bridge.ws.send(JSON.stringify(obj)); }
+function bridgeSend(obj) { if (bridge.connected && bridge.ws && bridge.ws.readyState === 1) bridge.ws.send(JSON.stringify(obj)); }

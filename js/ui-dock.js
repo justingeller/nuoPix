@@ -146,9 +146,9 @@ function openPanelWindow(k) {
   if (k === 'scenes') { openScenesWindow(); return; }
   if (panelWinOpen(k)) { raiseWindow(panelWins[k]); return; }
   const w = window.open('', 'olm-' + k, 'popup,width=1240,height=' + (k === 'timeline' ? 600 : 480));
-  if (!w) { toast(`The ${PANELS[k].replace(' (Beta)', '')} window could not open: allow pop-up windows for this page.`, 'err'); return; }
+  if (!w) { toast(`The ${PANELS[k]} window could not open: allow pop-up windows for this page.`, 'err'); return; }
   panelWins[k] = w;
-  const d = dressWindow(w, PANELS[k].replace(' (Beta)', '') + ' · nouPix', 'panelwin');
+  const d = dressWindow(w, PANELS[k] + ' · nouPix', 'panelwin');
   d.body.append(h('div', { class: 'winbar' }), h('div', { class: 'dockbody', id: 'dockBody' }), h('div', { class: 'toasts', id: 'toasts' }));
   d.addEventListener('input', rangeInput, true);
   if (k === 'timeline') { d.addEventListener('keydown', tlDeleteKey, true); d.addEventListener('keydown', tlMarkerKey, true); }
@@ -210,7 +210,7 @@ const PLACE_ICONS = {
   window: placeIcon('<rect x="2" y="5" width="9" height="8"/><path d="M5 5V2.5h9V10h-3"/>'),
 };
 // (the cue lists and the timeline are betas, and say so)
-const PANELS = { scenes: 'Scenes', cues: 'Cue lists (Beta)', timeline: 'Timeline (Beta)' };
+const PANELS = { scenes: 'Scenes', cues: 'Cue lists', timeline: 'Timeline' };
 const PANEL_DRAW = { scenes: b => renderScenes(b, 'side'), cues: b => renderCues(b), timeline: b => renderTimeline(b) };
 const placeOf = k => { const p = (ui.places || {})[k]; return p === 'left' || p === 'right' ? p : 'bottom'; };
 const movedTo = side => Object.keys(PANELS).filter(k => placeOf(k) === side);
@@ -228,7 +228,7 @@ function panelPlaces(k) {
   const now = panelWinOpen(k) ? 'window' : placeOf(k), n = PANELS[k];
   const list = [['bottom', `${n} at the bottom`, 'In the bottom panel'], ['left', `${n} in the left panel`, 'One more tab there; its ✕ brings it back'],
     ['right', `${n} in the right panel`, 'One more tab there, next to Inspector, Content and Settings; its ✕ brings it back']];
-  list.push(['window', 'Open in a window', k === 'scenes' ? 'The scenes and playlists in a window of their own, to put on another screen' : `The ${n.replace(' (Beta)', '').toLowerCase()} in a window of their own, to put on another screen`]);
+  list.push(['window', 'Open in a window', k === 'scenes' ? 'The scenes and playlists in a window of their own, to put on another screen' : `The ${n.toLowerCase()} in a window of their own, to put on another screen`]);
   return h('div', { class: 'spos', role: 'group', 'aria-label': 'Where the ' + n.toLowerCase() + ' are' },
     list.map(([p, name, what]) => h('button', { type: 'button', class: p === now ? 'on' : '', html: PLACE_ICONS[p], 'data-place': p,
       'aria-label': name, 'aria-pressed': String(p === now), 'data-tip': name + '|' + what, onclick: () => setPanelPlace(k, p) })));
@@ -245,6 +245,14 @@ function setPanelPlace(k, p) {
   if (panelWinOpen(k)) closePanelWindow(k); else renderDock();
   // the stage has another size: the whole canvas in view again
   requestAnimationFrame(() => { resizeView(); fitView(); redrawStage(); });
+}
+// A panel brought into view where it is: its window, its side's tab or the bottom panel's
+function showPanel(k) {
+  if (panelWinOpen(k)) { openPanelWindow(k); return; }
+  const p = placeOf(k);
+  if (p === 'bottom') { ui.dockTab = k; ui.dockCollapsed = false; savePrefs(); renderDock(); return; }
+  if (!sideShown(p)) (p === 'left' ? showLeft : showRight)(true);
+  openSideTab(p, k);
 }
 // A side's tab picked: a moved one, or (null) the side's own
 function openSideTab(side, k) {
@@ -339,7 +347,7 @@ function initSides() {
 }
 // The Cue lists' or the Timeline's tab while they have their own window
 function renderPanelAway(body, k) {
-  const n = PANELS[k].replace(' (Beta)', '');
+  const n = PANELS[k];
   body.append(h('div', { class: 'scenesaway' },
     h('p', null, `The ${n.toLowerCase()} ${k === 'cues' ? 'are' : 'is'} in ${k === 'cues' ? 'their' : 'its'} own window.`),
     h('div', { class: 'actions' },
@@ -571,7 +579,150 @@ function renderScenes(body, where = 'dock') {
   }
   if (xf) rows.prepend(h('div', { class: 'xfpair' }, pair[0], pair[1]));
   if (!project.zones.length) rows.append(h('div', { class: 'empty' }, 'No zones yet.'));
+  for (const k of ['cues', 'tl']) { const b = showRow(k, where === 'side'); if (b) rows.append(b); }
   body.append(h('div', { class: 'scenepanel ss-' + sceneSizeAt(place) }, rows, foot));
+}
+// The Scenes panel's Cue lists and Timelines rows: a tile for each cue list or timeline added to Scenes (o.tile), under
+// a head with the row's master (how much of the light of the zones they play shows) and ■ (what they play stops)
+const SHOW_ROWS = { cues: ['Cue lists', 'cue list'], tl: ['Timelines', 'timeline'] };
+function showRow(k, wrap) {
+  const items = (k === 'cues' ? project.cueLists : project.timelines).filter(o => o.tile);
+  if (!items.length) return null;
+  const [name] = SHOW_ROWS[k], v = clamp(numOr(project.masters[k], 1), 0, 1);
+  const r = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: v, 'data-vm': k, 'aria-label': name + ' master',
+    title: `${name}' master: how much of the light of the zones ${k === 'cues' ? 'the cue lists play' : 'the timeline plays'} shows` });
+  r.addEventListener('input', () => setRowMaster(k, parseFloat(r.value), r));
+  r.addEventListener('change', commitSoft);
+  r.addEventListener('click', e => e.stopPropagation());
+  const playing = project.zones.some(z => z._by === k) || (k === 'tl' && tl.playing);
+  const stop = h('button', { class: 'btn sm icon zstop', type: 'button', disabled: !playing, 'aria-label': 'Stop ' + name,
+    title: `Stop: what the ${name.toLowerCase()} play fades to black over ${fmtV(project.settings.fade)} s (the fade for new scenes, in Settings)`,
+    html: '<svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="currentColor"/></svg>',
+    onclick: e => { e.stopPropagation(); stopRow(k); } });
+  // a head as a zone's: its name, its master's percentage and slider, ■
+  const label = h('span', { class: 'nm' }, name), p = h('span', { class: 'mono muted', 'data-vm-pct': k }, pct(v));
+  // its mark where a zone has its colour: cues in a list with GO's triangle, or clips on tracks under a playhead
+  const mark = h('span', { class: 'vmark', 'aria-hidden': 'true', html: k === 'cues'
+    ? '<svg viewBox="0 0 12 12"><path d="M1 4.6L3.6 6L1 7.4z" fill="currentColor"/><path d="M1 1.8h10M5.4 6h5.6M1 10.2h10"/></svg>'
+    : '<svg viewBox="0 0 12 12"><path d="M1 3.6h5M4.5 8.4h6.5" stroke-width="2.4"/><path d="M8 .8v10.4"/></svg>' });
+  // (the room of a zone's playlist button and + Store kept, so the sliders and percentages line up with the zones')
+  const room = html => h('span', { class: 'gbtn ' + html[0], 'aria-hidden': 'true', style: { visibility: 'hidden' }, html: html[1] });
+  const head = wrap ? h('div', { class: 'zhead compact', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, mark, label, midiSlot(r, 'vm:' + k, 110), p, room(['plbtn', ICONS.playlist]), stop, room(['zstore', '+ Store'])))
+    : h('div', { class: 'zhead', title: name + ': the slider is their master' }, h('div', { class: 'zt' }, mark, label, p, stop), h('div', { class: 'zc' }, midiSlot(r, 'vm:' + k, 80)));
+  const tiles = h('div', { class: 'stiles' });
+  for (const o of items) tiles.append(k === 'cues' ? cueListTile(o) : timelineTile(o));
+  const row = h('div', { class: 'scenerow' + (wrap ? ' wrap' : '') }, head, wrap ? tiles : hscroller(tiles, 'scenes:' + k));
+  return h('div', { class: 'zoneblock', 'data-vrow': k }, row);
+}
+// A tile as a scene's, its ⋯ and right-click for its menu, a MIDI pad onto it
+function showTile(o, k, cls, t, s, play) {
+  const tile = h('div', { class: 'scene vtile' + cls, role: 'button', tabindex: 0, [k === 'cues' ? 'data-cl' : 'data-tlp']: o.id },
+    h('div', { class: 't' }, ...t,
+      h('button', { class: 'x', type: 'button', title: 'Stop the other zones, open, remove…', 'aria-label': 'Options for ' + o.name, onclick: e => { e.stopPropagation(); showTileMenu(e.currentTarget, o, k); } }, '⋯')),
+    h('div', { class: 's' }, ...s), h('i', { class: 'prog' }));
+  midiButton(tile, (k === 'cues' ? 'cl:' : 'tlp:') + o.id);
+  tile.querySelector('.t').insertBefore(tile.querySelector(':scope > .ftag'), tile.querySelector('.t > .x'));
+  tile.addEventListener('click', play);
+  tile.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === tile) { e.preventDefault(); play(); } });
+  onRightClick(tile, e => showTileMenu(at(e), o, k));
+  return tile;
+}
+// A cue list's tile: the cue playing on top (its number as a scene's key), the one on standby under it; a click is GO,
+// ‹ › move the standby without playing
+function cueListTile(L) {
+  const st = cueProgress(L), live = !!st.cur && project.zones.some(z => z._by === 'cues' && cueListZones(L).has(z.id));
+  const i = st.standby ? L.cues.indexOf(st.standby) : L.cues.length;
+  const nav = (txt, lbl, fn, off) => h('button', { class: 'vnav', type: 'button', 'aria-label': lbl, title: lbl, disabled: off, onclick: e => { e.stopPropagation(); fn(); } }, txt);
+  const tile = showTile(L, 'cues', live ? ' live' : '',
+    [st.cur ? h('span', { class: 'k' }, st.cur.num) : null, h('span', { class: 'nm' }, st.cur ? cueTitle(st.cur) : L.name)],
+    [nav('‹', 'Cue before on standby', () => cueBack(L), i <= 0),
+      h('span', { class: 'vsb' }, st.standby ? '→ ' + st.standby.num + ' ' + cueTitle(st.standby) : '→ end'),
+      nav('›', 'Cue after on standby', () => cueSkip(L), !st.standby || !cueAfter(L, st.standby))],
+    () => cueTileGo(L));
+  tile.title = `${L.name}` + (st.cur ? `\nPlaying: ${st.cur.num} · ${cueTitle(st.cur)}` : '') + `\nStandby: ${st.standby ? st.standby.num + ' · ' + cueTitle(st.standby) : 'the end'}` +
+    `\nClick for GO. ‹ › move the standby without playing.` + (L.tile.stop ? '\nIt stops the other zones when it starts.' : '');
+  return tile;
+}
+// A timeline's tile: its name, where it is and how long it is; a click plays it from the start (looping if it loops)
+const tShort = t => { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function timelineTile(T) {
+  const live = tl.id === T.id && tl.playing, loops = T.loop.mode !== 'off';
+  const tile = showTile(T, 'tl', live ? ' live' : '', [h('span', { class: 'nm' }, T.name)],
+    [h('span', { class: 'vloop', html: lineIcon(loops ? (T.loop.mode === 'region' ? 'region' : 'loop') : 'once') }),
+      h('span', { class: 'vtime' }, tShort(tl.id === T.id ? tlPos() : 0) + ' / ' + tShort(T.length))],
+    () => tlTilePlay(T));
+  tile.title = `${T.name}\nClick to play it from the start${loops ? ' (it loops)' : ' (once)'}.` + (T.tile.stop ? '\nIt stops the other zones when it starts.' : '');
+  tlMiniOn(tile, T);
+  return tile;
+}
+// A timeline's picture behind its tile's name, as a scene's snapshot: a band per zone with clips (top zone first),
+// each clip where it is in time with its scene's snapshot (one drawn for it when it has none); no curves. Drawn once for what is on
+// it (tlMiniKey), out of the frame (the snapshots are decoded first), and put on every tile showing it.
+const tlMinis = new Map();
+const tlMiniKey = T => JSON.stringify([T.id, ui.theme, project.zones.map(z => [z.id, z.tag || '', (T.tracks[z.id] || []).map(c => {
+  const sc = z.scenes.find(s => s.id === c.scene); return [c.start, c.dur, c.lane || 0, sc && sc.thumb ? sc.thumb.length + sc.thumb.slice(-24) : 0]; })])]);
+function tlMiniOn(tile, T) {
+  const key = tlMiniKey(T), url = tlMinis.get(key);
+  if (url) { tile.classList.add('shot'); tile.style.setProperty('--shot', `url("${url}")`); return; }
+  if (url === null) return;   // nothing on it
+  tlMinis.set(key, undefined);
+  tlMini(T).then(u => {
+    tlMinis.set(key, u);
+    if (u) for (const t of scenesRoots().flatMap(r => $$(`.vtile[data-tlp="${CSS.escape(T.id)}"]`, r))) { t.classList.add('shot'); t.style.setProperty('--shot', `url("${u}")`); }
+  }, () => tlMinis.delete(key));
+}
+async function tlMini(T) {
+  const zs = project.zones.slice().reverse().filter(z => (T.tracks[z.id] || []).length);
+  if (!zs.length) return null;
+  const end = Math.max(...zs.flatMap(z => T.tracks[z.id].map(c => c.start + c.dur))) || T.length;
+  const W = 192, H = 84, gap = 2, rh = (H - gap * (zs.length - 1)) / zs.length;
+  const cv = h('canvas', { width: W, height: H }), g = cv.getContext('2d');
+  const img = async u => { const i = new Image(); i.src = u; try { await i.decode(); return i; } catch (e) { return null; } };
+  for (const [r, z] of zs.entries()) {
+    const y = r * (rh + gap);
+    // the lower lanes first: where clips overlap, the higher lane's shows, as when it plays
+    for (const c of T.tracks[z.id].slice().sort((a, b) => (a.lane || 0) - (b.lane || 0))) {
+      const x = Math.round(c.start / end * W), w = Math.max(2, Math.round(c.dur / end * W) - 1);
+      const sc = z.scenes.find(s => s.id === c.scene), im = sc ? (sc.thumb ? await img(sc.thumb) : scenePicture(z, sc)) : null;
+      if (im) {
+        // the snapshot covering the clip's box, cut to its shape
+        const k = Math.max(w / im.width, rh / im.height), sw = Math.min(im.width, w / k), sh = Math.min(im.height, rh / k);
+        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, rh);
+      } else { g.fillStyle = z.tag || getComputedStyle(document.documentElement).getPropertyValue('--fader').trim() || 'gray'; g.globalAlpha = 0.55; g.fillRect(x, y, w, rh); g.globalAlpha = 1; }
+    }
+  }
+  return cv.toDataURL('image/png');
+}
+function showTileMenu(anchor, o, k) {
+  const what = SHOW_ROWS[k][1];
+  menu(anchor, [
+    !isEl(anchor) && { head: o.name },
+    ['Stop the other zones…', () => tileOptions(o, k), { title: `Whether it stops the zones it doesn't play when it starts, and the ones it leaves alone` }],
+    ['Open the ' + what, () => { if (k === 'cues') { ui.cueList = o.id; showPanel('cues'); refreshCues(); } else { ui.tlId = o.id; showPanel('timeline'); refreshTimeline(); } }],
+    ['Remove from Scenes', () => { setTile(o, false); refreshCues(); refreshTimeline(); }],
+  ]);
+}
+// Its options: stop the other zones when it starts, but for the ones ticked (a bar's light…)
+function tileOptions(o, k) {
+  const own = k === 'cues' ? cueListZones(o) : tlZones(o), tmp = { stop: o.tile.stop, keep: new Set(o.tile.keep) };
+  const others = project.zones.slice().reverse().filter(z => !own.has(z.id));
+  const close = () => bg.remove();
+  const save = () => { setTileOptions(o, tmp.stop, [...tmp.keep]); close(); };
+  const list = h('div', { class: 'tkeep' });
+  const draw = () => list.replaceChildren(...(others.length ? others.map(z => h('label', { class: 'checkrow' + (tmp.stop ? '' : ' off') },
+    h('input', { type: 'checkbox', checked: tmp.keep.has(z.id), disabled: !tmp.stop, onchange: e => { if (e.target.checked) tmp.keep.add(z.id); else tmp.keep.delete(z.id); } }), zoneTag(z), z.name))
+    : [h('p', { class: 'note' }, `It plays on every zone.`)]));
+  draw();
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+    h('div', { class: 'modal', role: 'dialog', 'aria-label': o.name + ' in Scenes' },
+      h('header', null, o.name),
+      h('div', { class: 'mb' },
+        h('label', { class: 'checkrow' }, h('input', { type: 'checkbox', checked: tmp.stop, 'aria-label': 'Stop the other zones when it starts', onchange: e => { tmp.stop = e.target.checked; draw(); } }),
+          'Stop the other zones when it starts'),
+        h('p', { class: 'note' }, `They fade out over the fade for new scenes. Tick the ones that keep playing:`),
+        list),
+      h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save'))));
+  uiDocNow().body.append(bg);
 }
 // The crossfader, while it is on: A's preview and zone, the fader, B's zone and preview
 function xfadeStrip() {
@@ -619,7 +770,19 @@ function drawXfPreviews(force) {
   mixer.forgetGone();
 }
 function drawSceneProgress() {
-  for (const el of scenesRoots().flatMap(r => $$('.scene', r))) {
+  for (const el of scenesRoots().flatMap(r => $$('.vtile', r))) {
+    let w = '0px', t = null;
+    if (el.dataset.cl) { const L = cueListOf(el.dataset.cl), st = L && cueProgress(L); if (st && st.cur && st.k < 1) w = (st.k * 100).toFixed(1) + '%'; }
+    else {
+      const T = tlOf(el.dataset.tlp);
+      if (T && tl.id === T.id) { const p = tlPos(); w = (clamp(p / T.length, 0, 1) * 100).toFixed(1) + '%'; t = tShort(p); }
+      const tm = el.querySelector('.vtime');
+      if (tm && T) { const s = (t || tShort(0)) + ' / ' + tShort(T.length); if (tm.textContent !== s) tm.textContent = s; }
+    }
+    const pr = el.querySelector(':scope > .prog');
+    if (pr && pr.style.width !== w) pr.style.width = w;
+  }
+  for (const el of scenesRoots().flatMap(r => $$('.scene:not(.vtile)', r))) {
     const z = zoneById(el.dataset.zone), f = z && z._fade;
     const w = f && f.scene === el.dataset.id ? (clamp((clockT - f.start) / f.dur, 0, 1) * 100).toFixed(1) + '%' : '0px';
     if (el.lastChild.style.width !== w) el.lastChild.style.width = w;
@@ -741,10 +904,9 @@ function renderCtrlEditor(edit, c) {
   const patchBy = h('span', { class: 'pby' }, h('span', { class: 'seg icons', role: 'group', 'aria-label': 'Patch mode' },
     ...MODES.map(([m, ic, tip, word]) => h('button', { type: 'button', class: c.mode === m ? 'on' : '', 'aria-label': { Unis: 'Universes', Pix: 'Pixels', Man: 'Manual' }[word], 'data-tip': tip, onclick: () => setCtrlMode(c, m), html: lineIcon(ic) + `<span>${word}</span>` }))),
     h('button', { class: 'pinfo', type: 'button', 'aria-label': 'How patching works', 'data-tip': 'How patching works', onclick: patchHelp }, 'i'));
-  // the mode, and how the device counts, on one line that stays put whatever is chosen below
-  // the patch mode goes with the protocol, on the device's line; how the device counts at the end of the outputs' line
-  devLine.append(patchBy);
-  if (manual && skipMatters) edit.append(h('div', { class: 'ctrl-line sent' }, h('span', { style: { flex: 1 } }), numbering()));
+  // the patch mode and Skip ch 511–512 go with the protocol, on the device's line: one line whatever the mode and the
+  // window's width (wrapping when narrow), no line of its own in Manual, nothing pushed to the far edge
+  devLine.append(patchBy, ...numbering());
   if (!manual) {
     // 3. the outputs as a sentence: 16 outputs × 400 px RGB, each its own
     // Same for all, ticked at first: one count for every output; off, each output's own on its line
@@ -759,8 +921,7 @@ function renderCtrlEditor(edit, c) {
       h('span', null, px ? 'px' : 'universes'),
       px ? selectEl(CH_PER_PX.map(n => [n, { 1: 'Mono', 2: 'Tunable white', 3: 'RGB', 4: 'RGBW', 6: 'RGB 16-bit', 8: 'RGBW 16-bit' }[n]]), c.chPx,
         v => { c.chPx = +v; markPatch(); commit(); }, { aria: 'Pixel type' }) : null,
-      h('label', { class: 'checkrow', for: 'ctrlSame', 'data-tip': own ? 'Same for all|Off: each output has its own count, on its line.' : 'Same for all|One count for every output.' }, sameAll, 'same for all'),
-      h('span', { style: { flex: 1 } }), numbering()
+      h('label', { class: 'checkrow', for: 'ctrlSame', 'data-tip': own ? 'Same for all|Off: each output has its own count, on its line.' : 'Same for all|One count for every output.' }, sameAll, 'same for all')
     ));
     // 4. where the outputs start: how they follow each other, and the first one's address
     const ordered = px ? pxPlace !== 'typed' : uniPlace === 'order';
@@ -988,7 +1149,7 @@ function renderNodes(body) {
   if (!nodes.length) { if (!trouble) scroll.append(h('div', { class: 'empty' }, all.length ? `No ${wantName} devices found (${all.length} on the others).` : 'No devices found yet: press Discover.')); }
   else {
     scroll.append(h('table', { class: 'table' },
-      h('thead', null, h('tr', null, ['IP', 'Name', 'Network', 'Protocol', [h('span', { class: 'pname' }, 'Art-Net'), ' universes'], 'MAC', 'Status', ''].map(t => h('th', null, ...[].concat(t))))),   // ArtPoll tells the universes, not the outputs
+      h('thead', null, h('tr', null, ['IP', 'Name', 'Network', 'Protocol', 'Universes', 'MAC', 'Status', ''].map(t => h('th', null, ...[].concat(t))))),   // ArtPoll tells the universes, not the outputs
       h('tbody', null, nodes.map(n => {
         const known = project.controllers.find(c => c.ip === n.ip);
         return withRightClick(h('tr', null,
@@ -997,7 +1158,7 @@ function renderNodes(body) {
           h('td', { class: 'mono muted' }, (k => k ? k.name || k.ip : '—')(netOf(n.ip, nets))),
           h('td', null, h('span', { class: 'badge' }, n.ddp ? 'DDP' : n.sacn ? 'sACN' : 'Art-Net'),
             n.canSwitch ? h('span', { class: 'muted', style: { fontSize: '11px', marginLeft: '6px' }, title: 'The device can be set to Art-Net or sACN in its own settings' }, 'can switch') : null),
-          h('td', { class: 'mono' }, n.universes.length ? n.universes.join(', ') : '—'),
+          h('td', { class: 'mono' }, n.universes.length ? nodeUniverses(n).join(', ') : '—'),
           h('td', { class: 'mono' }, n.mac || '—'),
           h('td', { class: 'muted', style: { fontSize: '11px', maxWidth: '260px' } }, n.report || ''),
           h('td', null, h('button', { class: 'btn sm', type: 'button', title: known ? `Refresh ${known.name} from what the device reports` : `Add it as a controller on ${n.ddp ? 'DDP' : n.sacn ? 'sACN' : 'Art-Net'}`,
@@ -1008,6 +1169,8 @@ function renderNodes(body) {
   if (nodes.length && hidden) scroll.append(h('p', { class: 'note', style: { padding: '6px 12px' } }, `${hidden} more on other protocols.`));
   body.replaceChildren(bar, scroll);
 }
+// A device's universes as it counts them: on sACN from 1 (nouPix counts from 0 inside, sACN's one higher)
+const nodeUniverses = n => n.universes.map(u => (n.sacn && !n.ddp ? u + 1 : u));
 // One device per IP. A node with several ports answers ArtPoll once per port (or per group of ports), each reply
 // with its own bind index; together they are one device: one IP, all their output universes.
 function nodeDevices() {
@@ -1040,7 +1203,7 @@ function addNodeAsController(n, asked) {
     if (u.length) same.discovered = u.slice();
     ui.selCtrl = same.id; ui.dockTab = 'patch';
     markPatch(); commit(); updateDiscoveryUI();
-    toast(`${same.name}: ${protoName(same)}` + (u.length ? `, reporting ${u.length} universe${u.length === 1 ? '' : 's'} (${universeList(u)}).` : '.') + ' Its outputs are as you set them.'
+    toast(`${same.name}: ${protoName(same)}` + (u.length ? `, reporting ${u.length} universe${u.length === 1 ? '' : 's'} (${universeList(nodeUniverses(n))}${n.sacn ? ' on sACN' : ''}).` : '.') + ' Its outputs are as you set them.'
       + (!asked && !isDdp(same) && says !== was ? ` The device says ${says}: right-click it here to switch.` : ''));
     return;
   }

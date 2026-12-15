@@ -555,6 +555,7 @@ function duplicateClip(T, z, c) {
   const d = addClip(T, z, c.scene, c.start + c.dur, c.lane || 0);
   if (d) {
     d.dur = Math.min(c.dur, d.dur); d.fadeIn = Math.min(c.fadeIn, d.dur); d.fadeOut = Math.min(c.fadeOut, d.dur - d.fadeIn);
+    for (const k of ['fadeInEase', 'fadeOutEase']) if (c[k]) d[k] = c[k];
     if (c.curves) d.curves = JSON.parse(JSON.stringify(c.curves));
     commit({ lists: false }); refreshTimeline();
   }
@@ -648,7 +649,7 @@ function recordCue(L) {
 }
 // Its zones as they show now (their scene and level), keeping each action's fade
 function updateCueFromNow(c) {
-  for (const a of c.actions) { const z = zoneById(a.zone); if (z) { a.scene = z.scene || ''; a.level = z.opacity; } }
+  for (const a of c.actions) { const z = zoneById(a.zone); if (z && a.kind === 'scene') { a.scene = z.scene || ''; a.level = z.opacity; } }
   commit({ lists: false }); refreshCues();
 }
 function moveCue(L, c, d) {
@@ -673,12 +674,18 @@ function deleteCue(L, c) {
 
 /* ---------- scenes ---------- */
 // Each zone has its own scenes. A scene is a copy of the zone's layers; recalling it crossfades that zone to it.
-const lookOf = layers => JSON.stringify(layers.map(L => [L.src, L.on, L.opacity, L.blend, L.params[L.src] || {}, (L.own && L.own[L.src]) || []]));
-const snapshotLayers = z => cloneLayers(z.layers).map(L => Object.assign(L, { params: L.src && L.params[L.src] ? { [L.src]: L.params[L.src] } : {} }));
+const lookOf = layers => JSON.stringify(layers.map(L => [L.src, L.on, L.opacity, L.blend, L.params[L.src] || {}, (L.own && L.own[L.src]) || [], (L.pal && L.pal[L.src]) || {}]));
+// (a layer's values and palette links for the source it plays, not those of sources it played before)
+const snapshotLayers = z => cloneLayers(z.layers).map(L => {
+  Object.assign(L, { params: L.src && L.params[L.src] ? { [L.src]: L.params[L.src] } : {} });
+  if (L.pal) { if (L.src && L.pal[L.src]) L.pal = { [L.src]: L.pal[L.src] }; else delete L.pal; }
+  return L;
+});
 // A scene picked by hand: the zone fades to it over the scene's own fade, and its playlist pauses
 function goScene(z, sc, cut = false) {
   if (REMOTE_CLIENT) remoteOp({ op: 'scene', zone: z.id, scene: sc.id, cut });   // the main computer fades its output too
   else playlistManual(z, sc.id);
+  tlRelease(z); z._by = null;   // (by hand: no cue list's or timeline's any more)
   recallScene(z, sc, cut ? 0 : sc.fade);
   if (ui.zone !== z.id || !z.layers.some(L => L.id === ui.layer)) ui.layer = null;
   ui.zone = z.id;
@@ -689,6 +696,7 @@ function goScene(z, sc, cut = false) {
 // A zone's content stopped: it fades to black over the fade for new scenes (Settings), its playlist stops; a step of undo
 function stopZone(z) {
   if (REMOTE_CLIENT) remoteOp({ op: 'stop', zone: z.id }); else stopPlaylist(z);
+  tlRelease(z); z._by = null; z._stopping = null;
   if (!z.layers.length && !z.scene) return;
   startFade(z, project.settings.fade, null);
   z.layers = []; z.scene = null; z._tlAnim = false;
@@ -708,11 +716,21 @@ function storeScene(z) {
   syncContentSoon();   // now a scene: its controls follow the macros, and the Content tab marks them
   toast(`Stored ${sc.name} in ${z.name}. Use ⋯ on its button to rename it or change its fade time.`);
 }
-// A scene's picture: its zone as it looks now, small (160 wide), kept with the scene and shown on its button.
-// False when the zone shows nothing yet.
-function sceneShot(z, sc) {
+// The picture of a scene's own content, 160 wide, in a 2D canvas (null when nothing draws): a snapshot, the clips on a
+// timeline's tile
+function scenePicture(z, sc) {
   const w = 160, hh = clamp(Math.round(w * z.h / Math.max(1, z.w)), 24, 160);
-  const c = zonePicture(z, w, hh);
+  const own = z.scene === sc.id && !z._fade && lookOf(z.layers) === lookOf(sc.layers);
+  const was = [z.layers, z._fade];
+  if (!own) { z.layers = sc.layers; z._fade = null; }
+  // Fixture Colors on top: its colours in bands (tempo.js)
+  try { return fxColorShot(z, w, hh) || zonePicture(z, w, hh, !own); } finally { z.layers = was[0]; z._fade = was[1]; }
+}
+// A scene's picture: its own content, small (160 wide), kept with the scene and shown on its button; drawn from the
+// scene's layers whatever the zone plays now (another scene, a fade, something edited), else the zone as it looks.
+// False when it shows nothing.
+function sceneShot(z, sc) {
+  const c = scenePicture(z, sc);
   if (!c) return false;
   sc.thumb = c.toDataURL('image/jpeg', 0.8);
   return true;
@@ -1195,4 +1213,76 @@ function addressInSequence(ids, from) {
     lin = Math.floor(lin / 512) * 512 + pixelRun(lin % 512, f._n || pixelCount(f), w, false);
   }
   markPatch(); commit(); renderRight();
+}
+
+/* ---------- colour palettes ---------- */
+// The show's colours by name (project.palettes; model.js). A palette added from a template is the project's own copy.
+function addPalette(name, colors) {
+  const P = { id: uid(), name: name || 'Palette ' + ((project.palettes || []).length + 1), colors: (colors || []).map(([n, hex]) => ({ id: uid(), name: n, hex: hex.toUpperCase() })) };
+  (project.palettes = project.palettes || []).push(P);
+  commit({ lists: false });
+  return P;
+}
+function addPaletteColor(P, name, hex) {
+  const c = { id: uid(), name: name || 'Colour ' + (P.colors.length + 1), hex: hex.toUpperCase() };
+  P.colors.push(c);
+  commit({ lists: false });
+  return c;
+}
+// A palette colour changed: every control linked to it takes it at once. live: while dragging (commitSoft), so the
+// drag is one step of undo when it ends.
+function setPaletteColor(id, hex, live = false) {
+  const hit = palColor(id);
+  if (!hit || hit.c.hex === hex.toUpperCase()) return;
+  hit.c.hex = hex.toUpperCase();
+  paletteRepaint(id);
+  if (live) commitSoft(); else commit({ lists: false });
+}
+function renamePalette(P, name) { if (name && name.trim()) { P.name = name.trim().slice(0, 60); commit({ lists: false }); } }
+function renamePaletteColor(c, name) { if (name && name.trim()) { c.name = name.trim().slice(0, 60); commit({ lists: false }); } }
+// Removed: what linked to it keeps its colour, linked to nothing
+function removePaletteColor(id) {
+  const hit = palColor(id);
+  if (!hit) return;
+  paletteForget(id);
+  hit.P.colors = hit.P.colors.filter(c => c.id !== id);
+  commit({ lists: false });
+}
+function removePalette(P) {
+  for (const c of P.colors) paletteForget(c.id);
+  project.palettes = project.palettes.filter(x => x !== P);
+  commit({ lists: false });
+}
+function movePalette(P, by) {
+  const a = project.palettes, i = a.indexOf(P), j = i + by;
+  if (i < 0 || j < 0 || j >= a.length) return;
+  a.splice(i, 1); a.splice(j, 0, P);
+  commit({ lists: false });
+}
+
+/* ---------- cue lists and timelines in the Scenes panel ---------- */
+// A cue list or a timeline stored as a scene: a tile in the Scenes panel's Cue lists or Timelines row (o.tile: stop the
+// other zones when it starts, and the zones that keep playing then); removed, it goes
+function setTile(o, on) {
+  if (on && !o.tile) o.tile = { stop: false, keep: [] };
+  else if (!on) delete o.tile;
+  commit();
+}
+function setTileOptions(o, stop, keep) {
+  if (!o.tile) return;
+  o.tile.stop = !!stop; o.tile.keep = keep.filter(id => zoneById(id));
+  commit();
+}
+// A row's master: how much of the light of the zones a cue list or the timeline plays shows (zoneRun)
+function setRowMaster(k, v, from) {
+  project.masters[k] = clamp(v, 0, 1);
+  for (const r of scenesRoots().flatMap(root => $$(`[data-vm="${k}"]`, root))) if (r !== from) { r.value = project.masters[k]; rangeFill(r); }
+  for (const t of scenesRoots().flatMap(root => $$(`[data-vm-pct="${k}"]`, root))) t.textContent = pct(project.masters[k]);
+}
+// ■ on a row: what its cue lists or timeline play stops, over the fade for new scenes
+function stopRow(k) {
+  if (k === 'cues') for (const L of project.cueLists) cueStop(L); else tlPause();
+  for (const z of project.zones) if (z._by === k) zoneFadeStop(z, project.settings.fade);
+  if (k === 'tl') tlStop(tlOf(tl.id));
+  refreshScenes();
 }

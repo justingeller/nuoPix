@@ -38,6 +38,7 @@ function actionText(a) {
     return (z ? z.name : '?') + ' ▸ ' + ctlName(a.src, inp) + ' → ' + valueText(inp, a.value);
   }
   const z = zoneById(a.zone), sc = z && z.scenes.find(s => s.id === a.scene);
+  if (a.kind === 'stop') return (z ? z.name : '?') + ' ■ Stop' + (a.fade > 0 ? ' · ' + fmtV(a.fade) + ' s' : '') + (a.level != null ? ' · level ' + pct(a.level) : '');
   return [z ? z.name : '?', sc ? '▸ ' + sc.name : '', a.level != null ? (a.level > 0 ? '▲' : '▼') + pct(a.level) : ''].filter(Boolean).join(' ');
 }
 function thenText(L, c) {
@@ -45,7 +46,7 @@ function thenText(L, c) {
   const t = c.then === 'goto' ? cueOf(L, c.target) : cueAfter(L, c);
   return '→ ' + (t ? t.num : 'end') + (c.wait > 0 ? ' · ' + fmtV(c.wait) + ' s' : '');
 }
-const cueTitle = c => c.name || c.actions.map(a => { const z = zoneById(a.zone), sc = z && z.scenes.find(s => s.id === a.scene); return sc ? sc.name : ''; }).filter(Boolean).join(' · ') || 'Cue ' + c.num;
+const cueTitle = c => c.name || c.actions.map(a => { const z = zoneById(a.zone), sc = z && z.scenes.find(s => s.id === a.scene); return a.kind === 'stop' ? (z ? 'Stop ' + z.name : '') : sc ? sc.name : ''; }).filter(Boolean).join(' · ') || 'Cue ' + c.num;
 
 function renderCues(body) {
   const L = shownCueList();
@@ -56,6 +57,7 @@ function renderCues(body) {
       onclick: () => { ui.cueList = K.id; ui.cueSel = null; refreshCues(); }, oncontextmenu: e => { e.preventDefault(); cueListMenu(e.currentTarget, K); } }, K.name)),
     gbtn({ icon: 'plus', label: '+ New cue list', title: 'A new cue list: cues that go one after the other, by GO or by themselves', onclick: () => addCueList() }),
     h('span', { class: 'fill' }),
+    L ? sceneTileBtn(L, 'cue list') : null,
     L ? gbtn({ icon: 'more', label: L.name + ' menu', title: L.name + ': rename, delete', onclick: e => cueListMenu(e.currentTarget, L) }) : null);
   panel.append(tabs);
   if (!L) {
@@ -142,14 +144,26 @@ function valueEditor(a, ch) {
 function cueEditor(L, c) {
   const ch = (fn, soft) => e => { fn(e.target); if (soft) commitSoft(); else { commit({ lists: false }); refreshCues(); } };
   const zs = project.zones.slice().reverse();
+  // A zone plays or stops one scene in a cue: the zones another action already plays or stops aren't offered again
+  // (a control can still be set on them)
+  const own = a => a.kind !== 'param';
+  const taken = a => new Set(c.actions.filter(b => b !== a && own(b)).map(b => b.zone));
+  const plain = a => { delete a.src; delete a.ctl; delete a.value; };
   const acts = c.actions.map((a, i) => {
-    const z = zoneById(a.zone);
-    const zone = h('select', { 'aria-label': 'Zone', onchange: ch(t => { a.zone = t.value; Object.assign(a, a.kind === 'param' ? firstControl(zoneById(t.value)) || { kind: 'scene', scene: '' } : { scene: '' }); }) },
-      zs.map(o => h('option', { value: o.id, selected: o.id === a.zone }, o.name)));
-    const kind = h('select', { 'aria-label': 'Action', title: 'Play a scene (and set the level), or set a control of an effect the zone plays',
-      onchange: ch(t => { if (t.value === 'param') { const f = firstControl(z); if (f) Object.assign(a, f); else toast(`${z.name} plays no effect with controls.`, 'warn'); } else { a.kind = 'scene'; delete a.src; delete a.ctl; delete a.value; a.scene = a.scene || ''; } }) },
-      h('option', { value: 'scene', selected: a.kind !== 'param' }, 'Play scene'), h('option', { value: 'param', selected: a.kind === 'param' }, 'Set control'));
-    const fade = h('label', { class: 'cfadein', title: a.kind === 'param' ? 'How long it takes: the control moves from where it is to this' : 'How long it takes: the scene fades in, the level moves over this' }, 'Fade',
+    const z = zoneById(a.zone), busy = own(a) ? taken(a) : new Set();
+    const zone = h('select', { 'aria-label': 'Zone', onchange: ch(t => { a.zone = t.value; Object.assign(a, a.kind === 'param' ? firstControl(zoneById(t.value)) || { kind: 'scene', scene: '' } : a.kind === 'stop' ? {} : { scene: '' }); }) },
+      zs.filter(o => o.id === a.zone || !busy.has(o.id)).map(o => h('option', { value: o.id, selected: o.id === a.zone }, o.name)));
+    const kind = h('select', { 'aria-label': 'Action', title: 'Play a scene (and set the level), stop what the zone plays (fading out first), or set a control of an effect it plays',
+      onchange: ch(t => {
+        if (t.value !== 'param' && a.kind === 'param' && taken(a).has(a.zone)) { toast(`${z.name} already plays or stops a scene in this cue.`, 'warn'); return; }
+        if (t.value === 'param') { const f = firstControl(z); if (f) { delete a.scene; delete a.level; Object.assign(a, f); } else toast(`${z.name} plays no effect with controls.`, 'warn'); }
+        else if (t.value === 'stop') { plain(a); a.kind = 'stop'; delete a.scene; if (!('level' in a)) a.level = null; }
+        else { plain(a); a.kind = 'scene'; a.scene = a.scene || ''; if (!('level' in a)) a.level = null; }
+      }) },
+      h('option', { value: 'scene', selected: a.kind === 'scene' }, 'Play scene'), h('option', { value: 'stop', selected: a.kind === 'stop' }, 'Stop scene'),
+      h('option', { value: 'param', selected: a.kind === 'param' }, 'Set control'));
+    const fade = h('label', { class: 'cfadein', title: a.kind === 'param' ? 'How long it takes: the control moves from where it is to this'
+      : a.kind === 'stop' ? 'How long it takes: the zone fades out as its content keeps playing, and stops at the end' : 'How long it takes: the scene fades in, the level moves over this' }, 'Fade',
       h('input', { type: 'number', min: 0, max: 3600, step: 0.1, value: fmtV(a.fade), 'aria-label': 'Fade (s)', onchange: ch(t => { a.fade = clamp(+t.value || 0, 0, 3600); }) }), 's');
     const del = h('button', { type: 'button', class: 'btn sm icon', title: 'Remove this action', 'aria-label': 'Remove action', onclick: () => { c.actions.splice(i, 1); commit({ lists: false }); refreshCues(); } }, '×');
     if (a.kind === 'param') {
@@ -160,14 +174,16 @@ function cueEditor(L, c) {
           opts.map(o => h('option', { value: o.key, selected: o.key === key }, o.label))),
         valueEditor(a, ch), fade, del);
     }
+    // its level: where a scene played takes the zone's level over the fade; once a stop is done, the level the zone keeps
+    const level = h('label', { class: 'clevel', title: a.kind === 'stop' ? 'Once stopped, the zone\'s level goes to this, for what plays there next (off: the level stays)' : 'Its level goes to this (off: the level stays)' },
+      h('input', { type: 'checkbox', checked: a.level != null, onchange: ch(t => { a.level = t.checked ? (a.kind === 'stop' ? 0 : 1) : null; }) }), 'Level',
+      h('input', { type: 'number', min: 0, max: 100, step: 1, value: a.level != null ? Math.round(a.level * 100) : '', disabled: a.level == null, 'aria-label': 'Level %',
+        onchange: ch(t => { a.level = clamp((+t.value || 0) / 100, 0, 1); }) }), '%');
+    if (a.kind === 'stop') return h('div', { class: 'caction' }, zone, kind, h('span', { class: 'fill' }), level, fade, del);
     return h('div', { class: 'caction' }, zone, kind,
       h('select', { 'aria-label': 'Scene', title: 'The scene it plays (Keep: what plays stays)', onchange: ch(t => { a.scene = t.value; }) },
         h('option', { value: '', selected: !a.scene }, 'Keep scene'), (z ? z.scenes : []).map(sc => h('option', { value: sc.id, selected: sc.id === a.scene }, sc.name))),
-      h('label', { class: 'clevel', title: 'Its level goes to this (off: the level stays)' },
-        h('input', { type: 'checkbox', checked: a.level != null, onchange: ch(t => { a.level = t.checked ? 1 : null; }) }), 'Level',
-        h('input', { type: 'number', min: 0, max: 100, step: 1, value: a.level != null ? Math.round(a.level * 100) : '', disabled: a.level == null, 'aria-label': 'Level %',
-          onchange: ch(t => { a.level = clamp((+t.value || 0) / 100, 0, 1); }) }), '%'),
-      fade, del);
+      level, fade, del);
   });
   const others = L.cues.filter(o => o !== c);
   // Enter takes what was typed (and leaves the field, so the panel shows it)
@@ -179,9 +195,15 @@ function cueEditor(L, c) {
     h('div', { class: 'cacts-ed' }, acts.length ? acts : h('p', { class: 'muted' }, 'No actions: it changes nothing.')),
     h('div', { class: 'cerow' },
       h('button', { type: 'button', class: 'btn sm', title: 'An action on a zone: a scene and/or a level', onclick: () => {
-        const used = new Set(c.actions.map(a => a.zone)), z = zs.find(o => !used.has(o.id)) || zs[0];
-        if (!z) return;
-        c.actions.push(newCueAction(z.id, { scene: z.scene || '', fade: project.settings.fade })); commit({ lists: false }); refreshCues();
+        const used = taken(null), z = zs.find(o => !used.has(o.id));
+        if (z) c.actions.push(newCueAction(z.id, { scene: z.scene || '', fade: project.settings.fade }));
+        else {
+          // every zone already plays or stops a scene here: a control set on one
+          const f = zs.map(o => [o, firstControl(o)]).find(x => x[1]);
+          if (!f) { toast('Every zone already plays or stops a scene in this cue.', 'warn'); return; }
+          c.actions.push(Object.assign({ zone: f[0].id, fade: project.settings.fade }, f[1]));
+        }
+        commit({ lists: false }); refreshCues();
       } }, '+ Action'),
       h('span', { class: 'fill' }),
       h('label', null, 'Then',
@@ -205,8 +227,15 @@ function cueMenu(anchor, L, c) {
     ['Delete', () => deleteCue(L, c)],
   ]);
 }
+// In Scenes: a cue list or a timeline as a tile in the Scenes panel (its own row there, Cue lists or Timelines)
+function sceneTileBtn(o, what) {
+  return gbtn({ icon: o.tile ? 'ok' : 'plus', text: o.tile ? 'In Scenes' : 'To Scenes', on: !!o.tile, label: o.tile ? 'In Scenes' : 'Add to Scenes',
+    title: o.tile ? `In the Scenes panel: a tile there plays this ${what}. Click to take it out.` : `Add a tile to the Scenes panel that plays this ${what}, beside the zones' scenes`,
+    onclick: () => { setTile(o, !o.tile); refreshCues(); refreshTimeline(); toast(o.tile ? `${o.name} is in the Scenes panel now.` : `${o.name} taken out of the Scenes panel.`); } });
+}
 function cueListMenu(anchor, L) {
   menu(anchor, [
+    [L.tile ? 'Remove from Scenes' : 'Add to Scenes', () => { setTile(L, !L.tile); refreshCues(); }],
     ['Rename…', () => renameCueList(L)],
     ['Delete', () => confirmBox(`Delete ${L.name}?`, `Its ${L.cues.length} cue${L.cues.length === 1 ? '' : 's'} go with it. ${MOD}Z brings it back.`, 'Delete', () => deleteCueList(L))],
   ]);

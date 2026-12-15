@@ -91,6 +91,12 @@ try:
     sec = pg.locator("#rightBody .sec", has_text="Paint with light")
     check("the Content tab: Paint's Interact and Clear, no Motion", sec.count() == 1 and sec.locator("button", has_text="Interact").count() == 1 and sec.locator("button", has_text="Clear").count() == 1
           and sec.locator(".row", has_text="Motion").count() == 0)
+    # the layer's live preview in the Content tab follows the painting: lit by a stroke, dark again once cleared
+    pvLit = lambda: ev("(() => { const c = document.querySelector('#rightBody canvas.lpreview'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n; })()")
+    stroke({"c": "#ff0000", "k": "glow", "s": 4}, line(0.5)); time.sleep(0.5)
+    a = pvLit()
+    ev(f"paintInput('{zid}', {{ clear: 1 }})"); time.sleep(0.5)
+    check("the Content tab's preview shows a stroke, and goes dark when the painting is cleared", a > 20 and pvLit() == 0, (a, pvLit()))
 
     # the background under the strokes: in the Content tab (its colour and alpha), never on the pad
     ev(f"""(() => {{ const z = {Z}, S = newLayer('b-solid'); S.params = {{ 'b-solid': {{ color: [1, 1, 1, 1] }} }}; z.layers = [S, newLayer('b-paint')]; ui.layer = z.layers[1].id; commit(); renderRight(); }})()"""); time.sleep(0.5)

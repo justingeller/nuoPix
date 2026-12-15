@@ -47,7 +47,7 @@ import urllib.parse
 import uuid
 import webbrowser
 
-VERSION = "1.6.6"
+VERSION = "1.6.7"
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 ARTNET_PORT = 6454
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -405,20 +405,13 @@ class ArtNet:
         self.forget([k for k, n in list(self.nodes.items()) if n.get("seen", 0) < since and on(n.get("from") or n.get("ip") or "")])
 
 
-# Devices that tell their protocol by their ports rather than by the sACN bit, by their OEM code. A DiGidot (the C1,
-# its firmware of 2026) on Art-Net lists its ports, with GoodOutputA bit 0 set all the same; on sACN it lists none.
-NO_PORTS_ON_SACN = {0x0FD0: "DiGidot"}
-
-
 def reply_sacn(d):
     """Whether an ArtPollReply says its device takes sACN: GoodOutputA bit 0 set on all its output ports (some nodes set
     it on a port that isn't an output, or on one port of several, and still take Art-Net); one set wholly to sACN may
-    list no outputs, and then any port says it. NO_PORTS_ON_SACN's devices take sACN when they list no ports."""
+    list no outputs, and then any port says it."""
     nports = min(d[173], 4)
     out_ports = [i for i in range(nports) if d[174 + i] & 0x80]
     sacn = all(d[182 + i] & 0x01 for i in out_ports) if out_ports else any(d[182 + i] & 0x01 for i in range(nports))
-    if (d[20] << 8 | d[21]) in NO_PORTS_ON_SACN:
-        sacn = not nports
     return bool(sacn)
 
 
@@ -436,6 +429,11 @@ def parse_poll_reply(d, addr):
     # that can switch between the two (Status2 bit 4). Older nodes leave both clear: Art-Net.
     status2 = d[212] if len(d) >= 213 else 0
     out_ports = [i for i in range(nports) if d[174 + i] & 0x80]
+    sacn = reply_sacn(d)
+    # A port on sACN reports its sACN universe, counted from 1 as sACN counts; nouPix counts universes from 0 inside
+    # (sACN's one higher on the wire), so its universe 1 is 0 here. There is no sACN universe 0.
+    if sacn:
+        outs = [u - 1 for u in outs if u >= 1]
     return {
         "ip": socket.inet_ntoa(d[10:14]) if d[10:14] != b"\x00\x00\x00\x00" else addr[0],
         "from": addr[0],
@@ -446,7 +444,7 @@ def parse_poll_reply(d, addr):
         "outUniverses": outs,
         "mac": ":".join("%02x" % b for b in d[201:207]) if len(d) >= 207 else "",
         "bindIndex": d[211] if len(d) >= 212 else 0,
-        "sacn": reply_sacn(d),
+        "sacn": sacn,
         "oem": d[20] << 8 | d[21],
         "outPorts": len(out_ports),
         "canSwitch": bool(status2 & 0x10),

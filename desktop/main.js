@@ -320,7 +320,8 @@ function setUpMenu() {
       { type: 'separator' }, { role: 'close' },
     ] },
     { role: 'help', submenu: [
-      { label: 'nouPix on GitHub', click: () => shell.openExternal('https://github.com/nouled-studio/openLEDmapper') },
+      { label: 'nouPix on GitHub', click: () => shell.openExternal('https://github.com/nouled-studio/nouPix') },
+      { label: 'Support nouPix…', click: () => shell.openExternal('https://github.com/sponsors/nouled-studio') },
       { label: 'Show log file', click: () => shell.showItemInFolder(LOG_FILE) },
     ] },
   ];

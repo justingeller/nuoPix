@@ -557,6 +557,24 @@ function drawChase(src, L, w, h, z, t) {
 // Fixture Colors: a colour of its own for each group or fixture, as a lighting console gives them (by groups or by
 // fixtures, as the Fixture Chase steps through them); one with none, and the background, see-through at first, so the
 // layers below show there. All in the layer's params: { by, colors: { id: [r, g, b, a] }, background }.
+// A scene's snapshot of a zone whose top layer is Fixture Colors: its colours in vertical bands, in the fixture list's
+// order (one band a colour), clearer on a scene's button than the few lit pixels; none when it colours nothing
+function fxColorShot(z, w, hh) {
+  const L = [...z.layers].reverse().find(L => L.on && L.opacity > 0 && srcById(L.src));
+  const src = L && srcById(L.src);
+  if (!src || src.kind !== 'fxcolor') return null;
+  const p = fxColorParams(L, src), seen = new Set(), cols = [];
+  for (const s of chaseSteps(p, z)) {
+    const c = p.colors[s.id];
+    if (!c || !(numOr(c[3], 1) > 0)) continue;
+    const css = `rgb(${c.slice(0, 3).map(v => Math.round(clamp(v, 0, 1) * 255)).join(',')})`;
+    if (!seen.has(css)) { seen.add(css); cols.push(css); }
+  }
+  if (!cols.length) return null;
+  const cv = h('canvas', { width: w, height: hh }), g = cv.getContext('2d');
+  cols.forEach((c, i) => { g.fillStyle = c; g.fillRect(Math.floor(i * w / cols.length), 0, Math.ceil(w / cols.length), hh); });
+  return cv;
+}
 const FXCOLOR_DEFAULT = { by: 'fixtures', colors: {}, background: [0, 0, 0, 0] };
 function fxColorParams(L, src) {
   const p = Object.assign({}, FXCOLOR_DEFAULT, (L.params && L.params[src.id]) || {});
@@ -573,8 +591,12 @@ function drawFxColors(src, L, w, h, z, t) {
   mctx.save();
   mctx.clearRect(0, top, w, h);
   if (t != null) {
-    // a thumbnail: four fixtures, each its colour
-    ['#ff1e1e', '#ffffff', '#1e64ff', '#ffb400'].forEach((c, i) => { mctx.fillStyle = c; mctx.fillRect(w * (0.1 + i * 0.21), top + h * 0.2, w * 0.15, h * 0.6); });
+    // a thumbnail: four fixtures as columns of pixels, each its colour, in nouPix's own white and red
+    const r = Math.max(1.5, w * 0.045);
+    ['#f0f0f0', '#ff3b3b', '#f0f0f0', '#ff3b3b'].forEach((c, i) => {
+      mctx.fillStyle = c;
+      for (let j = 0; j < 6; j++) { mctx.beginPath(); mctx.arc(w * (0.2 + i * 0.2), top + h * (0.18 + j * 0.128), r, 0, Math.PI * 2); mctx.fill(); }
+    });
   } else {
     const p = fxColorParams(L, src), sx = w / area.w, sy = h / area.h;
     mctx.fillStyle = rgba(p.background); mctx.fillRect(0, top, w, h);

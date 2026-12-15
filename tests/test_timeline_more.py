@@ -211,10 +211,10 @@ try:
 
     # ---------- the audio folded, the height, Fit
     h0 = pg.locator("#dockBody .tlaudio").bounding_box()["height"]
-    pg.locator("#dockBody .tlfold").click(); time.sleep(0.3)
+    pg.locator("#dockBody .tlsec .tlfold").click(); time.sleep(0.3)
     check("the audio folds to a thin line, its markers still on it", pg.locator("#dockBody .tlaudio").bounding_box()["height"] < 20 < h0 and pg.locator("#dockBody .tlaudio .tlflag").count() == 1 and pg.locator("#dockBody .tlwave").count() == 0)
     check("…kept", E("JSON.parse(localStorage.getItem('noupix.ui')).tlAudioFold") is True)
-    pg.locator("#dockBody .tlfold").click(); time.sleep(0.3)
+    pg.locator("#dockBody .tlsec .tlfold").click(); time.sleep(0.3)
     check("…and opens again", pg.locator("#dockBody .tlaudio").bounding_box()["height"] > 40)
     trk = lambda: pg.locator("#dockBody .tltrack").first.bounding_box()["height"]
     t0 = trk(); eb = pg.locator("#dockBody .tlzbar.v .tlend.b").bounding_box(); x, y = eb["x"] + eb["width"] / 2, eb["y"] + eb["height"] / 2
