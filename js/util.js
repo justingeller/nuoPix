@@ -101,6 +101,9 @@ const LINE_ICONS = {
   plus: '<path d="M8 3v10M3 8h10"/>',
   // save: a disk, for writing a colour over the one it was (Overwrite in a colour palette)
   save: '<path d="M3 3h8l2 2v8H3z"/><path d="M5.5 3v3h4.5V3"/><rect x="5.5" y="9" width="5" height="4"/>',
+  // a tick and a cross, for a line's own Add and Cancel
+  ok: '<path d="M3 8.5l3.2 3.2L13 4.8"/>',
+  cancel: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   more: '<circle cx="3.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1" fill="currentColor" stroke="none"/>',
   hzoom: '<path d="M1.5 8h13"/><path d="M4 5.5L1.5 8 4 10.5M12 5.5l2.5 2.5-2.5 2.5"/>',
   vzoom: '<path d="M8 1.5v13"/><path d="M5.5 4L8 1.5 10.5 4M5.5 12L8 14.5 10.5 12"/>',

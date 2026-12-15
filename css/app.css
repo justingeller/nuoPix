@@ -942,7 +942,7 @@ input[type=range]:disabled { cursor: default; opacity: .45; }
 .cswatch { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 3px 8px 3px 3px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--bg2); color: var(--text2); cursor: pointer; font-size: 11.5px; }
 .cswatch i { flex: 0 0 44px; align-self: stretch; border-radius: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
 .cswatch:hover, .cswatch.open { border-color: var(--accent); color: var(--text); }
-.cpop { position: fixed; z-index: 56; width: 272px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 10px; display: grid; gap: 8px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 0; }
+.cpop { position: fixed; z-index: 56; width: 272px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px; display: grid; gap: 8px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 0; }
 .cphead { display: flex; align-items: center; justify-content: space-between; font: 600 10.5px var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--text2); }
 .cphead .x { width: 22px; height: 22px; border: 0; background: none; color: var(--text2); font-size: 16px; cursor: pointer; border-radius: 0; }
 .cphead .x:hover { background: var(--bg3); color: var(--text); }
@@ -950,6 +950,7 @@ input[type=range]:disabled { cursor: default; opacity: .45; }
 .cpcmp { display: grid; grid-template-columns: 1fr 2fr; height: 30px; border-radius: 0; overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
 .cpwas { border: 0; padding: 0; cursor: pointer; }
 .cpwas:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.cpop::-webkit-scrollbar { display: none; }   /* (it scrolls when taller than the window, without a bar that would narrow it) */
 .cpop .seg { display: grid; }
 .cpbody { display: grid; gap: 7px; min-height: 92px; }
 .cpwheelbox { display: grid; place-items: center; padding: 2px 0; }
@@ -1808,18 +1809,16 @@ body.panelwin > .dockbody { flex: 1; min-height: 0; overflow: hidden; }
 .cplink.cpnew { padding: 2px 0; }
 .cpchip.cpadd { background: none; color: var(--text2); font: 400 15px/1 var(--ui); box-shadow: inset 0 0 0 1px var(--line3); }
 .cpchip.cpadd:hover { color: var(--accent); }
-.cpstitle { font-size: 11.5px; color: var(--text2); }
-.cpstitle b { font-weight: 500; color: var(--text); }
 .cplink { border: 0; background: none; padding: 0 2px; color: var(--text2); font: 600 10px var(--label); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
 .cplink:hover, .cplink:focus-visible { color: var(--accent); outline: none; }
 .cppal { display: grid; gap: 3px; }
 .cppn { font-size: 11px; color: var(--text2); }
 .cppal .cpchip.on { box-shadow: 0 0 0 2px var(--sel); }
-.cpsave { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line2); background: var(--bg1); }
-.cpsrow { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px; align-items: center; }
-.cpsl { font-size: 11px; color: var(--muted); }
-.cpsave input, .cpsave select { height: 26px; min-width: 0; width: 100%; }
-.cpsbtns { display: flex; justify-content: flex-end; gap: 4px; margin-top: 2px; }
+.cpsave { display: grid; gap: 4px; }
+.cpsave input { height: 26px; min-width: 0; width: 100%; }
+.cpsline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px; align-items: center; }
+.cpsline .gbtn { color: var(--text2); }
+.cpsline .gbtn:hover, .cpsline .gbtn:focus-visible { color: var(--text); }
 .palwin .mb { gap: 12px; }
 .palwin .palette { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); background: var(--bg2); }
 .palwin .palhd { display: flex; gap: 6px; align-items: center; }
