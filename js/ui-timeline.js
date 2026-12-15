@@ -317,6 +317,11 @@ function clipEl(T, z, c) {
     if (e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
     const part = e.target.classList.contains('tlfin') ? 'fin' : e.target.classList.contains('tlfout') ? 'fout' : e.target.classList.contains('tledge') ? (e.target.classList.contains('l') ? 'l' : 'r') : 'move';
+    // a level key at the clip's very start or end lies under its edge: the key takes the press (the rest of the edge resizes)
+    if (part === 'l' || part === 'r') {
+      const kel = [...el.querySelectorAll('.tllevel .tlkey')].find(k => { const q = k.getBoundingClientRect(); return e.clientX >= q.left - 1 && e.clientX <= q.right + 1 && e.clientY >= q.top - 1 && e.clientY <= q.bottom + 1; });
+      if (kel) { pressKey(e, T, z, c, el, kel); return; }
+    }
     if (ui.tlSel !== c.id) { ui.tlSel = c.id; for (const o of $$('.tlclip.sel', el.ownerDocument)) o.classList.remove('sel'); el.classList.add('sel'); }
     // its neighbours on its lane bound it; dragged up or down onto another lane with room, it goes there
     const clips = T.tracks[z.id], x0 = e.clientX, y0 = e.clientY, o = { start: c.start, dur: c.dur, fadeIn: c.fadeIn, fadeOut: c.fadeOut, lane: c.lane || 0 };
@@ -758,8 +763,9 @@ function paintLevel(el, T, z, c) {
     : 'Level: double-click the picture to add a key, drag the line between two keys up or down';
   if (cv) for (const k of cv.keys) if (k.t >= -1e-6 && k.t <= c.dur + 1e-6) ov.append(keyEl(c, cv, k, k.t * ui.tlZoom, tlYOf(clamp(k.v, 0, 1), H)));
   const fin = el.querySelector('.tlfin'), fout = el.querySelector('.tlfout');
-  if (fin) fin.style.top = 15 + tlYOf(lvAt(fi), H) + 'px';
-  if (fout) fout.style.top = 15 + tlYOf(lvAt(m1), H) + 'px';
+  // (a fade too short to keep its handle off the key at the clip's end: the handle in the clip's top corner)
+  if (fin) fin.style.top = (fi * ui.tlZoom < 9 ? 4 : 15 + tlYOf(lvAt(fi), H)) + 'px';
+  if (fout) fout.style.top = (fo * ui.tlZoom < 9 ? 4 : 15 + tlYOf(lvAt(m1), H)) + 'px';
   if (!ov._wired) { ov._wired = true; wireLevel(ov, T, z, c, el); }
 }
 // A fade's shape, from its handle's menu: one step of undo

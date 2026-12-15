@@ -119,6 +119,14 @@ try:
     pg.mouse.move(ob["x"] + 4.5 * 60, ob["y"] + yl); pg.mouse.down(); pg.mouse.move(ob["x"] + 4.5 * 60, ob["y"] + yl - 30, steps=4); pg.mouse.up(); time.sleep(0.3)
     lk2 = E(f"{C}.curves[0].keys.map(k => [k.t, k.v])")
     check("the line between two keys dragged up takes both up, in one step of undo", abs(lk2[1][1] - 1) < 1e-6 and abs(lk2[2][1] - 1) < 1e-6 and lk2[1][0] == lk[1][0] and E("hist.idx") == n0 + 1, (lk2, E("hist.idx") - n0))
+    # the key at the clip's very start, under the clip's edge: the key takes the press
+    k0 = pg.locator("#dockBody .tllevel .tlkey").first.bounding_box()
+    hit0 = E(f"(() => {{ const e = document.elementFromPoint({k0['x'] + k0['width'] / 2}, {k0['y'] + k0['height'] / 2}); return e && e.className; }})()")
+    v0 = E(f"{C}.curves[0].keys[0].v")
+    pg.mouse.move(k0["x"] + k0["width"] / 2, k0["y"] + k0["height"] / 2); pg.mouse.down(); pg.mouse.move(k0["x"] + k0["width"] / 2, k0["y"] + k0["height"] / 2 + 12, steps=4); pg.mouse.up(); time.sleep(0.3)
+    kk = E(f"[{C}.curves[0].keys[0].t, {C}.curves[0].keys[0].v, {C}.start, {C}.dur]")
+    check("the level's first key, at the clip's start (under its edge), is dragged down, the clip not resized", "tlfin" not in str(hit0) and kk[0] == 0 and kk[1] < v0 - 0.1 and kk[2] == 2 and kk[3] == 8, (hit0, v0, kk))
+    E("undo()"); time.sleep(0.3)
     cb = clip().bounding_box(); x, y = ob["x"] + 1.5 * 60, ob["y"] + ob["height"] - 3
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 60, y, steps=4); pg.mouse.up(); time.sleep(0.3)
     check("away from the line, dragging the picture still moves the clip", abs(E(f"{C}.start") - 3) < 0.01, E(f"{C}.start"))
