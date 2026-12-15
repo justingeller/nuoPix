@@ -188,22 +188,44 @@ function openColorPicker(anchor, o) {
   // offers to make that palette colour this one (Update), for everything using it
   let lastPal = beforeLink;
   const palNote = h('div', { class: 'cpnote' });
+  const sq = (hex, cls = '') => h('i', { class: 'cpsq ' + cls, style: { background: hex } });
   const showPalNote = () => {
     const hit = lastPal && palColor(lastPal), on = o.link && o.link.get();
+    palNote.className = 'cpnote';
     if (!hit) { palNote.replaceChildren(); return; }
-    const sameHex = hit.c.hex === toHex(rgb);
-    palNote.replaceChildren(...(on === lastPal && sameHex
-      ? [h('span', { html: lineIcon('link') }), h('span', null, h('b', null, hit.c.name), ` from ${hit.P.name}`)]
-      : [h('span', null, `Changed from `, h('b', null, hit.c.name)), h('span', { class: 'fill' }),
-        h('button', { class: 'btn sm', type: 'button', title: `${hit.c.name} becomes this colour, in everything using it`, onclick: () => {
-          const id = lastPal, hex = toHex(rgb), u = paletteUses(id);
-          const where = [u.scenes ? `${u.scenes} scene${u.scenes === 1 ? '' : 's'}` : '', u.live ? `${u.live} playing now` : ''].filter(Boolean).join(' and ');
-          confirmBox(`Overwrite ${hit.c.name}?`, `${hit.c.name} in the palette ${hit.P.name} becomes ${hex}. ${where ? `Everything using it changes with it: ${where}.` : 'Nothing else uses it now.'} This colour follows it again. Undo takes it back.`, 'Overwrite', () => {
-            setPaletteColor(id, hex);
-            if (o.link) o.link.set(id);
-            done(); renderRight(); showPalNote();
-          });
-        } }, 'Overwrite ' + hit.c.name)]));
+    const hex = toHex(rgb);
+    if (on === lastPal && hit.c.hex === hex) {
+      // following it: a quiet line, its swatch, its name and palette
+      palNote.classList.add('linked');
+      palNote.replaceChildren(h('span', { class: 'cplk', html: lineIcon('link') }), sq(hit.c.hex), h('span', { class: 'cpnm' }, h('b', null, hit.c.name), h('span', null, hit.P.name)));
+      return;
+    }
+    // changed by hand: what it was in its palette, what it is now, and Overwrite
+    palNote.classList.add('changed');
+    palNote.replaceChildren(
+      h('div', { class: 'cpow' }, sq(hit.c.hex), h('span', { class: 'cparr' }, '→'), sq(hex),
+        h('span', { class: 'cpnm' }, h('b', null, hit.c.name), h('span', null, hit.P.name))),
+      h('button', { class: 'btn sm', type: 'button', title: `${hit.c.name} becomes this colour, in everything using it`, onclick: () => overwrite(hit) }, 'Overwrite'));
+  };
+  // Asks first, showing the palette colour before and after and what uses it
+  const overwrite = hit => {
+    const id = hit.c.id, hex = toHex(rgb), u = paletteUses(id);
+    const where = [u.scenes ? `${u.scenes} scene${u.scenes === 1 ? '' : 's'}` : '', u.live ? `${u.live} layer${u.live === 1 ? '' : 's'} playing now` : ''].filter(Boolean).join(' and ');
+    const close = () => { bg.remove(); D.removeEventListener('keydown', key, true); };
+    const ok = () => { close(); setPaletteColor(id, hex); if (o.link) o.link.set(id); done(); renderRight(); showPalNote(); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+    const card = (hx, label) => h('div', { class: 'owc' }, h('i', { style: { background: hx } }), h('span', { class: 'mono' }, hx), h('small', null, label));
+    const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+      h('div', { class: 'modal owmodal', role: 'alertdialog', 'aria-label': `Overwrite ${hit.c.name}?` },
+        h('header', null, `Overwrite ${hit.c.name}?`),
+        h('div', { class: 'mb' },
+          h('div', { class: 'owrow' }, card(hit.c.hex, 'Now'), h('span', { class: 'owarr' }, '→'), card(hex, 'Becomes')),
+          h('p', null, h('b', null, hit.c.name), ` in ${hit.P.name}. `, where ? `Everything using it changes with it: ${where}.` : 'Nothing else uses it now.'),
+          h('p', { class: 'muted' }, 'This colour follows it again. Undo takes it back.')),
+        h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', type: 'button', onclick: ok }, 'Overwrite'))));
+    D.body.append(bg);
+    D.addEventListener('keydown', key, true);
+    bg.querySelector('.btn.primary').focus();
   };
   const pickPal = c => {
     lift(); keep = true; fromRGB(fromHex(c.hex)); keep = false;
