@@ -1,5 +1,5 @@
 # Colour palettes: the show's colours by name, in the colour picker under Presets (with its (i)). None at first; the
-# colour picked saved in a new palette by name, the palette named in the same go (+ Create new) and the control linked to it; a ready-made palette added from the
+# a new palette named and its first colour saved in one go (+ New palette), a colour added to a palette (its +) and the control linked to it; a ready-made palette added from the
 # window (a mood, and colour theory round a hue); a palette colour picked for an effect's colour linking it (the swatch
 # showing its name); the link kept in a scene; the palette colour changed (right-click Make it the colour above, and in
 # the window) changing every linked control, playing and in scenes, as one step of undo; another colour picked by hand
@@ -49,21 +49,26 @@ try:
     if pop.count() == 0: sw().click(); time.sleep(0.3)
     check("none yet: a line offers saving a colour or a ready-made palette", "None yet" in pop.inner_text())
 
-    # ---------- + Create new: a new palette named and its first colour saved in one go, this control linked to it
+    # ---------- + New palette: its name and its first colour in one go, this control linked to it
     hx = pop.locator("input[aria-label='Hex colour']"); hx.fill("#FF6000"); hx.press("Enter"); time.sleep(0.2)
-    pop.locator(".cplink", has_text="+ Create new").click(); time.sleep(0.2)
+    pop.locator(".cplink", has_text="+ New palette").click(); time.sleep(0.2)
     pn = pop.locator(".cpsave input[aria-label='Name of the new palette']"); nm = pop.locator(".cpsave input[aria-label='Name of the colour']")
-    check("+ Create new with no palettes yet: a new palette, its name and the colour's (its lighting name at first)", pn.count() == 1 and nm.count() == 1 and nm.input_value() == "Orange"
-          and pop.locator(".cpsave select").input_value() == "", nm.input_value() if nm.count() else None)
-    pn.fill("Brand"); nm.fill("Brand orange"); pop.locator(".cpsave button", has_text="Create").click(); time.sleep(0.3)
+    check("+ New palette: the palette's name and its first colour's, nothing filled in (the colour's lighting name in grey)", pn.count() == 1 and nm.count() == 1 and nm.input_value() == "" and nm.get_attribute("placeholder") == "Orange"
+          and ev("document.activeElement.getAttribute('aria-label')") == "Name of the new palette", (nm.input_value(), nm.get_attribute("placeholder")) if nm.count() else None)
+    pn.fill("Brand")
+    pop.locator(".cpchip[aria-label='Red']").first.click(); time.sleep(0.3)
+    check("a colour picked meanwhile: the palette's name typed stays, the colour's name not filled in, its grey suggestion following", pn.input_value() == "Brand" and nm.input_value() == "" and nm.get_attribute("placeholder") == "Red", (pn.input_value(), nm.input_value(), nm.get_attribute("placeholder")))
+    hx.fill("#FF6000"); hx.press("Enter"); time.sleep(0.2)
+    nm.fill("Brand orange"); pop.locator(".cpsave button", has_text="Create").click(); time.sleep(0.3)
     P = ev("olm.project.palettes")
     check("…the palette made with its name and its first colour at once", len(P) == 1 and P[0]["name"] == "Brand" and P[0]["colors"][0]["name"] == "Brand orange" and P[0]["colors"][0]["hex"] == "#FF6000", P)
     check("…and this colour linked to it: the swatch shows its name", link() == P[0]["colors"][0]["id"] and "Brand orange" in sw().inner_text(), sw().inner_text())
     hx.fill("#FFD1A3"); hx.press("Enter"); time.sleep(0.2)
-    pop.locator(".cplink", has_text="+ Create new").click(); time.sleep(0.2)
-    check("…again: the last palette chosen, no palette name asked", pop.locator(".cpsave select").input_value() == P[0]["id"] and pn.count() == 0)
-    nm.fill("Stage white"); nm.press("Enter"); time.sleep(0.3)
-    check("…the colour added to it", [c["name"] for c in ev("olm.project.palettes[0].colors")] == ["Brand orange", "Stage white"])
+    pop.locator(".cppal", has_text="Brand").locator(".cpadd").click(); time.sleep(0.2)
+    check("a palette's +: the colour above added to it, by name only", pop.locator(".cpsave", has_text="Add the colour above to Brand").count() == 1 and pn.count() == 0)
+    grey = nm.get_attribute("placeholder")
+    nm.press("Enter"); time.sleep(0.3)
+    check("…left unnamed, it takes the name in grey", [c["name"] for c in ev("olm.project.palettes[0].colors")] == ["Brand orange", grey], (grey, ev("olm.project.palettes[0].colors")))
     pg.keyboard.press("Escape"); time.sleep(0.2)
 
     # ---------- a ready-made palette: a mood, and colour theory round a hue

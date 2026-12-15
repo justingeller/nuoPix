@@ -222,32 +222,37 @@ function openColorPicker(anchor, o) {
       '-',
       ['Remove from the palette', () => { removePaletteColor(c.id); showPalettes(); renderRight(); }, { danger: true }]]);
   };
-  let saving = false;
+  // A small form under the palettes: a new palette, its name and its first colour's (+ New palette), or the colour above
+  // added to a palette (its +). What is typed stays while the colour is changed meanwhile; a colour left unnamed takes
+  // the name shown in grey, its lighting name, which follows the colour.
+  let saving = null;   // { pal: a palette's id, or '' for a new one; pn, nm: what is typed }
+  const suggest = () => colorName(rgb);
+  function saveForm(pals) {
+    const s = saving, isNew = !s.pal, P0 = pals.find(x => x.id === s.pal);
+    const pn = isNew ? h('input', { type: 'text', class: 'cppalname', value: s.pn || '', placeholder: 'Name of the new palette', 'aria-label': 'Name of the new palette', maxlength: 60, oninput: e => { s.pn = e.target.value; } }) : null;
+    const nm = h('input', { type: 'text', class: 'cpcname', value: s.nm || '', placeholder: suggest(), 'aria-label': 'Name of the colour', maxlength: 60, oninput: e => { s.nm = e.target.value; } });
+    const ok = () => {
+      const P = P0 || addPalette((s.pn || '').trim() || 'My colours');
+      const c = addPaletteColor(P, (s.nm || '').trim() || suggest(), toHex(rgb));
+      saving = null; lastPal = c.id;
+      if (o.link) { o.link.set(c.id); o.done(); const sw = anchor.isConnected ? anchor : null; if (sw && sw._show) sw._show(o.get()); }
+      showPalettes(); showPalNote();
+    };
+    const keys = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } if (e.key === 'Escape') { e.stopPropagation(); saving = null; showPalettes(); } };
+    nm.addEventListener('keydown', keys); if (pn) pn.addEventListener('keydown', keys);
+    if (s.fresh) { s.fresh = false; setTimeout(() => (pn || nm).focus(), 0); }
+    return h('div', { class: 'cpsave' },
+      P0 ? h('div', { class: 'cpstitle' }, 'Add the colour above to ', h('b', null, P0.name)) : null,
+      pn ? h('div', { class: 'cpsrow' }, h('span', { class: 'cpsl' }, 'Palette'), pn) : null,
+      h('div', { class: 'cpsrow' }, h('span', { class: 'cpsl' }, isNew ? 'First colour' : 'Colour'), nm),
+      h('div', { class: 'cpsbtns' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { saving = null; showPalettes(); } }, 'Cancel'),
+        h('button', { class: 'btn sm primary', type: 'button', onclick: ok }, isNew ? 'Create' : 'Add')));
+  }
   function showPalettes() {
     const pals = project.palettes || [], on = o.link ? o.link.get() : null;
-    // + Create new: the colour above into a palette, by name; into a new palette, its name typed in the same go
-    const save = saving ? (() => {
-      const to = selectEl([...pals.map(P => [P.id, P.name]), ['', '+ New palette']], saving === 'new' || !pals.length ? '' : (saving.pal || pals[pals.length - 1].id), v => { saving = v ? { pal: v } : 'new'; showPalettes(); }, { aria: 'Palette' });
-      const isNew = !to.value;
-      const pn = isNew ? h('input', { type: 'text', class: 'cppalname', placeholder: 'Name of the new palette', 'aria-label': 'Name of the new palette', maxlength: 60 }) : null;
-      const nm = h('input', { type: 'text', value: colorName(rgb), 'aria-label': 'Name of the colour', maxlength: 60 });
-      const ok = () => {
-        const P = pals.find(x => x.id === to.value) || addPalette((pn && pn.value.trim()) || 'My colours');
-        const c = addPaletteColor(P, nm.value.trim() || colorName(rgb), toHex(rgb));
-        saving = false;
-        if (o.link) { o.link.set(c.id); o.done(); const sw = anchor.isConnected ? anchor : null; if (sw && sw._show) sw._show(o.get()); }
-        showPalettes();
-      };
-      const keys = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } if (e.key === 'Escape') { e.stopPropagation(); saving = false; showPalettes(); } };
-      nm.addEventListener('keydown', keys); if (pn) pn.addEventListener('keydown', keys);
-      setTimeout(() => { const f = pn || nm; f.focus(); f.select(); }, 0);
-      return h('div', { class: 'cpsave' },
-        h('div', { class: 'cpsrow' }, h('span', { class: 'cpsl' }, 'Palette'), to),
-        pn ? h('div', { class: 'cpsrow' }, h('span', { class: 'cpsl' }, 'Its name'), pn) : null,
-        h('div', { class: 'cpsrow' }, h('span', { class: 'cpsl' }, 'Colour'), nm),
-        h('div', { class: 'cpsbtns' }, h('button', { class: 'btn sm', type: 'button', onclick: () => { saving = false; showPalettes(); } }, 'Cancel'),
-          h('button', { class: 'btn sm primary', type: 'button', onclick: ok }, isNew ? 'Create' : 'Save')));
-    })() : null;
+    // (drawn again while a field of the form is typed in, as when a palette is added in the window: it keeps the caret)
+    const was = palBox.contains(D.activeElement) && D.activeElement.matches('.cpsave input') ? [D.activeElement.className, D.activeElement.selectionStart] : null;
+    const open = id => { saving = { pal: id, pn: '', nm: '', fresh: true }; showPalettes(); };
     palBox.replaceChildren(...[
       h('div', { class: 'cplbl cpalhd' }, h('span', null, 'Colour palettes'),
         h('button', { class: 'pinfo', type: 'button', 'aria-label': 'What a colour palette is', 'data-tip': 'Colour palettes|' + PALETTE_INFO, onclick: () => noteBox('Colour palettes', ...PALETTE_HELP) }, 'i'),
@@ -255,10 +260,14 @@ function openColorPicker(anchor, o) {
         h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'Edit…')),
       ...(pals.some(P => P.colors.length) ? pals.filter(P => P.colors.length).map(P => h('div', { class: 'cppal' },
         h('span', { class: 'cppn' }, P.name),
-        h('div', { class: 'cpchips' }, P.colors.map(c => h('button', { class: 'cpchip' + (c.id === on ? ' on' : ''), type: 'button', title: `${c.name} · ${P.name}`, 'aria-label': `${c.name}, palette ${P.name}`,
-          style: { background: c.hex }, onclick: () => pickPal(c), oncontextmenu: e => palMenu(e, c) })))))
-        : [h('p', { class: 'cpnone' }, 'None yet: + Create new starts one with the colour above, or ', h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'add a ready-made palette'), '.')]),
-      save || h('button', { class: 'cplink cpnew', type: 'button', title: 'Save the colour above in a palette, or start a new palette with it', onclick: () => { saving = pals.length ? { pal: pals[pals.length - 1].id } : 'new'; showPalettes(); } }, '+ Create new')].filter(Boolean));
+        h('div', { class: 'cpchips' }, ...P.colors.map(c => h('button', { class: 'cpchip' + (c.id === on ? ' on' : ''), type: 'button', title: `${c.name} · ${P.name}`, 'aria-label': `${c.name}, palette ${P.name}`,
+          style: { background: c.hex }, onclick: () => pickPal(c), oncontextmenu: e => palMenu(e, c) })),
+          h('button', { class: 'cpchip cpadd', type: 'button', title: `Add the colour above to ${P.name}`, 'aria-label': `Add the colour above to ${P.name}`, onclick: () => open(P.id) }, '+')),
+        saving && saving.pal === P.id ? saveForm(pals) : null))
+        : [h('p', { class: 'cpnone' }, 'None yet: + New palette starts one with the colour above, or ', h('button', { class: 'cplink', type: 'button', onclick: () => openPalettes() }, 'add a ready-made palette'), '.')]),
+      saving && !saving.pal ? saveForm(pals) : h('button', { class: 'cplink cpnew', type: 'button', title: 'A new palette, starting with the colour above', onclick: () => open('') }, '+ New palette')].filter(Boolean));
+    const f = was && palBox.querySelector('.cpsave input.' + was[0].split(' ')[0]);
+    if (f) { f.focus(); f.setSelectionRange(was[1], was[1]); }
   }
   const recentBox = h('div', { class: 'cpchips grid' });
   const showRecent = () => { const r = recentColors(); recentBox.replaceChildren(...(r.length ? r.map(x => chip(x, x)) : [h('span', { class: 'muted', style: { gridColumn: '1 / -1' } }, 'Colours you pick show here.')])); };
