@@ -175,7 +175,7 @@ function fixCurves(list) {
     if (seen.has(key)) return null;
     seen.add(key);
     const keys = (Array.isArray(cv.keys) ? cv.keys : []).filter(k => isObj(k) && okV(k.v))
-      .map(k => ({ t: clamp(numOr(k.t, 0), -36000, 36000), v: Array.isArray(k.v) ? k.v.slice() : level ? clamp(+k.v || 0, 0, 1) : k.v, ease: ['linear', 'ease', 'hold'].includes(k.ease) ? k.ease : 'linear' }))
+      .map(k => ({ t: clamp(numOr(k.t, 0), -36000, 36000), v: Array.isArray(k.v) ? k.v.slice() : level ? clamp(+k.v || 0, 0, 1) : k.v, ease: ['linear', 'ease', 'in', 'out', 'hold'].includes(k.ease) ? k.ease : 'linear' }))
       .sort((a, b) => a.t - b.t);
     if (!keys.length) return null;
     return level ? { kind: 'level', keys } : { kind: 'param', src: cv.src, ctl: cv.ctl, keys };
@@ -197,6 +197,8 @@ function fixTimelines(list, zones) {
       const ok = clips.filter(c => isObj(c) && z.scenes.some(sc => sc.id === c.scene)).map(c => {
         const start = clamp(numOr(c.start, 0), 0, length), dur = clamp(numOr(c.dur, 4), 0.1, length);
         const out = { id: uniqueId(c.id, clipIds), scene: c.scene, start, dur, fadeIn: clamp(numOr(c.fadeIn, 1), 0, dur), fadeOut: clamp(numOr(c.fadeOut, 1), 0, dur), lane: clamp(Math.round(numOr(c.lane, 0)), 0, 15) };
+        // its fades' shapes (straight when absent)
+        for (const k of ['fadeInEase', 'fadeOutEase']) if (['ease', 'in', 'out'].includes(c[k])) out[k] = c[k];
         const curves = fixCurves(c.curves);
         if (curves.length) out.curves = curves;
         return out;

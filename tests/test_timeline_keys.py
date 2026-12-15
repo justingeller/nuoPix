@@ -1,5 +1,7 @@
 # Keyframes on timeline clips (timeline.js, ui-timeline.js): a clip unfolds (its button, a double-click, its menu) to a
-# row per control of its effects animated (+ Control in its header, or the empty row); the level is a line on its
+# track per control of its scene's effects animated, under its lane, its name on the left (a head with the scene's name
+# folding them and + Control; a colour a band, taller with the tracks); a zone's head over its numbered lanes; fades as
+# ramps on its picture, shaped from their handle's menu; keys easing in or out; the level is a line on its
 # picture (keys added by a double-click there, the line between two keys dragged, the picture as bright as fades ×
 # level); curves played: a number straight or eased between keys, Hold and lists stepping, colours blended, the level
 # within the fades; a key added by double-click and ◆ at the playhead, dragged in time and value, its ease and value from
@@ -44,22 +46,30 @@ try:
     TT = "project.timelines[0]"
     C = f"{TT}.tracks['{Z}'][0]"
     clip = lambda: pg.locator("#dockBody .tlclip").first
-    prow = lambda i: pg.locator("#dockBody .tlkrow:not(.add)").nth(i)
+    item = lambda i: pg.locator("#dockBody .tlkrow").nth(i)
+    graph = lambda i=0: pg.locator("#dockBody .tlkgraph").nth(i)
+    gkey = lambda i: graph(0).locator(".tlkey").nth(i)
 
     # ---------- unfolding
     check("a clip has no keyframes at first; it is as tall as before", E(f"!{C}.curves") and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
     clip().hover(); pg.locator("#dockBody .tlclip .tlunf").first.click(); time.sleep(0.3)
-    check("its ▸ unfolds it: + Control in a row under its picture, its lane taller", pg.locator("#dockBody .tlclip.open .tlkadd").count() == 1 and clip().bounding_box()["height"] > 60)
+    check("a zone's head over its lanes, numbered", pg.locator(f"#dockBody .tlzrow").count() == E("project.zones.length") and pg.locator("#dockBody .tllanel .tlln").count() >= E("project.zones.length"))
+    check("its ▸ unfolds it: a head under its lane with its scene's name and + Control, the clip as tall as before", pg.locator("#dockBody .tlkhead").count() == 1
+          and E(f"zoneById('{Z}').scenes.find(s => s.id === {C}.scene).name") in pg.locator("#dockBody .tlkhead .tlfold").inner_text()
+          and pg.locator("#dockBody .tlkhead .tlkadd").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2, clip().bounding_box())
     check("…its level a dashed line on the picture while it has no keys", pg.locator("#dockBody .tlclip.open .tllevel path.none").count() == 1)
-    pg.locator("#dockBody .tlclip .tlkplus").click(); time.sleep(0.2)
+    pg.locator("#dockBody .tlkhead .tlkadd").click(); time.sleep(0.2)
     items = E("[...document.querySelectorAll('.menu button')].map(b => b.textContent.trim())")
-    check("the + in its header offers the Level and the scene's effect", any("Level" in t for t in items) and any(E(f"srcById('{S}').name") in t for t in items), items)
+    check("+ Control offers the Level and the scene's effect", any("Level" in t for t in items) and any(E(f"srcById('{S}').name") in t for t in items), items)
     pg.keyboard.press("Escape")
     E(f"(() => {{ const T = {TT}, z = zoneById('{Z}'); addCurve(T, z, {C}, {{ kind: 'level' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{F}' }}); addCurve(T, z, {C}, {{ kind: 'param', src: '{S}', ctl: '{COL}' }}); }})()"); time.sleep(0.3)
     cv = E(f"{C}.curves.map(c => [c.kind, c.ctl || '', c.keys.length, c.keys[0].t, c.keys[1].t])")
     check("a curve added has two keys, at the clip's start and end", cv == [["level", "", 2, 0, 8], ["param", F, 2, 0, 8], ["param", COL, 2, 0, 8]], cv)
-    check("…a row for each control (the level stays on the picture, with its two keys there)", pg.locator("#dockBody .tlkrow:not(.add)").count() == 2 and pg.locator("#dockBody .tlkrow.add").count() == 0
-          and pg.locator("#dockBody .tllevel .tlkey").count() == 2)
+    check("…a track for each control, its name on the left (the level stays on the picture, with its two keys there)", pg.locator("#dockBody .tlkrow").count() == 2
+          and item(0).get_attribute("data-curve") == f"{S}|{F}" and item(0).locator(".tlcn").inner_text() != "" and pg.locator("#dockBody .tllevel .tlkey").count() == 2)
+    gb0, cb0 = graph(0).bounding_box(), clip().bounding_box()
+    check("…its curve over the clip's time, its two keys on it", graph(0).locator("path").count() == 1 and graph(0).locator(".tlkey").count() == 2
+          and abs(gb0["x"] - cb0["x"]) < 2 and abs(gb0["width"] - cb0["width"]) < 2, (gb0, cb0))
 
     # ---------- the curves played
     E(f"""(() => {{ const c = {C};
@@ -105,30 +115,30 @@ try:
 
     # ---------- the mouse on the rows
     E(f"tlSeek({TT}, 0); refreshTimeline()"); time.sleep(0.3)
-    g = prow(0).locator(".tlkgraph"); gb = g.bounding_box()
-    first = prow(0).locator(".tlkey").first.bounding_box()
+    g = graph(); gb = g.bounding_box()
+    first = gkey(0).bounding_box()
     hit = E(f"(() => {{ const e = document.elementFromPoint({first['x'] + first['width'] / 2 + 1}, {first['y'] + first['height'] / 2}); return e && e.className; }})()")
     check("the first key is above the control's name: it can be picked", "tlkey" in str(hit), hit)
     g.dblclick(position={"x": 6 * 60, "y": gb["height"] / 2}); time.sleep(0.3)
     ks = E(f"{C}.curves[1].keys.map(k => [k.t, k.v])")
-    check("a double-click on a row adds a key there (6 s), at the height clicked", len(ks) == 3 and abs(ks[2][0] - 6) < 0.05 and lo < ks[2][1] < hi, ks)
+    check("a double-click on the graph adds a key to the curve picked there (6 s), at the height clicked", len(ks) == 3 and abs(ks[2][0] - 6) < 0.05 and lo < ks[2][1] < hi, ks)
     n0 = E("hist.idx")
-    kb = prow(0).locator(".tlkey").nth(2).bounding_box()
+    kb = gkey(2).bounding_box()
     x, y = kb["x"] + kb["width"] / 2, kb["y"] + kb["height"] / 2
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x - 60, y + 4, steps=4); pg.mouse.move(x - 60, gb["y"] + gb["height"], steps=3); pg.mouse.up(); time.sleep(0.3)
     ks2 = E(f"{C}.curves[1].keys.map(k => [k.t, k.v])")
     check("a key dragged: a second earlier, to the bottom of the range; one step of undo", abs(ks2[2][0] - 5) < 0.05 and abs(ks2[2][1] - lo) < 1e-6 and E("hist.idx") == n0 + 1, (ks2, E("hist.idx") - n0))
     check("…picked: white", pg.locator("#dockBody .tlkey.sel").count() == 1)
-    prow(0).locator(".tlkey").nth(2).click(button="right"); time.sleep(0.2)
+    gkey(2).click(button="right"); time.sleep(0.2)
     pg.locator(".menu").get_by_text("Hold", exact=True).click(); time.sleep(0.2)
     check("its menu: Hold", E(f"{C}.curves[1].keys[2].ease") == "hold" and pg.locator("#dockBody .tlkey.hold").count() == 1)
-    prow(0).locator(".tlkey").nth(2).click(); pg.mouse.move(700, 120); pg.keyboard.press("Delete"); time.sleep(0.3)
+    gkey(2).click(); pg.mouse.move(700, 120); pg.keyboard.press("Delete"); time.sleep(0.3)
     check("Delete takes the key picked, not its clip", E(f"{C}.curves[1].keys.length") == 2 and E(f"!!{C}"))
     E(f"tlSeek({TT}, 2 + 3); refreshTimeline()"); time.sleep(0.2)
-    prow(0).locator(".tlkb").first.click(); time.sleep(0.2)
+    item(0).locator(".tlkb").first.click(); time.sleep(0.2)
     ks = E(f"{C}.curves[1].keys.map(k => [k.t, k.v])")
     check("◆ adds a key at the playhead with the value there", len(ks) == 3 and abs(ks[1][0] - 3) < 1e-6 and abs(ks[1][1] - (lo + (hi - lo) * 0.75)) < 1e-3 * max(1, hi - lo), ks)
-    prow(0).locator(".tlkey").nth(1).dblclick(); time.sleep(0.3)
+    gkey(1).dblclick(); time.sleep(0.3)
     check("a double-click on a key asks its value", pg.locator(".modal[aria-label=Key] input[type=number]").count() == 1)
     pg.locator(".modal[aria-label=Key] input[type=number]").fill(str(lo)); pg.locator(".modal[aria-label=Key] input[type=number]").dispatch_event("change")
     pg.locator(".modal[aria-label=Key] .btn.primary").click(); time.sleep(0.2)
@@ -137,23 +147,24 @@ try:
     # ---------- several keys
     E(f"""(() => {{ const c = {C}; c.curves[1].keys = [0, 2, 4, 6].map((t, i) => ({{ t, v: {lo} + ({hi} - {lo}) * (i % 2 ? 0.75 : 0.25), ease: 'linear' }})); commit({{ lists: false }}); refreshTimeline(); }})()"""); time.sleep(0.3)
     E("$('#dockBody .tlscroll').scrollLeft = 0"); time.sleep(0.1)
-    gb = prow(0).locator(".tlkgraph").bounding_box(); rb = prow(1).bounding_box()
-    # a box from 1.5 s to 4.5 s across both rows: the row's keys at 2 and 4 s, none of the colour's (at 0 and 8 s)
-    pg.mouse.move(gb["x"] + 1.5 * 60, gb["y"] + 1); pg.mouse.down(); pg.mouse.move(gb["x"] + 4.5 * 60, rb["y"] + rb["height"] - 2, steps=5); pg.mouse.up(); time.sleep(0.2)
-    check("a box dragged over the rows picks the keys in it", E("tlKeys.size") == 2 and pg.locator("#dockBody .tlkey.sel").count() == 2, E("tlKeys.size"))
+    gb = graph().bounding_box()
+    # a box from 1.5 s to 4.5 s over the graph: the picked curve's keys at 2 and 4 s
+    pg.mouse.move(gb["x"] + 1.5 * 60, gb["y"] + 1); pg.mouse.down(); pg.mouse.move(gb["x"] + 4.5 * 60, gb["y"] + gb["height"] - 2, steps=5); pg.mouse.up(); time.sleep(0.2)
+    check("a box dragged over the graph picks the keys in it", E("tlKeys.size") == 2 and pg.locator("#dockBody .tlkey.sel").count() == 2, E("tlKeys.size"))
     k0 = E(f"{C}.curves[1].keys.map(k => [k.t, k.v])")
-    kb = prow(0).locator(".tlkey").nth(1).bounding_box(); x, y = kb["x"] + kb["width"] / 2, kb["y"] + kb["height"] / 2
+    kb = gkey(1).bounding_box(); x, y = kb["x"] + kb["width"] / 2, kb["y"] + kb["height"] / 2
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 30, y - 2, steps=4); pg.mouse.up(); time.sleep(0.3)
     k1 = E(f"{C}.curves[1].keys.map(k => [k.t, k.v])")
     check("dragging one moves both by the same time, the others stay", abs(k1[1][0] - k0[1][0] - 0.5) < 0.05 and abs(k1[2][0] - k0[2][0] - 0.5) < 0.05 and k1[0] == k0[0] and k1[3] == k0[3], (k0, k1))
     check("…and up by the same share of the range", k1[1][1] > k0[1][1] and abs((k1[1][1] - k0[1][1]) - (k1[2][1] - k0[2][1])) < 1e-3 * max(1, hi - lo), (k0, k1))
     E("$('#dockBody .tlscroll').scrollLeft = 0"); time.sleep(0.1)
-    prow(1).locator(".tlkey").first.click(modifiers=["Shift"]); time.sleep(0.1)
-    check("Shift-click adds a key of another row", E("tlKeys.size") == 3)
+    nl = E(f"{C}.curves[0].keys.length")
+    pg.locator("#dockBody .tllevel .tlkey").nth(1).click(modifiers=["Shift"]); time.sleep(0.1)
+    check("Shift-click adds a key of another curve (the level's)", E("tlKeys.size") == 3)
     pg.mouse.move(700, 120); pg.keyboard.press("Delete"); time.sleep(0.3)
-    check("Delete takes the three", E(f"{C}.curves[1].keys.length") == 2 and E(f"{C}.curves[2].keys.length") == 1, E(f"{C}.curves.map(c => c.keys.length)"))
+    check("Delete takes the three", E(f"{C}.curves[1].keys.length") == 2 and E(f"{C}.curves[0].keys.length") == nl - 1, E(f"{C}.curves.map(c => c.keys.length)"))
     E("undo()"); time.sleep(0.3)
-    check("…undo brings them back", E(f"{C}.curves[1].keys.length") == 4 and E(f"{C}.curves[2].keys.length") == 2)
+    check("…undo brings them back", E(f"{C}.curves[1].keys.length") == 4 and E(f"{C}.curves[0].keys.length") == nl)
     if SHOT: pg.screenshot(path=SHOT)
 
     # ---------- with the clip
@@ -169,7 +180,7 @@ try:
     d = E(f"{TT}.tracks['{Z}'][1]")
     check("a copy of the clip has its keyframes", d and len(d.get("curves", [])) == 3 and d["curves"][1]["keys"] == E(f"{C}.curves[1].keys"))
     E(f"deleteClip({TT}, zoneById('{Z}'), {TT}.tracks['{Z}'][1])")
-    prow(1).locator(".tlkb").nth(1).click(); time.sleep(0.2)
+    item(1).locator(".tlkb").nth(1).click(); time.sleep(0.2)
     check("× removes a curve", E(f"{C}.curves.map(c => c.ctl || c.kind)") == ["level", F])
     E("undo()"); time.sleep(0.3)
     check("undo brings it back", E(f"{C}.curves.length") == 3)
@@ -177,14 +188,19 @@ try:
     clip().dblclick(position={"x": 30, "y": 8}); time.sleep(0.3)
     check("a double-click on its header folds it; its ◆ says it has keyframes, the level's line stays on its picture",
           pg.locator("#dockBody .tlclip.open").count() == 0 and pg.locator("#dockBody .tlclip.keyed").count() == 1 and abs(clip().bounding_box()["height"] - 42) < 2
-          and pg.locator("#dockBody .tlclip .tllevel path:not(.none)").count() == 1)
+          and pg.locator("#dockBody .tlclip .tllevel path.lv:not(.none)").count() == 1)
 
-    # ---------- a colour's keys: each in its own colour, under the row's name; a click opens the colour picker
+    # ---------- a colour's keys: picked in the list, the graph's height its band, each key larger in its own colour; a click opens the colour picker
     E(f"(() => {{ const c = {C}; c.curves[2].keys = [{{ t: 0, v: [1, 0, 0, 1], ease: 'linear' }}, {{ t: c.dur, v: [0, 0, 1, 1], ease: 'linear' }}]; ui.tlOpen = [c.id]; tlKeys.clear(); commit({{ lists: false }}); refreshTimeline(); }})()"); time.sleep(0.3)
-    crow = pg.locator(f"#dockBody .tlkrow[data-curve='{S}|{COL}']")
-    look = crow.evaluate("""r => { const k = [...r.querySelectorAll('.tlkey')], n = r.querySelector('.tlklab').getBoundingClientRect();
-      return [k.length, k.map(e => getComputedStyle(e).backgroundColor), k.every(e => e.classList.contains('col') && e.getBoundingClientRect().top >= n.bottom - 0.5)]; }""")
-    check("a colour row's keys in their own colour, all below its name", look[0] == 2 and look[1] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"] and look[2], look)
+    crow = graph(1)
+    look = crow.evaluate("""g => { const k = [...g.querySelectorAll('.tlkey')], r = g.getBoundingClientRect();
+      return [k.length, k.map(e => getComputedStyle(e).backgroundColor), k.every(e => { const q = e.getBoundingClientRect(); return e.classList.contains('col') && q.width >= 12 && Math.abs(q.top + q.height / 2 - (r.top + r.height / 2)) < 2; }),
+        getComputedStyle(g).backgroundImage.startsWith('linear-gradient'), r.height]; }""")
+    check("a colour's track: a band of its colours, its keys larger, each in its own colour, in the middle", look[0] == 2 and look[1] == ["rgb(255, 0, 0)", "rgb(0, 0, 255)"] and look[2] and look[3] and look[4] >= 30, look)
+    E("ui.tlRowH = 150; refreshTimeline()"); time.sleep(0.3)
+    hh = graph(1).bounding_box()["height"]
+    E("ui.tlRowH = 50; refreshTimeline()"); time.sleep(0.3)
+    check("…taller with the tracks' height", hh > 90, hh)
     crow.locator(".tlkey").first.click(); time.sleep(0.3)
     check("…a click on a key opens the colour picker there", pg.locator(".cpop").count() == 1 and ("at " + E(f"fmtTime({C}.start)")) in pg.locator(".cpop .cpt").text_content(), pg.locator(".cpop").count())
     hx = pg.locator(".cpop input[aria-label='Hex colour']"); hx.fill("#00ff00"); hx.press("Enter"); time.sleep(0.3)
@@ -196,9 +212,29 @@ try:
     pg.keyboard.press("Escape"); time.sleep(0.2)
     E("undo()"); time.sleep(0.3)
     check("…one step of undo brings the red back", E(f"{TT}.tracks['{Z}'][0].curves[2].keys[0].v")[:3] == [1, 0, 0])
-    E(f"(() => {{ const r = $$('#dockBody .tlkrow').find(r => r.dataset.curve === '{S}|{COL}'); r.querySelector('.tlkey').dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, clientX: 300, clientY: 300 }})); }})()"); time.sleep(0.2)
+    E(f"(() => {{ $$('#dockBody .tlkgraph')[1].querySelector('.tlkey').dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, clientX: 300, clientY: 300 }})); }})()"); time.sleep(0.2)
     check("…its menu offers Colour…", pg.locator(".menu button:has-text('Colour…')").count() == 1)
     pg.keyboard.press("Escape")
+
+    # ---------- ▾ in the head folds the control tracks
+    pg.locator("#dockBody .tlkhead .tlfold").click(); time.sleep(0.3)
+    check("▾ in its head folds its control tracks", pg.locator("#dockBody .tlkrow").count() == 0 and pg.locator("#dockBody .tlkhead").count() == 0 and pg.locator("#dockBody .tlclip.open").count() == 0)
+    E(f"ui.tlOpen = [{C}.id]; refreshTimeline()"); time.sleep(0.3)
+
+    # ---------- fades: ramps on the picture up to the level, their shape from their handle's menu; eases in and out
+    E(f"(() => {{ const c = {C}; c.fadeIn = 2; c.fadeOut = 2; commit({{ lists: false }}); refreshTimeline(); }})()"); time.sleep(0.3)
+    check("the fades drawn as ramps on the picture", pg.locator("#dockBody .tlclip .tllevel path.fd").count() == 2)
+    pg.locator("#dockBody .tlclip .tlfin").click(button="right"); time.sleep(0.2)
+    items = E("[...document.querySelectorAll('.menu button')].map(b => b.textContent.trim())")
+    check("a fade's handle, right-clicked: Linear, Ease in, Ease out, Ease in and out", all(any(t.startswith(x) for t in items) for x in ["Linear", "Ease in", "Ease out", "Ease in and out"]), items)
+    pg.locator(".menu button").filter(has_text="Ease in").first.click(); time.sleep(0.3)
+    lv1 = E(f"tlCurveAt({C}.curves[0], 1, TL_LEVEL)")
+    v = E(f"(() => {{ tlSeek({TT}, {C}.start + 1); return zoneById('{Z}').opacity; }})()")
+    check("…Ease in: a quarter of the way half through the fade (one step of undo)", E(f"{C}.fadeInEase") == "in" and abs(v - 0.25 * lv1) < 1e-3, (E(f"{C}.fadeInEase"), v, lv1))
+    E(f"{C}.fadeOutEase = 'out'"); v = E(f"(() => {{ tlSeek({TT}, {C}.start + {C}.dur - 1); return zoneById('{Z}').opacity / tlCurveAt({C}.curves[0], {C}.dur - 1, TL_LEVEL); }})()")
+    check("…a fade out on Ease out: falling fast, then slowly (a quarter left half way)", abs(v - 0.25) < 1e-3, v)
+    check("keys ease in (slowly at first) and out (slowly at the end)", E("[tlEaseF('in', 0.5), tlEaseF('out', 0.5), tlEaseF('ease', 0.5), tlEaseF('linear', 0.5)]") == [0.25, 0.75, 0.5, 0.5])
+    E("undo(); undo()"); time.sleep(0.3)
 
     # ---------- Speed as the Content tab shows it: still at the bottom, full at the top, never across into reverse
     sp = E("""(() => { const s = project.sources.find(s => s.kind === 'isf' && controlsOf(s).some(i => /^speed$/i.test(i.NAME) && i.TYPE === 'float' && (i.MIN ?? 0) < 0));
@@ -221,6 +257,10 @@ try:
       const q = hydrate(p).timelines[0].tracks['{Z}'][0].curves;
       return [q.length, q[1].keys.find(k => k.t === 2.5).ease, q.map(c => c.kind)]; }})()""")
     check("…and their repair (one per control, keys with a value, a known ease)", rep[0] == 3 and rep[1] == "linear" and rep[2] == ["level", "param", "param"], rep)
+    fe = E(f"""(() => {{ const p = JSON.parse(serialize()), c = p.timelines[0].tracks['{Z}'][0];
+      c.fadeInEase = 'in'; c.fadeOutEase = 'bounce'; c.curves[1].keys[0].ease = 'out';
+      const q = hydrate(p).timelines[0].tracks['{Z}'][0]; return [q.fadeInEase, q.fadeOutEase || null, q.curves[1].keys[0].ease]; }})()""")
+    check("…a fade's shape and a key's ease in or out kept, an unknown one dropped", fe == ["in", None, "out"], fe)
     check("no errors in the page", not errs, errs[:3])
     br.close()
 finally:

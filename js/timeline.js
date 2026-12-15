@@ -257,10 +257,24 @@ function tlDetectBeat(buf) {
 // The grid in bars: beats from the timeline's first downbeat (beat0), 4 to the bar
 const tlBeat = T => 60 / T.bpm;
 // Keyframes: a clip's curves, each the clip's level ({ kind: 'level' }) or a control of an effect of its scene
-// ({ kind: 'param', src, ctl }), with keys { t (seconds from the clip's start), v, ease: 'linear' | 'ease' | 'hold' }.
-// Numbers, colours and points move from key to key (straight, or eased in and out); switches and lists step at each key,
-// as does a key on Hold. Before the first key and after the last, the curve stays at their values.
-const TL_EASES = ['linear', 'ease', 'hold'];
+// ({ kind: 'param', src, ctl }), with keys { t (seconds from the clip's start), v, ease: 'linear' | 'ease' | 'in' | 'out' |
+// 'hold' }. Numbers, colours and points move from key to key (straight; eased in and out; ease in, starting slowly;
+// ease out, ending slowly); switches and lists step at each key, as does a key on Hold. Before the first key and after
+// the last, the curve stays at their values.
+const TL_EASES = ['linear', 'ease', 'in', 'out', 'hold'];
+// A share of the way from one key to the next (or through a fade) as its ease shapes it
+function tlEaseF(e, f) {
+  if (e === 'ease') return f * f * (3 - 2 * f);
+  if (e === 'in') return f * f;
+  if (e === 'out') return 1 - (1 - f) * (1 - f);
+  return f;
+}
+// A clip's fades, each shaped as a key's ease (c.fadeInEase, c.fadeOutEase: 'linear' when absent): how much of its level
+// shows t seconds into it (0 at its edges)
+const TL_FADE_EASES = ['linear', 'ease', 'in', 'out'];
+const tlFadeIn = (c, t) => (c.fadeIn > 0 ? tlEaseF(c.fadeInEase, clamp(t / c.fadeIn, 0, 1)) : 1);
+const tlFadeOut = (c, t) => (c.fadeOut > 0 ? 1 - tlEaseF(c.fadeOutEase, clamp(1 - (c.dur - t) / c.fadeOut, 0, 1)) : 1);
+const tlFadeAt = (c, t) => Math.min(tlFadeIn(c, t), tlFadeOut(c, t));
 const TL_LEVEL = { NAME: 'level', LABEL: 'Level', TYPE: 'float', MIN: 0, MAX: 1, DEFAULT: 1 };
 const tlCurveInput = cv => (cv.kind === 'level' ? TL_LEVEL : cueInput(cv.src, cv.ctl));
 const tlStepped = inp => !inp || !['float', 'int', 'color', 'point2D'].includes(inp.TYPE);
@@ -274,8 +288,7 @@ function tlCurveAt(cv, t, inp = tlCurveInput(cv)) {
   while (i < n - 1 && K[i + 1].t <= t) i++;
   const a = K[i], b = K[i + 1];
   if (a.ease === 'hold' || tlStepped(inp) || b.t - a.t < 1e-6) return a.v;
-  let f = (t - a.t) / (b.t - a.t);
-  if (a.ease === 'ease') f = f * f * (3 - 2 * f);
+  const f = tlEaseF(a.ease, (t - a.t) / (b.t - a.t));
   const mix = (x, y) => x + (y - x) * f;
   if (Array.isArray(a.v) && Array.isArray(b.v)) return a.v.map((x, k) => mix(x, b.v[k] ?? x));
   if (typeof a.v === 'number' && typeof b.v === 'number') return inp && inp.TYPE === 'int' ? Math.round(mix(a.v, b.v)) : mix(a.v, b.v);
@@ -304,8 +317,8 @@ function tlApply(T, p, jump) {
     let lv = 0;
     if (c) {
       lv = 1;
-      if (c.fadeIn > 0 && !tlOver(clips, c.start - 0.001, c)) lv = Math.min(lv, (p - c.start) / c.fadeIn);
-      if (c.fadeOut > 0 && !tlOver(clips, tlEndOf(c), c)) lv = Math.min(lv, (tlEndOf(c) - p) / c.fadeOut);
+      if (c.fadeIn > 0 && !tlOver(clips, c.start - 0.001, c)) lv = Math.min(lv, tlFadeIn(c, p - c.start));
+      if (c.fadeOut > 0 && !tlOver(clips, tlEndOf(c), c)) lv = Math.min(lv, tlFadeOut(c, p - c.start));
       lv = clamp(lv, 0, 1);
     }
     // its keyframes: the level within its fades, the controls of its scene's effects (only when they change)

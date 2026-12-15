@@ -555,6 +555,7 @@ function duplicateClip(T, z, c) {
   const d = addClip(T, z, c.scene, c.start + c.dur, c.lane || 0);
   if (d) {
     d.dur = Math.min(c.dur, d.dur); d.fadeIn = Math.min(c.fadeIn, d.dur); d.fadeOut = Math.min(c.fadeOut, d.dur - d.fadeIn);
+    for (const k of ['fadeInEase', 'fadeOutEase']) if (c[k]) d[k] = c[k];
     if (c.curves) d.curves = JSON.parse(JSON.stringify(c.curves));
     commit({ lists: false }); refreshTimeline();
   }

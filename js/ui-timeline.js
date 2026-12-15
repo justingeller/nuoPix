@@ -12,12 +12,13 @@
 const shownTimeline = () => tlOf(ui.tlId) || project.timelines[0] || null;
 const tlRoots = () => [panelRoot('timeline')].filter(Boolean);
 const timelineShown = () => tlRoots().length > 0;
-const TL_LABEL = 132, TL_KROW = 26;
+const TL_LABEL = 132;
 // a track's height: zoomed with its slider or Alt + scroll
 const tlRow = () => clamp(Math.round(ui.tlRowH) || 50, 30, 160);
 const tlKeys = new Set();   // the keys picked (Delete takes them; dragged together)
 const tlIsOpen = c => ui.tlOpen.includes(c.id);
 function tlToggleOpen(c) { ui.tlOpen = tlIsOpen(c) ? ui.tlOpen.filter(x => x !== c.id) : ui.tlOpen.concat(c.id); refreshTimeline(); }
+const tlCurveKey = cv => cv.src + '|' + cv.ctl;
 let tlDrag = false, tlPending = false, tlSnap = true;
 function refreshTimeline() {
   if (!timelineShown()) return;
@@ -210,9 +211,16 @@ function tlTracks(T, mine) {
   });
   grid.append(section('Zones'));
   // the zones
-  // a zone's lanes, the highest on top: where clips overlap, the highest shows
+  // each zone: a head with its name (and + − for its lanes) over the lanes it holds, numbered, the highest on top (where
+  // clips overlap, the highest shows); under a lane, the control tracks of its clips unfolded
   for (const z of project.zones.slice().reverse()) {
-    const n = (T.lanes && T.lanes[z.id]) || 1, clips = T.tracks[z.id] || [];
+    const n = (T.lanes && T.lanes[z.id]) || 1, clips = T.tracks[z.id] || [], tag = z.tag ? { '--tag': z.tag } : null;
+    grid.append(h('div', { class: 'tlrow tlzrow', style: tag },
+      h('div', { class: 'tllabel', style: tag }, h('span', { class: 'tlz' }, z.name),
+        h('span', { class: 'tllbtns' },
+          h('button', { type: 'button', class: 'tllb', title: 'A lane underneath: the clips already there stay put, over it (a clip on a higher lane shows over the ones below)', 'aria-label': 'Add a lane to ' + z.name, onclick: () => addLane(T, z) }, '+'),
+          n > 1 ? h('button', { type: 'button', class: 'tllb', title: 'Remove an empty lane (the bottom one, else the top one)', 'aria-label': 'Remove a lane from ' + z.name, onclick: () => removeLane(T, z) }, '−') : null)),
+      h('div', { class: 'tllane', style: { width: W + 'px' } })));
     for (let k = n - 1; k >= 0; k--) {
       const lane = h('div', { class: 'tllane tltrack' + (beats ? ' beats' : ''), style: laneStyle(), 'data-zone': z.id, 'data-lane': k,
         title: 'Drag a scene of ' + z.name + ' here, or double-click to pick one' + (n > 1 ? '. Where clips overlap, the highest lane\'s shows.' : '') });
@@ -234,16 +242,10 @@ function tlTracks(T, mine) {
         if (!z.scenes.length) { toast(`${z.name} has no scenes yet: store one first.`, 'warn'); return; }
         menu({ x: e.clientX, y: e.clientY }, [{ head: `${z.name} at ${fmtTime(t)}` }, ...z.scenes.map(sc => [sc.name, () => addClip(T, z, sc.id, t, k)])]);
       });
-      const top = k === n - 1;
-      // a lane with a clip unfolded is as tall as its keyframes need
-      const rows = clips.filter(c => (c.lane || 0) === k && tlIsOpen(c)).reduce((m, c) => Math.max(m, tlParamCurves(c).length || 1), 0);
-      const label = h('div', { class: 'tllabel' + (top ? '' : ' sub'), style: z.tag ? { '--tag': z.tag } : null },
-        h('span', { class: 'tlz' }, top ? z.name : ''),
-        n > 1 ? h('span', { class: 'tlln mono', title: 'Lane ' + (k + 1) + (top ? ': shows over the lanes below' : '') }, String(k + 1)) : null,
-        top ? h('span', { class: 'tllbtns' },
-          h('button', { type: 'button', class: 'tllb', title: 'A lane underneath: the clips already there stay put, over it (a clip on a higher lane shows over the ones below)', 'aria-label': 'Add a lane to ' + z.name, onclick: () => addLane(T, z) }, '+'),
-          n > 1 ? h('button', { type: 'button', class: 'tllb', title: 'Remove an empty lane (the bottom one, else the top one)', 'aria-label': 'Remove a lane from ' + z.name, onclick: () => removeLane(T, z) }, '−') : null) : null);
-      grid.append(h('div', { class: 'tlrow' + (top ? '' : ' sub'), style: rows ? { height: tlRow() + rows * TL_KROW + 'px' } : null }, label, lane));
+      const label = h('div', { class: 'tllabel tllanel', style: tag },
+        h('span', { class: 'tlln mono', title: 'Lane ' + (k + 1) + (n > 1 && k === n - 1 ? ': shows over the lanes below' : '') }, String(k + 1)));
+      grid.append(h('div', { class: 'tlrow' + (k ? ' sub' : '') }, label, lane));
+      for (const c of clips.filter(c => (c.lane || 0) === k && tlIsOpen(c)).sort((a, b) => a.start - b.start)) grid.append(...controlRows(T, z, c, laneStyle));
     }
   }
   // over all of it: the loop's region and the playhead
@@ -288,16 +290,21 @@ function clipEl(T, z, c) {
     title: `${sc ? sc.name : '?'}: ${fmtTime(c.start)} for ${fmtV(Math.round(c.dur * 100) / 100)} s. Drag to move, its edges to resize, the top corners for its fades, double-click for its keyframes. Right-click for more.` },
     h('span', { class: 'tlin' }, h('span', { class: 'tlhdr' }, sc ? sc.name : '?'),
       h('span', { class: 'tlstrip' + (sc && sc.thumb ? ' shot' : ''), style: sc && sc.thumb ? { backgroundImage: `url("${sc.thumb}")` } : null }),
-      open || level ? h('span', { class: 'tllevel' }) : null,
-      open ? h('span', { class: 'tlkeys' }) : null),
+      h('span', { class: 'tllevel' }),
+      ),
     h('span', { class: 'tledge l' }), h('span', { class: 'tledge r' }),
-    h('span', { class: 'tlfin', title: 'Fade in: drag' }), h('span', { class: 'tlfout', title: 'Fade out: drag' }),
+    h('span', { class: 'tlfin' }), h('span', { class: 'tlfout' }),
     h('button', { type: 'button', class: 'tlunf', 'aria-expanded': String(open), 'aria-label': (open ? 'Fold ' : 'Unfold ') + (sc ? sc.name : 'the clip') + '\'s keyframes',
       title: open ? 'Fold its keyframes' : keyed ? 'Its keyframes (' + c.curves.length + ')' : 'Keyframes: animate its level and its effects\' controls',
       onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); tlToggleOpen(c); } }, keyed ? '◆' : ''),
-    open ? h('button', { type: 'button', class: 'tlkplus', title: 'Animate a control of its effects, or its level', 'aria-label': 'Add a control to animate',
-      onpointerdown: e => e.stopPropagation(), onclick: e => { e.stopPropagation(); curveMenu(e.currentTarget, T, z, c); } }, '+') : null);
+  );
   paintClip(el, c);
+  // the fades' handles, on the line where each ramp meets the level: dragged for its length, right-clicked for its shape
+  for (const [cls, k, name] of [['tlfin', 'fadeInEase', 'Fade in'], ['tlfout', 'fadeOutEase', 'Fade out']]) {
+    const hd = el.querySelector('.' + cls);
+    hd.title = name + ': drag for its length, right-click for its shape (linear, ease in, ease out)';
+    hd.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); fadeMenu(e, T, c, k, name); });
+  }
   paintLevel(el, T, z, c);
   if (open) paintKeys(el, T, z, c);
   el.addEventListener('pointerdown', e => {
@@ -341,7 +348,7 @@ function clipEl(T, z, c) {
       c.fadeIn = Math.min(c.fadeIn, c.dur); c.fadeOut = Math.min(c.fadeOut, c.dur - c.fadeIn);
       paintClip(el, c);
       if (part !== 'move') paintLevel(el, T, z, c);
-      if ((part === 'l' || part === 'r') && tlIsOpen(c)) paintKeys(el, T, z, c);
+      if (tlIsOpen(c)) paintKeys(el, T, z, c);
     };
     const up = () => {
       for (const t of ['pointermove', 'pointerup', 'pointercancel']) win.removeEventListener(t, t === 'pointermove' ? mv : up);
@@ -357,7 +364,6 @@ function clipEl(T, z, c) {
   // (the clip holds the pointer once pressed, so a double-click on its picture comes here: a level key, when unfolded)
   el.addEventListener('dblclick', e => {
     e.stopPropagation();
-    if (e.target.closest('.tlkeys')) return;
     const ov = el.querySelector('.tllevel'), r = ov && ov.getBoundingClientRect();
     if (tlIsOpen(c) && r && e.clientY >= r.top && e.clientY <= r.bottom && ov._dbl) { ov._dbl(e); return; }
     tlToggleOpen(c);
@@ -627,35 +633,132 @@ function keyEl(c, cv, k, x, y) {
   el._key = k; el._cv = cv;
   return el;
 }
-// A clip's keyframe rows (its effects' controls), drawn again after its size or a key changes
-function paintKeys(el, T, z, c) {
-  const box = el.querySelector('.tlkeys');
-  if (!box) return;
+// A clip unfolded: under its lane, a head (its scene's name to fold them, + Control) and a track per control of its
+// effects it animates (the controls are the scene's), each with its name on the left and its curve over the clip's
+// time; a colour a band of its colours, each key in its own colour
+const tlKH = col => (col ? Math.max(30, Math.round(tlRow() * 0.65)) : Math.max(48, Math.round(tlRow() * 1.1)));
+function controlRows(T, z, c, laneStyle) {
+  const sc = z.scenes.find(s => s.id === c.scene), tag = z.tag ? { '--tag': z.tag } : null, x = c.start * ui.tlZoom + 'px', w = Math.max(4, c.dur * ui.tlZoom) + 'px';
   const cvs = tlParamCurves(c);
-  box.replaceChildren(...(cvs.length ? cvs.map(cv => keyRow(T, z, c, cv, el)) : [hintRow(T, z, c)]));
+  const add = h('button', { type: 'button', class: 'tlkadd', title: 'Animate a control of its scene\'s effects', onclick: e => curveMenu(e.currentTarget, T, z, c) }, '+ Control');
+  const rows = [h('div', { class: 'tlrow tlkhead', 'data-clip-of': c.id },
+    h('div', { class: 'tllabel', style: tag },
+      h('button', { type: 'button', class: 'tlfold', 'aria-expanded': 'true', title: 'Fold its controls', 'aria-label': 'Fold the controls of ' + (sc ? sc.name : 'the clip'), onclick: () => tlToggleOpen(c) },
+        '▾ ', h('span', null, sc ? sc.name : '?'))),
+    h('div', { class: 'tllane', style: laneStyle() },
+      h('span', { class: 'tlkspan', style: { left: x, width: w } }, add, cvs.length ? null : h('span', { class: 'tlkhint' }, 'Nothing animated yet'))))];
+  for (const cv of cvs) {
+    const inp = tlRowInput(cv), name = tlCurveName(cv, inp), col = !!inp && inp.TYPE === 'color', H = tlKH(col);
+    const g = h('span', { class: 'tlkgraph' + (col ? ' color' : ''), 'data-clip': c.id, 'data-curve': tlCurveKey(cv), style: { left: x, width: w, height: H + 'px' },
+      title: col ? 'Click a key to pick its colour, drag it to move it in time; double-click to add a key' : 'Double-click to add a key; drag a box to pick several' });
+    g._cv = cv; g._H = H;
+    const b = (txt, label, title, fn) => h('button', { type: 'button', class: 'tlkb', title, 'aria-label': label, onclick: e => { e.stopPropagation(); fn(); } }, txt);
+    rows.push(h('div', { class: 'tlrow tlkrow' + (col ? ' color' : '') + (inp ? '' : ' gone'), 'data-curve': tlCurveKey(cv), 'data-clip-of': c.id, style: { height: H + 'px' } },
+      h('div', { class: 'tllabel', style: tag },
+        h('span', { class: 'tlcn', title: (srcById(cv.src) || { name: 'Missing effect' }).name + ' · ' + name + (inp ? '' : ': not in this clip\'s scene') }, name),
+        b('◆', 'Add a key to ' + name + ' at the playhead', 'A key at the playhead', () => {
+          const t = (tl.id === T.id ? tlPos() : 0) - c.start;
+          if (t < 0 || t > c.dur) { toast('Put the playhead over the clip first.', 'warn'); return; }
+          const k = setKey(T, c, cv, t, tlCurveAt(cv, t, inp)); tlKeys.clear(); tlKeys.add(k); refreshTimeline();
+        }),
+        b('×', 'Remove the curve of ' + name, 'Remove this curve', () => removeCurve(T, c, cv))),
+      h('div', { class: 'tllane tlklane', style: laneStyle() }, g)));
+    wireGraph(g, T, z, c);
+    paintGraph(g, c);
+  }
+  return rows;
 }
-// The level: a line on the clip's picture (full at the top), its keys on it; the picture as bright as fades × level
+// A clip's keys wherever they are drawn: the level's on its picture, its controls' on their tracks
+const tlKeyEls = (doc, c) => $$(`.tlclip[data-clip="${c.id}"] .tlkey, .tlkgraph[data-clip="${c.id}"] .tlkey`, doc);
+// Its control tracks drawn again (after its size or a key changed)
+function paintKeys(el, T, z, c) { for (const g of $$(`.tlkgraph[data-clip="${c.id}"]`, el.ownerDocument)) paintGraph(g, c); }
+function paintGraph(g, c) {
+  const cv = g._cv, inp = tlRowInput(cv), z = ui.tlZoom, w = Math.max(4, c.dur * z), H = g._H, col = !!inp && inp.TYPE === 'color';
+  g.style.left = c.start * z + 'px'; g.style.width = w + 'px';
+  let svg = '';
+  if (col) {
+    const T2 = tlSamples(c, cv), stops = T2.filter((t, i) => i % Math.max(1, Math.floor(T2.length / 160)) === 0 || cv.keys.some(k => Math.abs(k.t - t) < 0.001 || Math.abs(k.t - 0.0005 - t) < 0.001));
+    g.style.background = 'linear-gradient(to right,' + stops.map(t => tlRgb(tlCurveAt(cv, t, inp)) + ' ' + (t / c.dur * 100).toFixed(3) + '%').join(',') + ')';
+  } else if (inp) {
+    for (const k of inp.TYPE === 'point2D' ? [0, 1] : [0])
+      svg += `<path class="${k ? 'y' : ''}" d="${tlSamples(c, cv).map((t, i) => (i ? 'L' : 'M') + (t * z).toFixed(1) + ' ' + tlYOf(tlNorm(inp, tlCurveAt(cv, t, inp), k), H).toFixed(1)).join('')}"/>`;
+  }
+  g.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${svg}</svg>`;
+  for (const k of cv.keys) {
+    if (k.t < -1e-6 || k.t > c.dur + 1e-6) continue;
+    const ke = keyEl(c, cv, k, k.t * z, col || !inp || inp.TYPE === 'point2D' ? H / 2 : tlYOf(tlNorm(inp, k.v), H));
+    if (col) { ke.classList.add('col'); ke.style.setProperty('--kc', tlRgb(k.v)); }
+    g.append(ke);
+  }
+}
+// A control's track and the mouse: a key picked and dragged (a colour's opens the colour picker on a click), a box picks
+// several (on every track of the clip), a double-click adds a key at the height clicked
+function wireGraph(g, T, z, c) {
+  const cv = g._cv, el = () => $(`.tlclip[data-clip="${c.id}"]`, g.ownerDocument);
+  const tAt = ev => clamp(tlSnapT(T, c.start + (ev.clientX - g.getBoundingClientRect().left) / ui.tlZoom, null) - c.start, 0, c.dur);
+  const fAt = ev => tlFOf(ev.clientY - g.getBoundingClientRect().top, g._H);
+  const isCol = () => { const i = tlCurveInput(cv); return !!i && i.TYPE === 'color'; };
+  let down = null;
+  g.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const kel = e.target.closest && e.target.closest('.tlkey');
+    down = kel ? { x: e.clientX, y: e.clientY, k: kel._key } : null;
+    if (kel && el()) pressKey(e, T, z, c, el(), kel); else boxSelect(e, g, c);
+  });
+  g.addEventListener('click', e => {
+    const kel = e.target.closest && e.target.closest('.tlkey');
+    if (!kel || !isCol() || !down || down.k !== kel._key || e.shiftKey || Math.abs(e.clientX - down.x) > 3 || Math.abs(e.clientY - down.y) > 3) return;
+    colorKeyPicker(T, z, c, cv, kel._key, kel);
+  });
+  g.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    const inp = tlRowInput(cv);
+    if (!inp) return;
+    const kel = e.target.closest && e.target.closest('.tlkey');
+    if (kel) { if (isCol()) colorKeyPicker(T, z, c, cv, kel._key, kel); else keyDialog(T, c, cv, kel._key); return; }
+    const t = tAt(e), v = isCol() ? undefined : tlFromNorm(inp, fAt(e)), k = setKey(T, c, cv, t, v !== undefined ? v : tlCurveAt(cv, t, inp));
+    tlKeys.clear(); tlKeys.add(k); refreshTimeline();
+  });
+}
+// The level: a line on the clip's picture (full at the top), its keys on it; the fades ramps from the clip's edges up to
+// it, shaped by their ease (as in video editors); the picture as bright as fades × level
 function paintLevel(el, T, z, c) {
   const ov = el.querySelector('.tllevel'), strip = el.querySelector('.tlstrip');
   const cv = tlLevelCurve(c), w = Math.max(4, c.dur * ui.tlZoom), H = tlStripH();
+  const lvAt = t => (cv ? clamp(+tlCurveAt(cv, t, TL_LEVEL) || 0, 0, 1) : 1);
   if (strip) {
-    if (cv) {
-      const n = Math.max(8, Math.min(120, Math.round(w / 4))), stops = [];
-      for (let i = 0; i <= n; i++) {
-        const t = c.dur * i / n, f = Math.min(1, c.fadeIn > 0 ? t / c.fadeIn : 1, c.fadeOut > 0 ? (c.dur - t) / c.fadeOut : 1);
-        stops.push(`rgba(0,0,0,${(clamp(f, 0, 1) * clamp(+tlCurveAt(cv, t, TL_LEVEL) || 0, 0, 1)).toFixed(3)}) ${(i / n * 100).toFixed(2)}%`);
-      }
+    if (cv || c.fadeInEase || c.fadeOutEase) {
+      const n = Math.max(8, Math.min(160, Math.round(w / 4))), stops = [];
+      for (let i = 0; i <= n; i++) { const t = c.dur * i / n; stops.push(`rgba(0,0,0,${(clamp(tlFadeAt(c, t), 0, 1) * lvAt(t)).toFixed(3)}) ${(i / n * 100).toFixed(2)}%`); }
       strip.style.maskImage = strip.style.webkitMaskImage = 'linear-gradient(to right,' + stops.join(',') + ')';
     } else strip.style.maskImage = strip.style.webkitMaskImage = '';
   }
   if (!ov) return;
-  const path = cv ? tlSamples(c, cv).map((t, i) => (i ? 'L' : 'M') + (t * ui.tlZoom).toFixed(1) + ' ' + tlYOf(clamp(+tlCurveAt(cv, t, TL_LEVEL) || 0, 0, 1), H).toFixed(1)).join('')
-    : `M0 ${tlYOf(1, H)}L${w} ${tlYOf(1, H)}`;
-  ov.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}"><path d="${path}" class="${cv ? '' : 'none'}"/></svg>`;
+  const X = t => (t * ui.tlZoom).toFixed(1), Y = f => tlYOf(f, H).toFixed(1);
+  const fi = Math.min(c.fadeIn || 0, c.dur), fo = Math.min(c.fadeOut || 0, c.dur - fi), m1 = c.dur - fo;
+  const mid = [fi, ...(cv ? tlSamples(c, cv) : []).filter(t => t > fi && t < m1), m1].map((t, i) => (i ? 'L' : 'M') + X(t) + ' ' + Y(lvAt(t))).join('');
+  const ramp = (a, b) => { let d = ''; for (let i = 0; i <= 24; i++) { const t = a + (b - a) * i / 24; d += (i ? 'L' : 'M') + X(t) + ' ' + Y(tlFadeAt(c, t) * lvAt(t)); } return d; };
+  // (with keys, the level goes on faintly through the fades, so the keys there sit on a line)
+  const part = (a, b) => [a, ...tlSamples(c, cv).filter(t => t > a && t < b), b].map((t, i) => (i ? 'L' : 'M') + X(t) + ' ' + Y(lvAt(t))).join('');
+  const ghost = cv ? (fi > 0 ? `<path d="${part(0, fi)}" class="ghost"/>` : '') + (fo > 0 ? `<path d="${part(m1, c.dur)}" class="ghost"/>` : '') : '';
+  ov.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${ghost}<path d="${mid}" class="lv${cv ? '' : ' none'}"/>` +
+    (fi > 0 ? `<path d="${ramp(0, fi)}" class="fd"/>` : '') + (fo > 0 ? `<path d="${ramp(m1, c.dur)}" class="fd"/>` : '') + '</svg>';
   ov.title = el.classList.contains('tlaclip') ? 'Volume: double-click the waveform to add a key, drag the line between two keys up or down'
     : tlIsOpen(c) ? 'Level: double-click the picture to add a key, drag the line between two keys up or down' : '';
   if (cv) for (const k of cv.keys) if (k.t >= -1e-6 && k.t <= c.dur + 1e-6) ov.append(keyEl(c, cv, k, k.t * ui.tlZoom, tlYOf(clamp(k.v, 0, 1), H)));
+  const fin = el.querySelector('.tlfin'), fout = el.querySelector('.tlfout');
+  if (fin) fin.style.top = 15 + tlYOf(lvAt(fi), H) + 'px';
+  if (fout) fout.style.top = 15 + tlYOf(lvAt(m1), H) + 'px';
   if (!ov._wired) { ov._wired = true; wireLevel(ov, T, z, c, el); }
+}
+// A fade's shape, from its handle's menu: one step of undo
+const TL_EASE_ITEMS = [['linear', 'Linear', 'Straight'], ['in', 'Ease in', 'Starts slowly, then faster'], ['out', 'Ease out', 'Starts fast, then slows down'], ['ease', 'Ease in and out', 'Starts and ends slowly']];
+function fadeMenu(e, T, c, k, name) {
+  const now = c[k] || 'linear';
+  menu(e, [{ head: name + ' · ' + fmtV(Math.round((k === 'fadeInEase' ? c.fadeIn : c.fadeOut) * 100) / 100) + ' s' },
+    ...TL_EASE_ITEMS.map(([v, label, tip]) => [label, () => { if (v === 'linear') delete c[k]; else c[k] = v; commit({ lists: false }); tlKeysChanged(T); }, { key: now === v ? '✓' : '', title: tip }])]);
 }
 // On the picture: a key dragged (with the others picked), the line between two keys dragged up or down, a
 // double-click adding a key; elsewhere the clip moves as before
@@ -668,6 +771,8 @@ function wireLevel(ov, T, z, c, el) {
     const kel = e.target.closest('.tlkey');
     if (kel) { e.stopPropagation(); e.preventDefault(); pressKey(e, T, z, c, el, kel); return; }
     const t = (e.clientX - ov.getBoundingClientRect().left) / ui.tlZoom, cv = tlLevelCurve(c);
+    // (over a fade the line is its ramp: the clip moves)
+    if (t < (c.fadeIn || 0) || t > c.dur - (c.fadeOut || 0)) return;
     const y = tlYOf(cv ? clamp(+tlCurveAt(cv, t, TL_LEVEL) || 0, 0, 1) : 1, tlStripH());
     if (Math.abs(e.clientY - ov.getBoundingClientRect().top - y) > 5) return;
     // the line: the two keys either side of the mouse move up or down together
@@ -682,50 +787,12 @@ function wireLevel(ov, T, z, c, el) {
     tlKeys.clear(); tlKeys.add(k); refreshTimeline();
   };
 }
-function keyRow(T, z, c, cv, el) {
-  const inp = tlRowInput(cv), name = tlCurveName(cv, inp), isCol = !!inp && inp.TYPE === 'color';
-  const graph = h('span', { class: 'tlkgraph', title: isCol ? 'Click a key to pick its colour, drag it to move it in time; double-click the band to add a key'
-    : 'Double-click to add a key; drag a box to pick several' });
-  const row = h('span', { class: 'tlkrow' + (inp ? '' : ' gone') + (isCol ? ' color' : ''), 'data-curve': cv.src + '|' + cv.ctl }, graph,
-    h('span', { class: 'tlklab', title: (srcById(cv.src) || { name: 'Missing effect' }).name + ' · ' + name + (inp ? '' : ': not in this clip\'s scene') },
-      h('span', { class: 'tlkname' }, name),
-      h('button', { type: 'button', class: 'tlkb', title: 'A key at the playhead', 'aria-label': 'Add a key to ' + name + ' at the playhead',
-        onclick: () => { const t = (tl.id === T.id ? tlPos() : 0) - c.start; if (t < 0 || t > c.dur) { toast('Put the playhead over the clip first.', 'warn'); return; } const k = setKey(T, c, cv, t, tlCurveAt(cv, t, inp)); tlKeys.clear(); tlKeys.add(k); refreshTimeline(); } }, '◆'),
-      h('button', { type: 'button', class: 'tlkb', title: 'Remove this curve', 'aria-label': 'Remove the curve of ' + name, onclick: () => removeCurve(T, c, cv) }, '×')));
-  for (const b of row.querySelectorAll('.tlkb')) b.addEventListener('pointerdown', e => e.stopPropagation());
-  paintCurve(graph, c, cv, inp);
-  const tAt = ev => clamp(tlSnapT(T, c.start + (ev.clientX - graph.getBoundingClientRect().left) / ui.tlZoom, null) - c.start, 0, c.dur);
-  const fAt = ev => tlFOf(ev.clientY - graph.getBoundingClientRect().top, TL_KROW);
-  let down = null;
-  graph.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const kel = e.target.closest('.tlkey');
-    down = kel ? { x: e.clientX, y: e.clientY, k: kel._key } : null;
-    if (kel) pressKey(e, T, z, c, el, kel); else boxSelect(e, el);
-  });
-  if (isCol) graph.addEventListener('click', e => {
-    const kel = e.target.closest('.tlkey');
-    if (!kel || !down || down.k !== kel._key || e.shiftKey || Math.abs(e.clientX - down.x) > 3 || Math.abs(e.clientY - down.y) > 3) return;
-    colorKeyPicker(T, z, c, cv, kel._key, kel);
-  });
-  graph.addEventListener('dblclick', e => {
-    e.stopPropagation();
-    if (!inp) return;
-    const kel = e.target.closest('.tlkey');
-    if (kel) { if (isCol) colorKeyPicker(T, z, c, cv, kel._key, kel); else keyDialog(T, c, cv, kel._key); return; }
-    const t = tAt(e), v = tlFromNorm(inp, fAt(e)), k = setKey(T, c, cv, t, v !== undefined ? v : tlCurveAt(cv, t, inp));
-    tlKeys.clear(); tlKeys.add(k); refreshTimeline();
-  });
-  return row;
-}
 // A key pressed: picked (Shift adds or takes it from the keys picked), then dragged with every key picked in its clip
 function pressKey(e, T, z, c, el, kel) {
   const k = kel._key;
   if (e.shiftKey) { if (tlKeys.has(k)) tlKeys.delete(k); else tlKeys.add(k); }
   else if (!tlKeys.has(k)) { tlKeys.clear(); tlKeys.add(k); }
-  for (const o of $$('.tlkey', el)) o.classList.toggle('sel', tlKeys.has(o._key));
+  for (const o of tlKeyEls(el.ownerDocument, c)) o.classList.toggle('sel', tlKeys.has(o._key));
   if (!tlKeys.has(k)) return;
   const items = (c.curves || []).flatMap(cv => cv.keys.filter(x => tlKeys.has(x)).map(x => ({ k: x, cv })));
   dragKeys(e, T, z, c, el, items, true, k);
@@ -733,7 +800,7 @@ function pressKey(e, T, z, c, el, kel) {
 // Keys dragged together: in time by the same amount (snapped by the one held, none past the clip's ends), in value
 // by the same share of each one's range (colours and points keep theirs)
 function dragKeys(e, T, z, c, el, items, inTime, held) {
-  const x0 = e.clientX, y0 = e.clientY, o = items.map(({ k, cv }) => ({ k, cv, t: k.t, inp: tlRowInput(cv), f: tlNorm(tlRowInput(cv), k.v), H: cv.kind === 'level' ? tlStripH() : TL_KROW }));
+  const x0 = e.clientX, y0 = e.clientY, o = items.map(({ k, cv }) => ({ k, cv, t: k.t, inp: tlRowInput(cv), f: tlNorm(tlRowInput(cv), k.v), H: cv.kind === 'level' ? tlStripH() : (($$(`.tlkgraph[data-clip="${c.id}"]`, el.ownerDocument).find(g => g._cv === cv) || {})._H || 48) }));
   const lo = -Math.min(...o.map(x => x.t)), hi = c.dur - Math.max(...o.map(x => x.t));
   const h0 = held && o.find(x => x.k === held);
   let moved = false;
@@ -766,7 +833,7 @@ function dragKeys(e, T, z, c, el, items, inTime, held) {
   win.addEventListener('pointermove', mv); win.addEventListener('pointerup', up); win.addEventListener('pointercancel', up);
 }
 // A box dragged over a clip's keys picks the ones in it (with Shift, as well as those picked); a click alone lets go
-function boxSelect(e, el) {
+function boxSelect(e, el, c) {
   const D = el.ownerDocument, win = D.defaultView, x0 = e.clientX, y0 = e.clientY, add = e.shiftKey, before = new Set(tlKeys);
   const band = h('div', { class: 'tlband' });
   D.body.append(band);
@@ -775,40 +842,16 @@ function boxSelect(e, el) {
     Object.assign(band.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
     tlKeys.clear();
     if (add) for (const k of before) tlKeys.add(k);
-    for (const k of $$('.tlkey', el)) {
+    const all = c ? tlKeyEls(D, c) : $$('.tlkey', el);
+    for (const k of all) {
       const q = k.getBoundingClientRect(), cx = q.left + q.width / 2, cy = q.top + q.height / 2;
       if (cx >= l && cx <= r && cy >= t && cy <= b) tlKeys.add(k._key);
     }
-    for (const k of $$('.tlkey', el)) k.classList.toggle('sel', tlKeys.has(k._key));
+    for (const k of all) k.classList.toggle('sel', tlKeys.has(k._key));
   };
   const up = () => { band.remove(); for (const t of ['pointermove', 'pointerup', 'pointercancel']) win.removeEventListener(t, t === 'pointermove' ? mv : up); };
   mv(e);
   win.addEventListener('pointermove', mv); win.addEventListener('pointerup', up); win.addEventListener('pointercancel', up);
-}
-// A curve's line (numbers, switches, lists; a point's two) or its colours as a band, and its keys
-function paintCurve(graph, c, cv, inp) {
-  const z = ui.tlZoom, w = Math.max(4, c.dur * z), H = TL_KROW, T2 = tlSamples(c, cv);
-  let svg = '';
-  if (inp && inp.TYPE === 'color') {
-    const stops = T2.filter((t, i) => i % Math.max(1, Math.floor(T2.length / 120)) === 0 || cv.keys.some(k => Math.abs(k.t - t) < 0.001 || Math.abs(k.t - 0.0005 - t) < 0.001));
-    // the band under the row's name, so the name never covers a key
-    graph.style.background = 'linear-gradient(to right,' + stops.map(t => tlRgb(tlCurveAt(cv, t, inp)) + ' ' + (t / c.dur * 100).toFixed(3) + '%').join(',') + `) left bottom / 100% ${TL_BAND}px no-repeat`;
-  } else {
-    graph.style.background = '';
-    for (const k of inp && inp.TYPE === 'point2D' ? [0, 1] : [0]) {
-      const d = T2.map((t, i) => (i ? 'L' : 'M') + (t * z).toFixed(1) + ' ' + tlYOf(tlNorm(inp, tlCurveAt(cv, t, inp), k), H).toFixed(1)).join('');
-      svg += `<path d="${d}" class="${k ? 'y' : ''}"/>`;
-    }
-  }
-  graph.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${svg}</svg>`;
-  for (const k of cv.keys) {
-    if (k.t < -1e-6 || k.t > c.dur + 1e-6) continue;
-    const col = inp && inp.TYPE === 'color';
-    const y = col ? H - TL_BAND / 2 - 1 : inp && inp.TYPE !== 'point2D' ? tlYOf(tlNorm(inp, k.v), H) : H / 2 - 1;
-    const ke = keyEl(c, cv, k, k.t * z, y);
-    if (col) { ke.classList.add('col'); ke.style.setProperty('--kc', tlRgb(k.v)); }
-    graph.append(ke);
-  }
 }
 // A colour key's colour, in nouPix's colour picker beside the key: the band and the light follow as it is picked, one step
 // of undo when let go
@@ -826,7 +869,7 @@ function colorKeyPicker(T, z, c, cv, k, anchor) {
 }
 // A key's menu: its ease (for every key picked), its value, Delete
 document.addEventListener('contextmenu', e => {
-  const kel = e.target.closest && e.target.closest('.tlclip .tlkey');
+  const kel = e.target.closest && e.target.closest('.tlclip .tlkey, .tlkgraph .tlkey');
   if (!kel) return;
   e.preventDefault(); e.stopPropagation();
   const T = shownTimeline(), k = kel._key, cv = kel._cv;
@@ -839,9 +882,8 @@ document.addEventListener('contextmenu', e => {
   const all = picked.every(p => p.k.ease === k.ease) ? k.ease : '';
   menu(e, [
     { head: picked.length > 1 ? picked.length + ' keys' : tlCurveName(cv, tlCurveInput(cv)) + ' at ' + fmtTime(c.start + k.t) },
-    ['Linear', ease('linear'), { key: all === 'linear' ? '✓' : '' }],
-    ['Ease in and out', ease('ease'), { key: all === 'ease' ? '✓' : '' }],
-    ['Hold', ease('hold'), { key: all === 'hold' ? '✓' : '' }],
+    ...TL_EASE_ITEMS.map(([v, label, tip]) => [label, ease(v), { key: all === v ? '✓' : '', title: tip + ', to the next key' }]),
+    ['Hold', ease('hold'), { key: all === 'hold' ? '✓' : '', title: 'Stays until the next key' }],
     picked.length === 1 ? (tlCurveInput(cv) && tlCurveInput(cv).TYPE === 'color' ? ['Colour…', () => colorKeyPicker(T, zc, c, cv, k, kel)] : ['Value…', () => keyDialog(T, c, cv, k)]) : null,
     ['Delete', () => { tlKeys.clear(); deleteKeys(T, picked); }, { key: 'Del' }],
   ]);
@@ -851,18 +893,13 @@ function curveMenu(anchor, T, z, c) {
   const has = key => (c.curves || []).some(cv => (cv.kind === 'level' ? 'level' : cv.src + '|' + cv.ctl) === key);
   const sc = z.scenes.find(s => s.id === c.scene), srcs = sc ? [...new Set(sc.layers.map(L => L.src))].map(srcById).filter(s => s && s.kind === 'isf') : [];
   const items = [{ head: 'Animate in this clip' }];
-  if (!has('level')) items.push(['Level', () => addCurve(T, z, c, { kind: 'level' })]);
+  if (!has('level')) items.push(['Level, on the picture', () => addCurve(T, z, c, { kind: 'level' })]);
   for (const s of srcs) {
     const sub = controlsOf(s).filter(inp => !has(s.id + '|' + inp.NAME)).map(inp => [inp.LABEL || inp.NAME, () => addCurve(T, z, c, { kind: 'param', src: s.id, ctl: inp.NAME })]);
     if (sub.length) items.push([s.name, null, { sub }]);
   }
   if (items.length === 1) items.push(['Nothing more to animate', null, { disabled: true }]);
   menu(anchor, items);
-}
-function hintRow(T, z, c) {
-  const b = h('button', { type: 'button', class: 'tlkadd', title: 'Animate a control of its effects', onclick: e => curveMenu(e.currentTarget, T, z, c) }, '+ Control');
-  b.addEventListener('pointerdown', e => e.stopPropagation());
-  return h('span', { class: 'tlkrow add' }, b, h('span', { class: 'tlkhint' }, 'The level: double-click the picture'));
 }
 // A key's value typed or chosen, as its control takes it
 function keyDialog(T, c, cv, k) {
@@ -1029,8 +1066,14 @@ function tlFit(T) {
   for (const m of T.markers || []) end = Math.max(end, m.t + 1);
   for (const A of T.audios) end = Math.max(end, Math.min(A.start + tlAudioLen(A), T.length));
   end = Math.min(end * 1.03, T.length);
-  const rows = project.zones.reduce((n, z) => n + ((T.lanes && T.lanes[z.id]) || 1), 0) + (ui.tlAudioFold ? 0 : Math.max(1, T.audios.length));
-  const fixed = 24 + 22 * 2 + (ui.tlAudioFold ? 22 : 0) + 4;
+  // the tracks in units of a track's height (an unfolded clip's control tracks too), and what stays the same: the ruler,
+  // the sections, each zone's head and each unfolded clip's
+  let rows = project.zones.reduce((n, z) => n + ((T.lanes && T.lanes[z.id]) || 1), 0) + (ui.tlAudioFold ? 0 : Math.max(1, T.audios.length));
+  let fixed = 24 + 22 * 2 + (ui.tlAudioFold ? 22 : 0) + 4 + project.zones.length * 25;
+  for (const cs of Object.values(T.tracks)) for (const c of cs) if (tlIsOpen(c)) {
+    fixed += 23;
+    for (const cv of tlParamCurves(c)) { const i = tlRowInput(cv); rows += i && i.TYPE === 'color' ? 0.65 : 1.1; fixed += 1; }
+  }
   ui.tlRowH = clamp(Math.floor((sc.clientHeight - fixed) / Math.max(1, rows)), 30, 160);
   ui.tlZoom = clamp((sc.clientWidth - TL_LABEL - 12) / end, 4, 240);
   savePrefs(); refreshTimeline();

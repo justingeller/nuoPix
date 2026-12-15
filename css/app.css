@@ -1609,7 +1609,6 @@ body.sceneswin > .dockbody { height: 100%; }
 .tlclip { position: absolute; top: 4px; bottom: 4px; box-sizing: border-box; background: var(--line2);
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 .tlclip { cursor: grab; touch-action: none; bottom: auto; height: calc(var(--tlrow, 50px) - 8px); }
-.tlclip.open { height: auto; bottom: 4px; }
 .tlclip:hover { background: var(--line3); }
 .tlclip.sel { background: var(--sel); }
 .tlclip.live { background: var(--live); }
@@ -1629,11 +1628,9 @@ body.sceneswin > .dockbody { height: 100%; }
 .tlclip.live .tlhdr::after { content: ''; position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; background: var(--accent); }
 .tlclip .tledge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 1; }
 .tlclip .tledge.l { left: 0; } .tlclip .tledge.r { right: 0; }
-/* unfolded, its edges only along its header: its first and last keys stay in reach */
-.tlclip.open .tledge { bottom: auto; height: 16px; }
 /* the fades' handles: aluminium, what you move, where the strip begins */
-.tlclip .tlfin, .tlclip .tlfout { position: absolute; top: 12px; width: 7px; height: 7px; margin-left: -3.5px; background: var(--fader); cursor: ew-resize; z-index: 2; opacity: 0; }
-.tlclip:hover .tlfin, .tlclip:hover .tlfout, .tlclip.sel .tlfin, .tlclip.sel .tlfout { opacity: 1; }
+.tlclip .tlfin, .tlclip .tlfout { position: absolute; top: 18px; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: var(--fader); outline: 1px solid var(--bg0); cursor: ew-resize; z-index: 4; opacity: 0; }
+.tlclip:hover .tlfin, .tlclip:hover .tlfout, .tlclip.sel .tlfin, .tlclip.sel .tlfout, .tlclip.open .tlfin, .tlclip.open .tlfout { opacity: 1; }
 /* the audio: its waveform in aluminium */
 .tlwave { position: absolute; left: 0; top: 2px; opacity: .85; }
 /* markers: a flag on the audio track in its colour (aluminium without one), its name on it, a faint line through the zones */
@@ -1659,41 +1656,58 @@ body.sceneswin > .dockbody { height: 100%; }
 .tlclip.open .tlunf::after { content: '\25BE'; }
 .tlclip:hover .tlunf, .tlclip.sel .tlunf, .tlclip.keyed .tlunf, .tlclip.open .tlunf { opacity: 1; }
 .tlunf:hover::after { color: var(--text); }
-.tlkplus { position: absolute; top: 1px; right: 34px; width: 14px; height: 14px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; line-height: 13px; cursor: pointer; z-index: 3; }
-.tlkplus:hover { color: var(--text); }
 /* the level on the picture: its line in aluminium (dashed while it has no keys), its keys on it */
 .tllevel { position: absolute; left: 0; right: 0; top: 15px; height: calc(var(--tlrow, 50px) - 25px); pointer-events: none; }
 .tlclip.open .tllevel { pointer-events: auto; cursor: crosshair; }
 .tllevel svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .tllevel path { fill: none; stroke: var(--fader); stroke-width: 1.5; }
 .tllevel path.none { stroke-dasharray: 3 3; opacity: .5; }
-.tlclip:not(.open) .tllevel path { opacity: .7; }
+.tllevel path.fd { opacity: .85; }
+.tllevel path.ghost { stroke-dasharray: 2 3; opacity: .3; stroke-width: 1; }
+.tlclip:not(.open) .tllevel path.ghost { display: none; }
+.tlclip:not(.open) .tllevel path { opacity: .55; }
+.tlclip:not(.open) .tllevel path.none { display: none; }
 .tlclip:not(.open) .tllevel .tlkey { display: none; }
 .tlband { position: fixed; z-index: 1000; border: 1px solid var(--sel); background: color-mix(in srgb, var(--sel) 10%, transparent); pointer-events: none; }
-.tlkhint { margin-left: 4px; font-size: 10.5px; color: var(--muted); line-height: 26px; }
-.tlclip.open .tlstrip { flex: none; height: calc(var(--tlrow, 50px) - 25px); }
-.tlkeys { flex: 1; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--bg1); cursor: default; }
-.tlkrow { position: relative; flex: none; height: 26px; border-bottom: 1px dashed var(--line); }
-.tlkrow.add { border-bottom: 0; display: flex; align-items: center; }
-.tlkgraph { position: absolute; inset: 0; cursor: crosshair; }
+/* a zone's head over its lanes (its name, + − for lanes); its lanes numbered under it */
+.tlrow.tlzrow { height: 24px; background: var(--bg1); }
+.tlzrow .tllabel { padding-right: 8px; }
+.tlzrow .tlz { font-size: 12px; }
+.tlzrow .tllb { width: 16px; height: 16px; font-size: 11px; }
+.tllabel.tllanel { justify-content: flex-end; padding-right: 12px; }
+.tllanel .tlln { font-size: 10.5px; }
+/* a clip unfolded: under its lane, a head (its scene's name, + Control) and a track per control, as in MadMapper */
+.tlrow.tlkhead { height: 22px; border-bottom: 1px dashed var(--line); }
+.tlkhead .tllabel { gap: 4px; padding: 0 6px 0 22px; }
+.tlkhead .tlfold { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 0; border: 0; background: none; color: var(--text2); font-size: 11px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+.tlkhead .tlfold span { overflow: hidden; text-overflow: ellipsis; }
+.tlkhead .tlfold:hover { color: var(--text); }
+.tlkspan { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line2); border-right: 1px solid var(--line2); }
+.tlkspan { display: flex; align-items: center; gap: 10px; padding-left: 8px; box-sizing: border-box; overflow: hidden; }
+.tlkhint { font-size: 10.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.tlrow.tlkrow { border-bottom: 1px dashed var(--line); }
+.tlkrow .tllabel { gap: 2px; padding: 0 4px 0 30px; font-size: 11px; color: var(--text2); }
+.tlkrow.gone .tlcn { color: var(--muted); text-decoration: line-through; }
+.tlcn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tlkgraph { position: absolute; top: 0; box-sizing: border-box; background: var(--bg1); border-left: 1px solid var(--line2); border-right: 1px solid var(--line2); cursor: crosshair; }
 .tlkgraph svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .tlkgraph path { fill: none; stroke: var(--fader); stroke-width: 1.5; }
 .tlkgraph path.y { stroke-dasharray: 3 2; }
 .tlkey { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box; background: var(--fader); outline: 1px solid var(--bg0);
   transform: rotate(45deg); cursor: grab; z-index: 3; }
 .tlkey.hold { transform: none; }
-.tlkey.ease { background: var(--bg1); border: 2px solid var(--fader); }
+.tlkey.ease, .tlkey.in, .tlkey.out { background: var(--bg1); border: 2px solid var(--fader); }
 .tlkey.sel { background: var(--sel); }
-.tlkey.ease.sel { background: var(--bg1); border-color: var(--sel); }
-.tlklab { position: absolute; left: 4px; top: 1px; z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 8px); height: 18px; padding: 0 2px 0 5px;
-  box-sizing: border-box; background: color-mix(in srgb, var(--bg1) 60%, transparent); font-size: 10.5px; color: var(--text2); }
-.tlkname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tlkrow.gone .tlkname { color: var(--muted); text-decoration: line-through; }
-.tlkb { pointer-events: auto; flex: none; width: 16px; height: 16px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 16px; cursor: pointer; }
+.tlkey.ease.sel, .tlkey.in.sel, .tlkey.out.sel { background: var(--bg1); border-color: var(--sel); }
+/* a colour's keys: larger, each in its colour, in the middle of its band */
+.tlkey.col { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--kc); outline: 1px solid var(--text); cursor: pointer; }
+.tlkey.col.ease, .tlkey.col.in, .tlkey.col.out { background: var(--kc); border: 2px solid var(--bg0); }
+.tlkey.col.sel, .tlkey.col.open { outline: 2px solid var(--sel); }
+.tlkb { flex: none; width: 16px; height: 16px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 16px; cursor: pointer; opacity: 0; }
+.tlkrow:hover .tlkb { opacity: 1; }
 .tlkb:hover { color: var(--text); }
-.tlkadd { margin: 0 0 0 4px; height: 18px; padding: 0 8px; border: 1px solid var(--line2); background: var(--bg3); color: var(--text2);
-  font: 600 9.5px var(--label); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
-.tlkadd:hover { color: var(--text); border-color: var(--line3); }
+.tlkadd { flex: none; height: 18px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 9.5px var(--label); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.tlkadd:hover { color: var(--text); }
 
 /* panels moved to a side: one more tab there, with a ✕; their body; the side's inner edge dragged for its width */
 aside { position: relative; }
@@ -1755,10 +1769,6 @@ aside.left.tabbed .fixtures .phead { display: none; }
 .mplaces .spos > button { width: 22px; height: 22px; }
 .mplaces .spos svg { width: 14px; height: 14px; }
 /* a colour row: its name on top, the band under it, each key a small diamond in its own colour */
-.tlkrow.color .tlklab { top: 0; height: 12px; background: none; font-size: 9.5px; }
-.tlkey.col { background: var(--kc); outline: 1px solid var(--text); cursor: pointer; }
-.tlkey.col.ease { background: var(--kc); border: 2px solid var(--bg0); }
-.tlkey.col.sel, .tlkey.col.open { outline: 2px solid var(--sel); }
 /* buttons without boxes (the timeline's bar, the Scenes panel, the cue lists): grey, white when pointed at, white with a
    short red line under it when on; a thin line between groups */
 .gbtn { position: relative; flex: none; height: 26px; min-width: 26px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
