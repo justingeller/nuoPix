@@ -1,7 +1,7 @@
 # nouPix: the look
 
 The look of the interface, the login page and the phone remote, and the logo. It began as the restyle brief of the
-nouPix brand kit; this is what the app does (checked against 1.6.2), with the choices made while mocking it up. `css/app.css` and
+nouPix brand kit; this is what the app does (checked against 1.6.6), with the choices made while mocking it up. `css/app.css` and
 `css/remote.css` are the source of truth for the values; this page says what they mean.
 
 The same rules with pictures, for designers, video and web (logo use, colour, type, icons, controls, writing), are in the
@@ -120,6 +120,20 @@ same without the internet; the bridge serves them. They are under the SIL Open F
   there is one.
 - **Interact:** the pad is black and empty but for the zone's fixtures, drawn faintly in white, so the light under a
   finger is the only colour. The phone's Interact button carries the `touch` icon in red; Done brings the zone back.
+- **The Paint pad** (`css/paint.css`): black in both looks, as the Interact pad, with its own few tokens from the same
+  colours. Done and Clear at the top in the label voice; Clear acts only when held half a second, a thin red line
+  filling under it meanwhile. The colour picker is a round wheel (hue round it, white in the middle) with the colour
+  picked as a square swatch, its name and its hex in mono; under it the palette as small square swatches in a grid of
+  six (White, Warm white, Rainbow and 15 colours) and Recent, the last six picked. Brushes (Glow, Neon, Smoke) and
+  Erase are boxed tiles, the one in use with a white edge. On a phone they sit in a dock at the foot opening sheets
+  over the pad; on a large screen all at once in a panel beside it.
+- **Patch mode** (Patch tab, on each controller's line): a segmented button of three line icons, Unis (three bars:
+  by universes), Pix (dots on a line: by pixels) and Man (a crosshair: by hand), and a small round **i** beside it
+  (a 1 px grey ring, red when pointed at) that opens How patching works. The selected controller's bin sits at the
+  right end of its name, grey, red when pointed at.
+- **Background and its alpha** (Content tab: Fixture Colors, the Fixture Chase, Paint): the background's colour row,
+  then a slider of its own under it, Background alpha, aluminium as every slider; a colour that is see-through shows
+  over a checkerboard, so no colour is ever read as black.
 - **Windows of their own** (MIDI, Scenes, Cue lists, Timeline, Channel monitor, Interact) are dressed like the main
   window (`dressWindow`): the same tokens, fonts and look, the window's name then "· nouPix".
 - **Where a panel goes:** four small place icons (bottom, left, right, a window of its own: a frame with the part it
@@ -159,7 +173,8 @@ loop's three states (once, loop, region) and loop around everything (`loopfit`),
 audio, snap (a magnet), plus, more (⋯), the two zoom arrows (`hzoom`, `vzoom`), edit (the pencil), the length fitted
 to the contents (`lenfit`), and the two flips of a camera's or video input's picture (`flipH`, `flipV`: a dashed axis,
 the picture on one side in outline and its mirror filled on the other; in their own pair of boxed buttons in the Content
-tab, lit as a segmented button). The icon set also has `camera` (Camera input) and `capture` (Video input).
+tab, lit as a segmented button), the link that makes a colour follow its macro again (`link`), fold and unfold all
+(`foldAll`, `unfoldAll`), and the three patch modes (`byUni`, `byPx`, `byHand`). The icon set also has `camera` (Camera input) and `capture` (Video input).
 **Live inputs** (Camera input, Video input, NDI stream, OMT stream, Screen capture) are tiles among the sources: their
 picture a placeholder, the input's icon larger in grey over a faint field of LED dots, and a small red + in the corner
 (it adds one); an input that is off shows the same placeholder without the +. The Patch tab's Channel monitor and Output

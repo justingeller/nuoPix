@@ -1,6 +1,6 @@
 # nouPix: detailed reference
 
-Everything nouPix 1.5.4 does, in detail (the version shows next to the app name, top left). Up to 0.9 it was called openLedMapper. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
+Everything nouPix 1.6.6 does, in detail (the version shows next to the app name, top left). Up to 0.9 it was called openLedMapper. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
 
 A basic pixel-mapping tool: draw or import LED fixtures (lines, matrices, circles, free paths), split the canvas into zones, layer generators, ISF shaders, images, video or a screen capture in each zone, store looks as scenes to play live or in playlists, follow the music's beat or a finger on a pad, patch the fixtures to controller outputs, and send it out over Art-Net, sACN or DDP.
 
@@ -48,8 +48,8 @@ The interface is black, so the light on the stage is the brightest thing on scre
 ## Workflow
 
 1. **Settings → Canvas.** Set the size of the canvas the content is rendered at. Fixture coordinates use these units.
-2. **Fixtures.** Pick a tool on the stage: `L` line, `M` matrix, `C` circle/ring, `D` dot, `P` path (straight segments), `N` pen (curves). Drag to draw, or click for a default size. You can also bring fixtures in with **SVG…** (see below). Edit exact values in the Inspector, including pixel count, color order, wiring start and direction.
-3. **Patch.** In the Patch panel, add a controller with **+ Controller**, or find it with **Discovery…**: its IP address, its protocol (Art-Net, sACN or DDP), its outputs (by universes, or by pixels) and where it starts. Then drag fixtures from the list onto an output. Fixtures chained on one output are addressed in order, automatically.
+2. **Fixtures.** Pick a tool on the stage: `L` line, `M` matrix, `C` circle/ring, `D` dot, `P` path (straight segments), `N` pen (curves). Drag to draw, or click for a default size. You can also bring fixtures in with **SVG…** or **Import .mad file (beta)** (see below). Edit exact values in the Inspector, including pixel count, color order, wiring start and direction.
+3. **Patch.** In the Patch panel, add a controller with **+ Controller**, or find it with **Discovery…**: its IP address, its protocol (Art-Net, sACN or DDP) and its **Patch mode**, set as the device's own setup page is: **Unis** (universes per output), **Pix** (pixels per output) or **Man** (each fixture at its own universe and channel). Then drag fixtures from the list onto an output, or onto a Manual controller. Fixtures chained on one output are addressed in order, automatically (see *How addressing works*).
 4. **Content.** Click a generator in Sources to play it in the selected layer of the selected zone. Add zones, layers, blend modes and parameters in the Content tab (see below). You can also add your own ISF shader, an image, a video, a window capture (for example Resolume's output) or an NDI or OMT stream.
 5. **Scenes.** When a zone's look is right, press **+ Store** on its row in the Scenes panel. Put scenes in a **playlist** to have the zone play them one after another by itself.
 6. **Art-Net, sACN and DDP** go out from the start, every time nouPix opens, each controller on its own protocol (see *Art-Net, sACN and DDP*). The status bar's right end shows how many packets go out each second, or what is wrong. **Output settings** (the button at the right of the Patch tab) → **Art-Net/sACN enabled** switches it off (for example while another console drives the lights) and on again. **Blackout** (the slashed sun at the right of the top bar, or `B`) turns every light off at once; it breathes red until you press it again.
@@ -159,9 +159,13 @@ New in 1.5.0, effects that follow the music and a finger (see *Tempo and the mus
 - **Following a finger:** **Touch Blobs**, **Touch Clouds**, **Touch Particles**, **Touch Ripples**, **Touch Smoke**.
 - **Fixture Chase**, in the Show list (search *beat* or *touch* for the others): your groups or fixtures lit one after another on the beat.
 
+**Fixture Colors** gives each fixture or group a colour of its own, as a lighting console does. Put it on a layer and pick a colour in each fixture's row in the Content tab, or select fixtures on the stage and give them one colour at once (the **Selected** row; the Content tab stays open while you select). **Color by** **Groups** colours each group alike, **Fixtures** each fixture. A fixture without a colour is see-through, so the layers below show there; a colour picked for it comes in at 100 %. **Clear all colors** starts over. Store it as a scene to keep a look.
+
+**Background alpha.** Fixture Colors, Paint and the Fixture Chase have a background colour with a **Background alpha** slider under it. At 0 % the layers below show through wherever nothing is lit, so these contents stack over others; at 100 % the background covers them.
+
 Every speed, rate and tempo slider changes how fast a pattern moves without making it jump: each layer keeps its own clock for it. A custom ISF shader gets this for a float input named `speed` used as `TIME * speed`, and for any other rate with an `OLM_CLOCKS` entry in its header: `"OLM_CLOCKS": {"phase": {"FROM": "rate", "SCALE": 1, "WRAP": 1024}}` with a float input `phase`, used instead of `TIME * rate`. The app fills `phase` with the running total of rate × SCALE and hides it from the parameters.
 
-**Colours.** A colour control shows as a swatch with its hex code; click it for the colour picker. **Wheel**: hue around, saturation from the middle out, with **Intensity** below. **RGB** and **HSV**: sliders with exact values (0–255, degrees, %). Type a hex code at the top, or pick a **preset** (lighting colours such as Amber, Congo blue, Lavender, plus White and Off). Your last 8 colours are under **Recent**, for every control. The left half of the top swatch is the colour before you opened the picker: click it to go back. Each change is one undo step; Escape or a click elsewhere closes the picker, and it opens on the tab you used last.
+**Colours.** A colour control shows as a swatch with its hex code; click it for the colour picker. **Wheel**: hue around, saturation from the middle out, with **Intensity** below. **RGB** and **HSV**: sliders with exact values (0–255, degrees, %). Type a hex code at the top, or pick a **preset** (lighting colours such as Amber, Congo blue, Lavender, plus White and Off). Your last 8 colours are under **Recent**, for every control. A colour that had none (fully see-through) comes in solid when you pick one, unless you move its **Alpha** first. The left half of the top swatch is the colour before you opened the picker: click it to go back. Each change is one undo step; Escape or a click elsewhere closes the picker, and it opens on the tab you used last.
 
 Sources show a still preview of each generator; hover one to see it move. A white frame marks the source in the selected layer, a white dot one playing elsewhere.
 
@@ -206,6 +210,18 @@ Five effects follow a finger: **Touch Blobs**, **Touch Clouds**, **Touch Particl
 - **On a phone:** on the Remote page, a zone playing interactive content has an **Interact** button: the phone becomes a full-screen pad, with the fixtures on it too. **Done** goes back. Several phones (and the window) can play at once.
 - Each zone has its own: a finger on one zone's pad moves only that zone's content.
 - Your own ISF shaders can follow a finger through float inputs named `touchX`, `touchY` (0 to 1 across and down) and `touchDown`, and an image input `touchField` (red and green: the flow across and up, 0.5 still; blue: the smoke).
+
+**Paint** paints with light. Put **Paint** on a layer, then press **Interact** in the Content tab, or tap **Interact** on the zone in the Remote page: your strokes light the zone's fixtures as you paint. Nothing is painted when it starts.
+
+- **Brushes:** **Glow**, **Neon** and **Smoke**, in five sizes, and **Erase**.
+- **Colour:** a colour wheel (hue round it, white in the middle), a palette of 18 colours that LEDs show well (**Rainbow** among them, its colour changing along the stroke), a colour code to type, and your recent colours. The swatch and the code follow your finger as you pick.
+- Colours layer up like paint: the newest stroke goes on top, so many colours over each other never turn white.
+- **On a phone** the tools sit in a dock under your thumb. **On a computer or a tablet** (the Interact window, or a large screen) they are all in a panel beside the pad, with keys: **1–3** for the brush, **E** for erase, **[** and **]** for the size. A ring shows the brush under the mouse.
+- **Clear** wipes the painting when held for half a second, so a stray tap never does. Several phones (and the window) can paint on one zone at once.
+- **Background** and **Background alpha**, under the strokes, are set in the Content tab (the pad doesn't change them). It starts see-through, so the layers below show where nothing is painted.
+- The painting itself isn't saved with the project.
+
+The Interact window follows its zone: switch the zone from Paint to another interactive content (or back) and the window changes with it.
 
 ## Scenes
 
@@ -266,16 +282,19 @@ A playlist plays some of a zone's scenes one after another, by itself: Evening, 
 
 ## How addressing works
 
-- A controller starts at its **Start uni** and **Start ch**. Its outputs are set one of two ways (**Per output**):
-  - **Universes**: each output has the same number of universes; output *n* (counting from 0) starts at `start universe + n × universes per output`, at channel 1.
-  - **Pixels**: give the pixels each output drives and the **Pixel** type (1 channel mono, 3 RGB, 4 RGBW, 6 RGB 16-bit, 8 RGBW 16-bit); nouPix works out the universes each output needs. Each output carries on from the channel after the last one of the output before it, so two outputs can share a universe. A fixture that goes past an output's pixels overflows (shown in red).
+- **Patch mode.** Each controller is patched the way the device is set up: next to its protocol, **Unis**, **Pix** or **Man** (the **i** beside them opens *How patching works*). Set it as the device's own setup page is.
+  - **Unis** (universes per output): type how many universes each output has. Output 1 starts at the controller's start; each next output starts on a new universe at channel 1, after the one before. With **Start typed**, each output's first universe and channel are typed on its line (▴ ▾ step them), and the outputs after it follow.
+  - **Pix** (pixels per output): type the pixels each output drives and the **Pixel** type (Mono, Tunable white, RGB, RGBW, RGB 16-bit, RGBW 16-bit); nouPix works out the universes each output needs. **Next out** sets where each next output starts: **Next ch** right after the last one (two outputs can then share a universe), **Next uni** on a new universe, or **Manual**, typed on each output's line (**Follow** and **New U** set it from the output before). A fixture that goes past an output's pixels overflows (shown in red).
+  - **Man** (Manual): no outputs. One list of the controller's fixtures, each with its own universe and channel. Drop fixtures on the controller: each takes the next free address. Change one (in its row or in the Inspector) and the others stay put; two fixtures on the same channels are shown in red. Into Manual every fixture keeps its address; back to outputs they go on OUT 1, in address order.
+- **Each its own count.** **same for all** (ticked at first) gives every output one count. Untick it and each output has its own, on its line, for devices whose ports differ.
+- Adding a device from **Discovery** suggests a patch mode for it. Some devices patch by pixels only. Projects from before 1.6.5 patch exactly as they did.
 - The controller list shows each controller's name, its IP and its protocol; one that is off is dimmed, and a badge appears only for a problem (a wrong IP, an overflow). Click one to edit it; **Ctrl** or **Shift**-click selects several, and **Delete** removes them, after asking (Ctrl Z brings them back).
 - In the Patch panel each output lists its fixtures one per row, in address order, with each one's universe and channel range. The order on an output sets the addresses: the first fixture starts at the output's first channel and each next one carries on from the previous one. To change it without dragging, use **↑ ↓** on the selected (or hovered) row, **Alt ↑ / Alt ↓**, the **Order** buttons in the Inspector's Output section (↑ Earlier, ↓ Later, To start, To end), or right-click a row. Several selected fixtures on one output move together. Dragging rows still works: drop on a row to go before it, on the output's header to go last.
 - Click an output's header to fold it to one line; **Fold all / Unfold all** sit above the outputs. Selecting a patched fixture anywhere brings its row into view.
-- **Skip ch 511–512** (on by default) never splits a pixel across universes: 170 RGB pixels per universe, channels 511 and 512 left empty, as nearly every pixel controller expects (the ⓘ beside it explains). Turn it off only for a controller set to continuous addressing: then all 512 channels are used. RGBW pixels fill a universe exactly (128), so nothing is skipped either way. 16-bit pixels take twice the channels (85 RGB or 64 RGBW per universe).
-- The **Output ON/OFF** switch of a controller stops or starts sending to it. The red bin deletes it, after asking (Ctrl Z brings it back).
+- **Skip ch 511–512** (on by default, always shown, but on DDP) never splits a pixel across universes: 170 RGB pixels per universe, channels 511 and 512 left empty, as nearly every pixel controller expects (the ⓘ beside it explains). Turn it off only for a controller set to continuous addressing: then all 512 channels are used. RGBW pixels fill a universe exactly (128), so nothing is skipped either way. 16-bit pixels take twice the channels (85 RGB or 64 RGBW per universe).
+- The **Output ON/OFF** switch of a controller stops or starts sending to it. The bin at the right of the selected controller's name, in the list, deletes it, after asking (Ctrl Z brings it back).
 - Pixels that don't fit in an output's universes are not sent. They show in red in the Patch panel and Inspector.
-- Universe numbers are Art-Net 15-bit port addresses, starting at 0. The Channel monitor also shows them as net / subnet / universe. On an sACN controller they are shown, typed and sent from 1 (see *Art-Net, sACN and DDP*). A DDP controller has no universes: its channels are counted from 1.
+- Universe numbers are Art-Net 15-bit port addresses, starting at 0. The Channel monitor also shows them as net / subnet / universe. A device that numbers its universes from 1 (its setup page shows universe 0 as 1): **Output settings → Universe numbers → From 1** for that controller, so nouPix shows them as the device does; what is sent doesn't change. On an sACN controller they are shown, typed and sent from 1 (see *Art-Net, sACN and DDP*). A DDP controller has no universes: its channels are counted from 1.
 - **Channel monitor** (the button at the right of the Patch tab) opens in a window of its own, like the MIDI window: put it beside the main one or on another screen and watch the values while you work. Pick a universe on the left to see its 512 channels live, and point at a channel to see which fixture and pixel drive it. It closes with nouPix; the button brings it to the front.
 - Each output's header shows where it **starts and ends**: the universe and channel of its first and last channel.
 - **Set universe and channel** (Inspector → Output, one fixture): set the universe and channel the fixture starts at, inside its output's universes, for example to leave a gap of channels on purpose. The fixtures after it on that output carry on from its last channel. A start that overlaps the fixture before it is flagged, and a set start is dropped when the fixture moves to another output.
@@ -301,9 +320,29 @@ Square law, inverse square and S curve have a **Strength** slider: 100 % is the 
 
 The **graph** under the curve shows it: level in (left to right), output (bottom to top). It moves with the Gamma or Strength slider as you drag it (or type a value, or Shift + scroll), so you see the curve before you let go. **Low end** shows the first 10 %, where an 8-bit fixture draws its few steps and a 16-bit one a smooth line; under it, how many output steps that part has. A fixture saved with the tungsten curve of 0.8.0 opens with gamma. Changing a fixture back to 8-bit keeps its curve for later and uses gamma meanwhile. The DMX Monitor names each channel (R coarse, R fine…), and the patch CSV has a Bits column.
 
+## Tunable white fixtures
+
+Pixel types **WC** and **CW** (Inspector → Pixels → Color order) are tunable white: two channels a pixel, warm white and cold white, in that order or the other way round (**Channels**). The content's colour sets the mix: reds and oranges light the warm channel, teals and blues the cold one, white and greys both.
+
+- **On white**: **Both full** (both channels at full on white, the brightest) or **Shared** (one level shared between them, the same brightness whatever the colour).
+- **Balance**: warmer or colder overall.
+- A trim per channel, as for colour pixels.
+- On a controller patched by pixels, the **Pixel** type **Tunable white** is two channels a pixel.
+
 ## SVG import
 
 Circles, arcs, lines and paths become fixtures, fitted into the composition. Circles keep the start point and drawing direction from the SVG. Shapes drawn exactly on top of each other are imported once. The SVG can also be kept as a guide image for tracing. Set the real pixel count per fixture afterwards; select several fixtures to set them all at once.
+
+## Import .mad file (beta)
+
+**Project → Import .mad file (beta)…**, next to Import SVG (also on the stage's right-click and in **+ Add**), reads a `.mad` project file (made with MadMapper 6): pick the `.mad` file inside the `.madproject` folder (a zipped `.madproject` opens too). A window says what it holds before anything is added.
+
+- Its rings, lines and matrices come in fitted to the canvas, with their pixel counts, pixel types, wiring and groups.
+- With **Patch** ticked, each device in the file becomes a **Manual** controller with its address, and each fixture goes at its universe and channel.
+- **Flip upside down** if the layout comes in upside down.
+- It is one step of undo. It's a beta: check it against the original before a show.
+
+MadMapper is a trademark of GarageCUBE. nouPix is not affiliated with or endorsed by GarageCUBE; it reads the project files you made.
 
 ## Videos and images
 
@@ -431,7 +470,7 @@ A control can drive several things: to learn the same control onto a second thin
 
 Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the default), **sACN** (ANSI E1.31, also called streaming ACN) or **DDP**. Controllers on different protocols can be in one project and go out together. A project saved before 1.4 on sACN opens with its controllers on sACN. The choice is saved with the project, and undo takes it back. The sACN options, in **Output settings**, are the project's.
 
-- **Universe numbers.** sACN counts universes from 1, Art-Net from 0. On an sACN controller every universe is shown as sACN counts it: the first universe, 0 in Art-Net, is sACN universe 1, the next is 2, and so on. The Patch panel, **Start uni** (typed from 1), the menus, the Inspector, the Channel monitor and the CSV all use these numbers, and they are the numbers on the wire. Switching a controller's protocol never moves the patch: only the numbers shown change by one. Controllers that speak both protocols usually count the same way (Art-Net 0 = sACN 1).
+- **Universe numbers.** sACN counts universes from 1, Art-Net from 0. On an sACN controller every universe is shown as sACN counts it: the first universe, 0 in Art-Net, is sACN universe 1, the next is 2, and so on. The Patch panel, the start universe (typed from 1), the menus, the Inspector, the Channel monitor and the CSV all use these numbers, and they are the numbers on the wire. Switching a controller's protocol never moves the patch: only the numbers shown change by one. Controllers that speak both protocols usually count the same way (Art-Net 0 = sACN 1).
 - **Priority** (0 to 200, 100 by default): a receiver that gets the same universe from two sources takes the higher priority. Give a lighting desk a higher one to let it take over.
 - **Send to: Unicast** sends each universe to its controller's IP address, as Art-Net does. **Multicast** sends each universe to its multicast group (239.255.0.1 for universe 1, 239.255.0.2 for 2…), which any receiver on the network can join. With multicast a universe is one for the whole network, so two sACN controllers using the same universe are flagged as a clash.
 - Every packet is a full 512-channel E1.31 packet with a sequence number per universe, the source name *nouPix* and this computer's name, and the same source ID (CID) every time. Every 10 seconds nouPix also lists the universes it sends on the sACN discovery group, which tools like sACNView show.
@@ -439,7 +478,7 @@ Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the def
 - **Discovery** uses Art-Net's ArtPoll: sACN has no way to find controllers, and most sACN controllers also answer ArtPoll. Each device is tagged with what it receives (Art-Net or sACN, and *can switch* when it can be set to either in its own settings); **Add as controller** adds it on that protocol, an sACN device even when it reports no Art-Net universes.
 - ArtSync is Art-Net's: it goes to Art-Net controllers only.
 
-**DDP** (Distributed Display Protocol) is taken by WLED, Advatek, Falcon and other pixel controllers. It has no universes: a DDP controller counts its channels from 1, in one run, its outputs (by pixels) following on from each other with no channels skipped. So on a DDP controller the Patch tab hides **Start uni**, **Per output** and **Skip ch 511–512**, and shows each output's and each fixture's channels; the Channel monitor shows the channels of what it receives too. **Set its channel** in the Inspector (Output) sets where a fixture starts, as one channel, past 512 too. nouPix sends only the channels used, in packets of up to 1440 bytes to port 4048, RGB or RGBW. A WLED set to DDP is found by Discovery (see *Network notes*); a device found by ArtPoll (an Advatek, say) is set to DDP by hand in the Patch tab, and **Refresh** keeps it on DDP.
+**DDP** (Distributed Display Protocol) is taken by many pixel controllers. It has no universes: a DDP controller counts its channels from 1, in one run, its outputs (by pixels) following on from each other with no channels skipped. So a DDP controller patches by pixels (**Pix**) or by hand (**Man**), and the Patch tab hides its start universe and **Skip ch 511–512**, and shows each output's and each fixture's channels; the Channel monitor shows the channels of what it receives too. **Set its channel** in the Inspector (Output) sets where a fixture starts, as one channel, past 512 too. nouPix sends only the channels used, in packets of up to 1440 bytes to port 4048, RGB or RGBW. A WLED set to DDP is found by Discovery (see *Network notes*); a device found by ArtPoll is set to DDP by hand in the Patch tab, and **Refresh** keeps it on DDP.
 
 ## Network notes
 
@@ -448,13 +487,13 @@ Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the def
 - **WLED.** A WLED set to E1.31 (sACN) or DDP doesn't hear ArtPoll, so **Discover** also looks for WLED devices by their network name (mDNS) and reads how each is set up. **Add as controller** fills a WLED in completely: its protocol, universe, start channel, number of LEDs and whether they are RGB or RGBW. The window says when a WLED isn't set to receive.
 - To send from a specific network card (for example a 2.x.x.x Art-Net network), use `python3 noupix.py --bind-ip 2.0.0.10`.
 - Discovery listens on UDP 6454. If another Art-Net program is running, nouPix still sends, but discovery is off. The Discovery window says so.
-- The Discovery window lists one row per device (one IP), with all the universes it reported, even when it answers once per port. **Add as controller** makes one controller for it with its IP and name. Discovery can't tell how a device spreads those universes over its physical outputs (2 outputs of 3 universes, 3 of 2…), so set **Outputs** and **Universes** per output (or switch to **Pixels**) yourself in the Patch tab: the controller shows the universes the device reported (**ArtPoll U 0–5**) as a reminder. For a device that is already a controller (same IP) the button is **Refresh**: it updates that reminder and nothing else.
+- The Discovery window lists one row per device (one IP), with all the universes it reported, even when it answers once per port. **Add as controller** makes one controller for it with its IP and name. Discovery can't tell how a device spreads those universes over its physical outputs (2 outputs of 3 universes, 3 of 2…): it suggests a **Patch mode**, and you set the outputs as the device's setup page has them in the Patch tab. Pointing at the controller's IP shows the universes the device reported, as a reminder. For a device that is already a controller (same IP) the button is **Refresh**: it updates that reminder and nothing else.
 - To reach the interface from a tablet on the same network: `python3 noupix.py --host 0.0.0.0`.
 - Other options: `--port 9000` (web port), `--no-browser`, `--bind-port 0`.
 
 ## New versions
 
-Every time it starts, and once a day while it keeps running, nouPix asks GitHub for its latest release. If there is a newer version, a window says so, with what's new: **Download** opens the latest release's page (download the file for your computer and install it over this one; your projects and settings stay), **Later** tells you again the next time nouPix starts (or tomorrow), and **Skip this version** doesn't tell you of that one again. Nothing is installed by itself, and without internet nothing is said. **Settings → This computer → Look for new versions** turns it off, and **Check now** looks straight away. Only the main computer looks; phones and other devices don't.
+Every time it starts, and once a day while it keeps running, nouPix asks GitHub for its latest release. If there is a newer version, a window says so, with what's new. **Download**, in the app, fetches the installer for your computer into your Downloads folder, with a progress bar, without opening a web browser; when it is there, **Install now** closes nouPix and installs the new version over it (on a Mac, **Open installer** opens the disk image: drag nouPix onto Applications). Your projects and settings stay. Running from the source, the window shows the terminal commands to update instead. **Download** works this way from 1.6.5 on, for the updates after it. **Later** tells you again the next time nouPix starts (or tomorrow), and **Skip this version** doesn't tell you of that one again. Nothing is installed by itself, and without internet nothing is said. **Settings → This computer → Look for new versions** turns it off, and **Check now** looks straight away. Only the main computer looks; phones and other devices don't. If nouPix is updated and restarted while its window stays open, the window says so and offers **Reload**; the project is kept.
 
 ## Files
 

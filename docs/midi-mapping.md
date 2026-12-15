@@ -1,6 +1,6 @@
 # nouPix: MIDI mapping
 
-Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers nouPix 1.6.3.
+Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers nouPix 1.6.6.
 
 ![The MIDI window: the controllers and the macros with a tab per zone on the left, the mappings in the middle, each with how it moves](images/midi-list.webp)
 
