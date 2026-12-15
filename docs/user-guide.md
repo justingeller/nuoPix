@@ -1,6 +1,6 @@
 # nouPix: detailed reference
 
-Everything nouPix 1.6.6 does, in detail (the version shows next to the app name, top left). Up to 0.9 it was called openLedMapper. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
+Everything nouPix 1.6.7 does, in detail (the version shows next to the app name, top left). Up to 0.9 it was called openLedMapper. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
 
 A basic pixel-mapping tool: draw or import LED fixtures (lines, matrices, circles, free paths), split the canvas into zones, layer generators, ISF shaders, images, video or a screen capture in each zone, store looks as scenes to play live or in playlists, follow the music's beat or a finger on a pad, patch the fixtures to controller outputs, and send it out over Art-Net, sACN or DDP.
 
@@ -167,6 +167,16 @@ Every speed, rate and tempo slider changes how fast a pattern moves without maki
 
 **Colours.** A colour control shows as a swatch with its hex code; click it for the colour picker. **Wheel**: hue around, saturation from the middle out, with **Intensity** below. **RGB** and **HSV**: sliders with exact values (0–255, degrees, %). Type a hex code at the top, or pick a **preset** (lighting colours such as Amber, Congo blue, Lavender, plus White and Off). Your last 8 colours are under **Recent**, for every control. A colour that had none (fully see-through) comes in solid when you pick one, unless you move its **Alpha** first. The left half of the top swatch is the colour before you opened the picker: click it to go back. Each change is one undo step; Escape or a click elsewhere closes the picker, and it opens on the tab you used last.
 
+**Colour palettes.** Under Presets, **Colour palettes** keeps your show's colours by name, in palettes of the project's own.
+
+- **Pick a palette colour** and the control is linked to it: its swatch shows the colour's name with a link icon, and a line over the palettes says which colour of which palette it follows. Any other colour picked ends the link; the Alpha keeps it.
+- **Change the palette colour once and everything using it changes:** the layers playing, the scenes that use it and the light. One step of undo.
+- **Overwrite.** If you change a linked colour by hand, the line shows the palette colour, an arrow and the new one, with a save icon: **Overwrite** makes the palette colour this one, for everything using it. It asks first, showing the two colours large (**Now** and **Becomes**) and where the colour is used, and you can rename it in the same go.
+- **+ New palette** names a palette and saves its first colour (the one you have now) in one go. A palette's **+** adds the colour you have now.
+- **Right-click a palette colour:** **Make it the colour above** (the one you have now), **Edit palettes…** (a window with each colour's name and where it is used), **Remove**. A colour removed leaves what used it as it is, linked to nothing.
+- **+ Preset palette** adds a ready-made one, yours to change: moods (Candlelight, Sunset, Ocean, Ice, Forest, Neon club, Festive, Desert, Whites) or colour theory round a hue you choose (complementary, split, analogous, triadic, square).
+- Fixture Colors, the Fixture Chase and Paint's backgrounds take palette colours too. The macros (Color 1 and 2, Saturation, Intensity) still act on top, and the palette colour stays underneath.
+
 Sources show a still preview of each generator; hover one to see it move. A white frame marks the source in the selected layer, a white dot one playing elsewhere.
 
 The blend mode sets how a layer combines with the layers below it:
@@ -239,7 +249,16 @@ Each zone has its own scenes. A scene stores the zone's layers: sources, paramet
 - **The X-Fader.** **X-Fader**, at the bottom left of the Scenes panel, turns it on: one fader between two zones, **A** and **B**, in the middle of the panel's bottom edge. A and B start as the first two zones; choose others in the lists next to the two previews, which show what each zone plays, even while it is faded out. Its mode is the small button next to it, which shows a graph of A's and B's levels from the fader's left to its right; click it to choose one of three: **Mix** (an X) fades A into B (left all A, the middle both at 50 %, right all B; where the two zones cover the same lights, as bright all the way, with no dip in the middle), **Dip** (a V) fades A to black by the middle and then B in, **Cut** (a step) shows A until the middle and then B. While it is on, the Scenes panel puts A's scenes on the left and B's on the right, side by side, each zone with a one-line head (its **A** or **B** tag, name, level, playlist button and **+ Store**) and its scenes in 4 columns that share the width; other zones stay in rows below, and the X-Fader stays at the bottom. An open playlist under A or B takes its column's whole width. Turned off, the panel is as before. Each zone's own level stays live (its slider, MIDI, the Remote page, an HTTP trigger): it is the most that zone reaches, and the X-Fader mixes within it. A MIDI fader can drive it (learn it by touching the fader, or choose **X-Fader** in a mapping's list), whether it is on or off. It is saved in the project, and Ctrl Z undoes turning it on or off and changing its mode. Turning it on says in one line what it is for and, when A or B doesn't cover the whole canvas, suggests that they do, as the fade then goes from one to the other on every light: **Make both full size** does it (Ctrl Z undoes), or do it yourself with **Z** (the Zone tool): select the zone and set its area in the right panel, under Zones. For special occasions, the Remote page can show it too (Settings → Remote control → **X-Fader on the Remote page**).
 - **Open in a window** (the ⧉ button, bottom right of the Scenes panel) puts the scenes and playlists in a window of their own, to put on another screen: everything works there as in the panel (its menus, dialogs and messages show in that window), keys **1–9** play the selected zone's scenes, **B** blacks out, and **Ctrl Z** undoes. Meanwhile the Scenes tab says where they are, with **Show the window** and **Back here**; **Back to the panel** in the window, or closing it, brings them back. It closes with nouPix.
 
-**Snapshots.** A scene's button can show a snapshot of what it plays: ⋯ → **Take snapshot** takes one of its zone as it shows at that moment (so play the scene first); **Retake snapshot** and **Remove snapshot** replace or remove it. With **Settings → Scenes → Auto snapshot** on (off by default), storing a scene, or ⋯ → **Update**, takes its snapshot too. Snapshots are small and saved in the project.
+**Snapshots.** A scene's button can show a snapshot of what it plays: ⋯ → **Take snapshot** takes a picture of the scene's own content, even while the zone plays something else or nothing; **Retake snapshot** and **Remove snapshot** replace or remove it. With **Settings → Scenes → Auto snapshot** on, storing a scene, or ⋯ → **Update**, takes its snapshot too. It is on in new projects; projects from before keep their setting. With Fixture Colors on top of a scene, its snapshot shows the colours as vertical bands. Snapshots are small and saved in the project.
+
+**Cue lists and timelines in the Scenes panel.** **Add to Scenes** (the **To Scenes** button in a cue list's or a timeline's bar, or its ⋯ menu) gives it a tile in a **Cue lists** or **Timelines** row under the zones, with the same size and look as a scene.
+
+- **A cue list's tile** shows the cue playing and the one on standby. A click is **GO**; **‹ ›** move the standby cue without playing it.
+- **A timeline's tile** plays it from the start, once or looping as its loop is set. Behind its name is a small picture of the timeline: each zone's clips where they are in time, with their scenes' pictures.
+- **Each row has a master**, which dims only the zones that row plays now, not the others, and **■**, which stops what the row plays, with a fade.
+- **⋯ → Stop the other zones…** on a tile: when it starts, every zone it doesn't play stops, but for the ones you tick to keep (the bar's light…). **Remove from Scenes** takes the tile away.
+- A scene picked by hand on a zone takes that zone back from the timeline.
+- MIDI can drive a cue list's GO, a timeline's play and the two masters (see *MIDI*).
 
 ## Playlists
 
@@ -271,6 +290,35 @@ A playlist plays some of a zone's scenes one after another, by itself: Evening, 
 - Playlists run on this computer's clock, also with the window in the background.
 - Steps that play by themselves are not undo steps; editing playlists is. An undo while a playlist plays doesn't take the zone back to an earlier step.
 - Deleting a scene takes its steps out of the playlists. Playlists are saved in the project; where they are playing is not.
+
+## Cue lists
+
+A cue list runs a show cue by cue: each **GO** plays the next cue. Open it in the bottom panel's **Cue lists** tab (or move it to a side panel or a window of its own, as the Scenes panel). A project can have several lists, as tabs; **+ New cue list** makes one, and its ⋯ renames, deletes or adds it to the Scenes panel.
+
+- **GO** (or **Space**, with the mouse off the stage) plays the cue on **Standby** and puts the next one on standby. Beside it: what is on standby and what is playing. **Back** puts the cue before on standby (nothing plays); **Stop** stops anything going on by itself and leaves the levels where they are.
+- **+ Cue** records what every zone shows now (its scene and its level) as a new cue; **+ Empty cue** adds one to fill in. A click on a cue puts it on standby, a double-click plays it; its ⋯ (or right-click): **GO from here**, **Put on standby**, **Update from what shows now**, move, duplicate, delete.
+- **A cue's settings** open with the arrow at its left: its number and name, its actions and **Then**. Each action works on a zone, of one of three kinds:
+  - **Play scene**: one of the zone's scenes over the action's fade, and/or the zone's level.
+  - **Stop scene**: fades the zone out over its fade while its content keeps moving, then stops it. Tick **Level** to set the zone's level once it has stopped (at 0 %, for example), for what plays there next.
+  - **Set control**: takes a control of an effect the zone plays to a value: numbers, colours and points over the fade, switches and lists at once.
+  A cue plays or stops each zone once; **Set control** can still go to a zone already used. A level or a control you move by hand during a fade wins.
+- **Then:** **Wait for GO**, **Next cue by itself** or **Go to a cue**, after a number of seconds from the cue's start. A countdown shows while it waits.
+- Cue lists are saved in the project; where they are playing is not. Edits are steps of undo.
+
+## Timelines
+
+A timeline lays scenes out in time, in step with your music. Open it in the bottom panel's **Timeline** tab (or a side panel, or a window of its own). A project can have several, as tabs; one plays at a time.
+
+- **The bar:** play or pause (**Space**, with the mouse off the stage), stop, the time and the timeline's length (type it as 1:30 or 90; its button fits it to what is on it), **Loop** (off, all, or a region between two markers on the ruler; or around everything), **Grid** in seconds or bars with the BPM, **Snap**, zoom, **To Scenes** and ⋯.
+- **The ruler:** click or drag to move the playhead. Right-click: **Bar 1 starts here**, **Add a marker here**.
+- **Audio:** **+ Audio**, or drop a file on the audio rows, adds a track, as many as you need. Drag it to move it, by its edges to trim the file. Its volume is a line on its waveform that takes keys; mute and volume are beside its name. Its menu finds the tempo in it (**Detect**: the BPM and bar 1), puts another file in its place or removes it. **×2** and **÷2** next to the BPM halve or double it. **+ Marker** (or **M**) adds a marker at the playhead: a flag with a name and a colour, dragged to move it.
+- **Zones:** each zone with clips has a head row with its name, **+ −** to add or remove a lane, and **▾** to fold it (its clips then thin marks on the head). Its lanes are numbered under it; where clips overlap, the highest lane shows.
+- **Clips:** drag a scene from the Scenes panel onto its zone's track, or double-click the track to pick one. Drag a clip to move it (onto another lane too), by its edges to resize it, by its top corners for its fades. Right-click it for **Play from here**, its scene, **Duplicate**, **Delete**. While a clip shows, its zone plays its scene, crossfading from the clip before; a zone is dark in a gap between clips, and zones with no clips are left alone.
+- **The opacity line** is always drawn on the clip's snapshot, solid even without keys. Double-click the picture to add a key; once the clip is picked, drag the line. **Fades** are drawn as ramps from the clip's edges up to the line; right-click a fade's handle for **Linear**, **Ease in**, **Ease out** or **Ease in and out**.
+- **Control tracks:** **+ Control** at the top right of every clip animates the level or a control of its scene's effects. A clip with controls has a row under its lane, **▸** with the scene's name and how many controls; click it (or double-click the clip's header) to fold or unfold them. Unfolded, each control has its own track: its name on the left with **◆** (a key at the playhead) and **×** (remove it), its curve over the clip's time. A colour is a band of its colours with large keys; click one to change its colour. The tracks grow with the track height.
+- **Keys:** double-click a track to add one. Click, Shift-click or drag a box to pick several, then drag them in time and value together. Right-click for **Linear**, **Ease in**, **Ease out**, **Ease in and out**, **Hold**, **Value…** and **Delete**. Keys move with their clip.
+- **The view:** the bars under and beside the tracks scroll and zoom (drag an end to zoom), **Ctrl** + scroll zooms in time, **Alt** + scroll sets the tracks' height, **Fit** shows everything.
+- A scene picked by hand on a zone takes it back from the timeline. Timelines and their audio are saved in the project (the audio in the media library and in packages).
 
 ## Keeping the output running
 
@@ -446,6 +494,7 @@ A control can drive several things: to learn the same control onto a second thin
 - **Master**, **the X-Fader** and **a zone's level** follow a fader or knob (on a zone of the X-Fader, its level is the most that zone reaches). With **Pickup** (the default), the value waits until the fader reaches it (or passes it), so nothing jumps when you touch a fader that was somewhere else; until then its row in the list shows a white mark where it has to go. With **Jump** it goes where the fader is at once. A pad on a level (or on the master, the X-Fader, a macro): with **Toggle** each press turns it full on, then off; with **Hold** it is full while held.
 - **Blackout**, **a playlist** and an effect's tick are on or off: with **Toggle**, each press turns it over (a playlist plays, then pauses); with **Hold**, it is on while the pad is held. A fader or knob learnt onto one of them starts on **Follow** (Hold, for a control that sends values in between): on while it is past the middle. A button that only sends on and off starts on Toggle.
 - **Flash**, for a pad (or a button) on anything: while it is held, what it drives is on, and when you let go it goes back to how it was. A scene plays while held, with its own fade, and when you let go the zone goes back to what it played before (its scene, its layers as they were, or the playlist carrying on), over the same fade. A level, the master or the X-Fader go full while held and back where they were; Blackout or a playlist is on while held and back as it was. Choose it in the mapping's row (a scene: **Press** or **Flash**), or in the patch bay on its wire. Handy for a strobe scene kept under one pad.
+- **Cue lists and timelines** (a group of their own): a press is a cue list's **GO** or plays a timeline from the start, as their tiles in the Scenes panel do; a fader drives the **Cue lists** or **Timelines** row's master.
 - **A scene** plays on each press, with its own fade, and pauses the zone's playlist, as a click does. **Next scene** (chosen from a mapping's list) plays the zone's next scene, back to the first after the last.
 - **A control of an effect** moves in every layer that plays that effect now, in every zone, and its slider in the Content tab moves with it. A speed goes from still to full, keeping its direction; a list steps through its choices; a Trigger button plays on a press. A scene played afterwards brings its own value back, and a fader on Pickup waits until it gets there again. Colours are driven through Color 1 and Color 2 (see Macros). A control of an effect that isn't playing does nothing until it plays.
 
@@ -487,13 +536,17 @@ Each controller has its own **Protocol**, in the Patch tab: **Art-Net** (the def
 - **WLED.** A WLED set to E1.31 (sACN) or DDP doesn't hear ArtPoll, so **Discover** also looks for WLED devices by their network name (mDNS) and reads how each is set up. **Add as controller** fills a WLED in completely: its protocol, universe, start channel, number of LEDs and whether they are RGB or RGBW. The window says when a WLED isn't set to receive.
 - To send from a specific network card (for example a 2.x.x.x Art-Net network), use `python3 noupix.py --bind-ip 2.0.0.10`.
 - Discovery listens on UDP 6454. If another Art-Net program is running, nouPix still sends, but discovery is off. The Discovery window says so.
-- The Discovery window lists one row per device (one IP), with all the universes it reported, even when it answers once per port. **Add as controller** makes one controller for it with its IP and name. Discovery can't tell how a device spreads those universes over its physical outputs (2 outputs of 3 universes, 3 of 2…): it suggests a **Patch mode**, and you set the outputs as the device's setup page has them in the Patch tab. Pointing at the controller's IP shows the universes the device reported, as a reminder. For a device that is already a controller (same IP) the button is **Refresh**: it updates that reminder and nothing else.
+- The Discovery window lists one row per device (one IP), with all the universes it reported in its **Universes** column, even when it answers once per port. An sACN device's universes show as sACN counts them, from 1. **Add as controller** makes one controller for it with its IP and name. Discovery can't tell how a device spreads those universes over its physical outputs (2 outputs of 3 universes, 3 of 2…): it suggests a **Patch mode**, and you set the outputs as the device's setup page has them in the Patch tab. Pointing at the controller's IP shows the universes the device reported, as a reminder. For a device that is already a controller (same IP) the button is **Refresh**: it updates that reminder and nothing else.
 - To reach the interface from a tablet on the same network: `python3 noupix.py --host 0.0.0.0`.
 - Other options: `--port 9000` (web port), `--no-browser`, `--bind-port 0`.
 
 ## New versions
 
 Every time it starts, and once a day while it keeps running, nouPix asks GitHub for its latest release. If there is a newer version, a window says so, with what's new. **Download**, in the app, fetches the installer for your computer into your Downloads folder, with a progress bar, without opening a web browser; when it is there, **Install now** closes nouPix and installs the new version over it (on a Mac, **Open installer** opens the disk image: drag nouPix onto Applications). Your projects and settings stay. Running from the source, the window shows the terminal commands to update instead. **Download** works this way from 1.6.5 on, for the updates after it. **Later** tells you again the next time nouPix starts (or tomorrow), and **Skip this version** doesn't tell you of that one again. Nothing is installed by itself, and without internet nothing is said. **Settings → This computer → Look for new versions** turns it off, and **Check now** looks straight away. Only the main computer looks; phones and other devices don't. If nouPix is updated and restarted while its window stays open, the window says so and offers **Reload**; the project is kept.
+
+## Supporting nouPix
+
+nouPix is free and stays free. **Settings → Support nouPix** has **Sponsor on GitHub**, which opens its GitHub Sponsors page, and **Ask me now and then**: once in a while, never in the first days of use and never during a show, a small window asks if you'd like to support it. **Later** waits 30 days and **Don't ask again** stops it (unticking the box does too). The window that tells of a new version has a line with a link to the sponsor page. Nothing is sent anywhere.
 
 ## Files
 

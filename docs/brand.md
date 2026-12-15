@@ -1,7 +1,7 @@
 # nouPix: the look
 
 The look of the interface, the login page and the phone remote, and the logo. It began as the restyle brief of the
-nouPix brand kit; this is what the app does (checked against 1.6.6), with the choices made while mocking it up. `css/app.css` and
+nouPix brand kit; this is what the app does (checked against 1.6.7), with the choices made while mocking it up. `css/app.css` and
 `css/remote.css` are the source of truth for the values; this page says what they mean.
 
 The same rules with pictures, for designers, video and web (logo use, colour, type, icons, controls, writing), are in the
@@ -78,14 +78,18 @@ same without the internet; the bridge serves them. They are under the SIL Open F
   colour, when it has one, is a line on the left. While learning MIDI, a tile's edge turns yellow along the cut.
 - **Timeline clips** (and the audio's block): the same two cuts and layers as a scene's tile, the zone's colour a line on
   the left. A slim header carries the scene's name; under it a filmstrip of the scene's snapshot, over and over (a quiet
-  hatch without one), masked to nothing over the clip's fade-in and fade-out. The clip's level is a thin aluminium line
-  on its picture (dashed while it has no keys), and the picture fades with it. The fade handles are small aluminium
-  squares. Selected: a white edge; playing: a white edge and the small red square, as a scene. The playhead is a red
+  hatch without one), masked to nothing over the clip's fade-in and fade-out. The clip's level (its opacity) is a thin aluminium line
+  on its picture, solid with or without keys, and the picture fades with it; its fades are ramps from the clip's edges up
+  to that line, and their handles are small aluminium squares on it. **+ Control** at the clip's top right is a text
+  button in the label voice, muted, white when pointed at. Selected: a white edge; playing: a white edge and the small red square, as a scene. The playhead is a red
   line with a small square; the loop's region a neutral tint between two red markers, never a red area. Sections
   (Audio, Zones) in the label voice; the waveform aluminium.
-- **Keyframes:** a clip unfolded shows a row per control under its picture: the curve an aluminium line, each key a
-  small diamond (a square on Hold, hollow when eased), the picked ones white. A colour's curve is a band of its
-  colours, each key a diamond in its own colour. An audio track's volume is the same line on its waveform, which dims
+- **A zone's head** over its lanes: its name in bold with + − for lanes, ▾ to fold it; the lanes numbered under it in
+  mono.
+- **Control tracks:** a clip with controls has a row under its lane, ▸ and the scene's name with how many; unfolded, a
+  track per control, its name in the label column with ◆ and ×, its curve an aluminium line over the clip's time, each
+  key a small diamond (a square on Hold, hollow when eased), the picked ones white. A colour is a band of its colours,
+  each key a larger diamond in its own colour. An audio track's volume is the same line on its waveform, which dims
   with it.
 - **Markers:** a small flag on the audio track in the marker's colour (aluminium without one), its name in the label
   voice in the bg colour, cut at 45° on its right, and a faint dashed line down through the zones.
@@ -94,6 +98,14 @@ same without the internet; the bridge serves them. They are under the SIL Open F
 - **Cue lists:** GO is a large boxed button; Standby and Playing in the label voice with the cue's number and name. A
   row per cue: the cue on standby (what GO fires next) has a red edge, the cue playing a white edge with its ▶ and a
   white progress line; its actions sit in small boxed tags; a countdown to a cue going by itself is red text.
+- **Cue lists and timelines in the Scenes panel:** their tiles have a scene tile's look and size (a cue list's: the cue
+  playing as its name, the one on standby between ‹ ›; a timeline's: a small picture of its clips behind its name and
+  time). Their rows' heads look like a zone's, with the master and ■; where a zone has its colour square, a small grey
+  mark: a list with GO's triangle for cue lists, clips under a playhead for timelines.
+- **Colour palettes** (in the colour picker, under Presets): the section's head in the label voice with its (i); each
+  palette's name in running text over a row of square swatches and a boxed +, the one linked with a white edge; + New
+  palette and + Preset palette as label-voice text buttons. A linked colour's swatch in the panel shows the colour's name
+  with a link icon. **Overwrite** asks in a window with the two colours as large swatches, **Now** and **Becomes**.
 - **Sliders:** a 2 px track, aluminium up to the value and dark after it, and a 3 × 14 px bar as the handle (the
   phone: 3 px and 6 × 30 px, for fingers). The colour picker's gradient sliders keep their round thumbs.
 - **Tick boxes:** a thin square (14 px, a 1 px `--line3` border, no fill), ticked a thin red tick; a lighter border when
@@ -170,7 +182,7 @@ in the tool rail and the stage bar), 1.3–1.6 lines. The set has 67: the 58 of 
 **Line icons** (`LINE_ICONS`, `lineIcon` in `util.js`) are for buttons without a box: the same 16 × 16 grid with a
 thinner 1.2 line and square ends, so they sit quietly beside the label voice. They are play, pause, stop, back, the
 loop's three states (once, loop, region) and loop around everything (`loopfit`), fit (also the stage's Fit), marker,
-audio, snap (a magnet), plus, more (⋯), the two zoom arrows (`hzoom`, `vzoom`), edit (the pencil), the length fitted
+audio, snap (a magnet), plus, more (⋯), the two zoom arrows (`hzoom`, `vzoom`), edit (the pencil), save, ok and cancel (the palettes' Overwrite and naming), the length fitted
 to the contents (`lenfit`), and the two flips of a camera's or video input's picture (`flipH`, `flipV`: a dashed axis,
 the picture on one side in outline and its mirror filled on the other; in their own pair of boxed buttons in the Content
 tab, lit as a segmented button), the link that makes a colour follow its macro again (`link`), fold and unfold all

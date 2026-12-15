@@ -1,6 +1,6 @@
 # nouPix: MIDI mapping
 
-Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers nouPix 1.6.6.
+Play a project from a MIDI controller: faders on zone levels and macros, pads on scenes. This page covers nouPix 1.6.7.
 
 ![The MIDI window: the controllers and the macros with a tab per zone on the left, the mappings in the middle, each with how it moves](images/midi-list.webp)
 
@@ -38,6 +38,9 @@ It works the other way round too: click the target first, then move the control.
 | A scene | A press plays it, with its fade |
 | Next scene | A press plays the zone's next scene |
 | A playlist | Play and pause |
+| A cue list | A press is its GO |
+| A timeline | A press plays it from the start |
+| Cue lists master, Timelines master | A fader dims the zones that row plays now |
 | Tap tempo | Each press is a tap |
 | A macro | Speed, Intensity, Saturation, the shared controls: for all zones or one zone (see 4) |
 | A colour macro's part | Hue, Saturation or Value (or Red, Green, Blue in RGB mode) |
