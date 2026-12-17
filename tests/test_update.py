@@ -46,7 +46,7 @@ try:
     check("and it is remembered that it looked", abs(ev("Date.now() - ui.updateAt")) < 5000 and ev("JSON.parse(localStorage.getItem('noupix.ui')).updateAt") == ev("ui.updateAt"))
     ev("(() => { window._opened = []; window.open = (u, t) => { window._opened.push(u); return null; }; })()")
     buttons = lambda: [b.strip().lower() for b in dlg.locator("footer button").all_inner_texts()]
-    check("nothing to download or install: Skip, Later and the release's page", buttons() == ["skip this version", "later", "release page"] and dlg.locator("button").count() == 3 and dlg.locator("a").count() == 0, buttons())
+    check("nothing to download or install: Skip, Later and the release's page", buttons() == ["skip this version", "later", "release page"] and dlg.locator("button").count() == 3 and dlg.locator("a:not([href*='sponsors'])").count() == 0, buttons())
     dlg.locator("button", has_text="Release page").click(); time.sleep(0.2)
     check("Release page opens that release on GitHub", ev("window._opened") == [RELEASES + "tag/v9.0.0"] and dlg.count() == 0, ev("window._opened"))
     gh["page"] = "https://example.com/nouPix"
