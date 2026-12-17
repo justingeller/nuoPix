@@ -305,10 +305,10 @@ try:
     modes = W.locator(".vchead .vcmode button").all_inner_texts()
     check("the virtual controller sends MIDI, OSC or DMX in", [m.strip() for m in modes] == ["MIDI", "OSC", "DMX in"], modes)
     def vfader(i, frac):
-        t = W.locator(".vtrack").nth(i); b = t.bounding_box(); x = b["x"] + b["width"] / 2
+        t = W.locator(".vtrack").nth(i); t.wait_for(state="visible", timeout=3000); b = t.bounding_box(); x = b["x"] + b["width"] / 2
         W.mouse.move(x, b["y"] + b["height"] / 2); W.mouse.down(); W.mouse.move(x, b["y"] + 8 + (1 - frac) * (b["height"] - 16), steps=4); W.mouse.up(); settle(0.2)
     def vpad(i):
-        p = W.locator(".vpad").nth(i); b = p.bounding_box(); W.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2); W.mouse.down(); settle(0.05); W.mouse.up(); settle(0.25)
+        p = W.locator(".vpad").nth(i); p.wait_for(state="visible", timeout=3000); b = p.bounding_box(); W.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2); W.mouse.down(); settle(0.05); W.mouse.up(); settle(0.25)
     W.locator(".vchead .vcch input").fill("5"); W.locator(".vchead .vcch input").press("Enter"); settle(0.3)
     ev("midi.log = []"); vfader(0, 0.5)
     check("MIDI: on the channel set, its CC as named", ev("midi.log[0].text") == "CC 21 · ch5", ev("midi.log[0] && midi.log[0].text"))
@@ -352,6 +352,32 @@ try:
     check("a port another program has: the window says so", "taken" in W.inner_text(".cin.p-osc"), W.inner_text(".cin.p-osc"))
     busy.close()
     check("no errors", not errs, errs[:3])
+
+    # ---------- 6454 taken when nouPix started: DMX in listens as soon as it is free
+    hold = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        hold.bind(("0.0.0.0", 6454)); held = True
+    except OSError:
+        held = False
+    if held:
+        b2 = start_bridge(PORT + 2, ["--bind-port", "6454"])
+        try:
+            p2 = br.new_page(); p2.goto(f"http://127.0.0.1:{PORT + 2}/"); p2.wait_for_function("window.olm && olm.bridge.connected")
+            p2.evaluate("setCtlIn({ dmxInOn: true, dmxInProto: 'artnet', dmxInUni: 0 })")
+            p2.wait_for_function("ctlin.dmx.on && !!ctlin.dmx.error", timeout=5000)
+            check("6454 taken: DMX in says another program has it, another nouPix first", "another nouPix" in p2.evaluate("ctlin.dmx.error"), p2.evaluate("ctlin.dmx.error"))
+            hold.close(); held = False
+            p2.wait_for_function("ctlin.dmx.on && !ctlin.dmx.error", timeout=8000)
+            check("freed: it listens there by itself, the message gone", p2.evaluate("ctlin.dmx.error") == "")
+            p2.evaluate("midiAddMap('dmx:0:1', 'master'); project.midi.maps.find(w => w.key === 'dmx:0:1').takeover = 'jump'")
+            artdmx(6454, 0, [0]); settle(0.3); artdmx(6454, 0, [102]); settle(0.4)
+            check("and a desk's Art-Net to 6454 arrives", abs(p2.evaluate("project.settings.master") - 0.4) < 1e-6, p2.evaluate("project.settings.master"))
+            p2.close()
+        finally:
+            b2.terminate()
+            if held: hold.close()
+    else:
+        print("SKIP 6454 is taken on this computer: the retry isn't checked")
     br.close()
 finally:
     bridge.terminate()

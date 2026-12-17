@@ -573,6 +573,7 @@ class ControlIn:
         self.osc_sock, self.osc_port, self.osc_error, self.osc_from = None, 0, "", ""
         self.dmx, self.dmx_error, self.dmx_last, self.dmx_from, self.dmx_seen = None, "", None, "", 0.0
         self.sacn_sock, self.sacn_group = None, None
+        self.artin_sock = None   # Art-Net in's own socket on 6454, when the sending one couldn't have it
         self.own, self.own_at = set(), 0.0
         self.others, self.others_told = {}, 0.0   # universe -> (address, when): DMX on universes not listened to
         art.dmx_in = self.artnet
@@ -602,14 +603,14 @@ class ControlIn:
                     self.others = {}
                     self._close_sacn()
                     if want["proto"] == "sacn":
+                        self._close_artin()
                         self._open_sacn(uni)
-                    elif self.art.bind_error:   # 6454 taken by another program: desks' Art-Net goes to it, not here
-                        self.dmx_error = ("Art-Net in needs UDP %d, which another program has (QLC+, a visualiser…): what is sent "
-                                          "to this computer goes to it. Quit it and start nouPix first, or turn off that "
-                                          "program's Art-Net input." % ARTNET_PORT)
+                    else:
+                        self._artin()
             else:
                 self.dmx = None
                 self._close_sacn()
+                self._close_artin()
         self.status(ws)
 
     def status(self, ws=None):
@@ -630,6 +631,7 @@ class ControlIn:
                 self._close_osc()
                 self.dmx = None
                 self._close_sacn()
+                self._close_artin()
 
     def _tell(self, msg):
         ws = self.ws
@@ -709,6 +711,43 @@ class ControlIn:
         else:
             self._other(got[0], addr[0])
 
+    def _artin(self):
+        """Art-Net in when 6454 was taken as nouPix started (another nouPix, QLC+, a visualiser), so its socket sends from
+        another port: a socket of its own on 6454 as soon as that is free, tried again every few seconds (_watch)"""
+        if not self.art.bind_error or self.artin_sock:
+            self.dmx_error = ""
+            return True
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.bind(("0.0.0.0", ARTNET_PORT))
+        except OSError:
+            s.close()
+            self.dmx_error = ("Art-Net in needs UDP %d, and another program has it: another nouPix (the app and "
+                              "python noupix.py both open?), QLC+ or a visualiser. Quit it: nouPix listens as soon as "
+                              "%d is free." % (ARTNET_PORT, ARTNET_PORT))
+            return False
+        self.artin_sock, self.dmx_error = s, ""
+        threading.Thread(target=self._artin_loop, args=(s,), daemon=True).start()
+        log("Art-Net in: listening on UDP %d" % ARTNET_PORT)
+        return True
+
+    def _artin_loop(self, s):
+        while self.artin_sock is s:
+            try:
+                data, addr = s.recvfrom(2048)
+            except OSError:
+                break
+            if len(data) >= 10 and data[:8] == ARTNET_ID and struct.unpack("<H", data[8:10])[0] == OP_DMX:
+                self.artnet(data, addr)
+
+    def _close_artin(self):
+        s, self.artin_sock = self.artin_sock, None
+        if s:
+            try:
+                s.close()
+            except OSError:
+                pass
+
     def _open_sacn(self, uni):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # desks and visualisers on this computer listen too
@@ -774,8 +813,16 @@ class ControlIn:
         """Tells the window when the desk goes quiet (its values are held, and the window says so), and when DMX on
         other universes stops"""
         live = seen = False
+        n = 0
         while True:
             time.sleep(1.0)
+            n += 1
+            d = self.dmx
+            # 6454 taken: tried again every 3 s, and the window told once it listens
+            if n % 3 == 0 and d and d["proto"] == "artnet" and self.art.bind_error and not self.artin_sock:
+                with self.lock:
+                    if self.dmx is d and self._artin():
+                        self.status()
             now = bool(self.dmx) and time.time() - self.dmx_seen < 2.5
             others = any(time.time() - t < 3 for ip, t in list(self.others.values()))
             if now != live or others != seen:
