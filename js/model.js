@@ -79,6 +79,7 @@ const ui = {
   // MIDI on this computer: whether it is on, the ports switched off (by name), whether the MIDI window shows its
   // monitor and its virtual controller
   midiOn: false, midiOff: [], midiMon: false, midiVc: false, midiView: 'list', bayOpen: [],
+  vcMode: 'midi', vcSet: null,   // what the virtual controller sends, and each fader's and pad's address (ui-midi.js)
   // OSC and DMX in on this computer (ctlin.js): on, the UDP port OSC listens on; on, Art-Net or sACN, the universe
   // a desk sends on (as nouPix counts it: sACN's shown one higher); which inputs the Control window shows ('all', 'midi'…: All at every start, kept
   // while nouPix runs, so a filter left on never makes controls look lost)
@@ -89,7 +90,7 @@ const ui = {
   autosave: false,   // every change written to the project's file too (project-io.js)
   updates: true, updateAt: 0, updateSkip: '',   // looking for a new version once a day; when it last looked; a version not to tell of (app.js)
 };
-const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'oscOn', 'oscPort', 'dmxInOn', 'dmxInProto', 'dmxInUni', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
+const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'vcMode', 'vcSet', 'oscOn', 'oscPort', 'dmxInOn', 'dmxInProto', 'dmxInUni', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
   'tempoSrc', 'tempoIn', 'tempoTrim', 'tempoBpb', 'tempoOn', 'tempoBpm', 'tempoLo', 'tempoHi'];
 let geomDirty = true, patchDirty = true;
 const markGeom = () => { geomDirty = true; };

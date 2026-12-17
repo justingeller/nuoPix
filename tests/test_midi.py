@@ -261,7 +261,7 @@ try:
     ev(f"zoneById('{zz}').opacity = 1; setZoneOpacity(zoneById('{zz}'), 1)"); vfader(7, 0.3); settle()
     check("with pickup, the zone waits for the fader", ev(f"zoneById('{zz}').opacity") == 1)
     vfader(7, 1.0); vfader(7, 0.4); settle()
-    check("then follows it", abs(ev(f"zoneById('{zz}').opacity") - ev("vcVals.get(28)") / 127) < 1e-6 and 0.3 < ev(f"zoneById('{zz}').opacity") < 0.5, ev(f"zoneById('{zz}').opacity"))
+    check("then follows it", abs(ev(f"zoneById('{zz}').opacity") - ev("vcVals.get(7)") / 127) < 1e-6 and 0.3 < ev(f"zoneById('{zz}').opacity") < 0.5, ev(f"zoneById('{zz}').opacity"))
     sc0 = ev(f"zoneById('{zz}').scenes[0].id"); ev(f"goScene(zoneById('{zz}'), zoneById('{zz}').scenes[1], true)"); settle()
     W.keyboard.down("5"); settle(0.1); W.keyboard.up("5"); settle(0.3)
     check("key 5 plays pad 5", ev(f"zoneById('{zz}').scene") == sc0)

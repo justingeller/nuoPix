@@ -75,10 +75,10 @@ function openMidiWindow() {
     if ((bay.sel || bay.pin) && e.key === 'Escape') { bay.sel = null; bay.pin = null; bayWires(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     // keys 1 to 8 play the virtual controller's pads
-    const pad = /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && ui.midiOn && ui.midiVc && !typingIn(e.target) && VC_PADS[+e.key - 1];
-    if (pad) { e.preventDefault(); if (!e.repeat) vcPad(pad, true); }
+    const pad = /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && ctlOn() && ui.midiVc && !typingIn(e.target);
+    if (pad) { e.preventDefault(); if (!e.repeat) vcPad(+e.key - 1, true); }
   });
-  w.addEventListener('keyup', e => { const pad = /^[1-8]$/.test(e.key) && VC_PADS[+e.key - 1]; if (pad) vcPad(pad, false); });
+  w.addEventListener('keyup', e => { if (/^[1-8]$/.test(e.key)) vcPad(+e.key - 1, false); });
   w.addEventListener('pagehide', () => { if (midiWin === w) { midiWin = null; updateMidiUI(); } });
   w.addEventListener('resize', () => bayWires());
   midiCapture(d);   // learning picks the macros drawn there, as in the main window
@@ -138,7 +138,7 @@ function midiRedraw() {
   markMidi();   // again, for what the MIDI window has just drawn
 }
 // What the MIDI window is built from; when it changes, it is built again
-const midiTabSig = () => JSON.stringify([ui.midiOn, ui.oscOn, ui.oscPort, ui.dmxInOn, ui.dmxInProto, ui.dmxInUni, ui.ctlShow, ctlin.osc, ctlin.dmx.on, ctlin.dmx.error, ctlin.dmx.live, ctlin.dmx.from, ctlin.dmx.others, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
+const midiTabSig = () => JSON.stringify([ui.vcMode, ui.vcSet, ui.midiOn, ui.oscOn, ui.oscPort, ui.dmxInOn, ui.dmxInProto, ui.dmxInUni, ui.ctlShow, ctlin.osc, ctlin.dmx.on, ctlin.dmx.error, ctlin.dmx.live, ctlin.dmx.from, ctlin.dmx.others, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
   project.midi.maps.map(w => [w.id, w.key, w.to, w.takeover, w.mode, midiTargetLabel(w.to)]), project.midi.order,
   project.zones.map(z => [z.id, z.name, z.scenes.map(s => [s.id, s.name]), z.playlists.map(p => [p.id, p.name])]),
   [project.macros].concat(project.zones.map(z => z.macros)).map(M => M && [M.color1.mode, M.color2.mode]), macroScope(), midiEffects(), ui.macroOpen, ui.midiView, ui.midiView === 'bay' ? baySig() : 0]);
@@ -278,7 +278,7 @@ function renderMidiWindow(D) {
   const where = c => (c.id ? '#' + c.id : '.' + [...c.classList].join('.'));
   const scrolled = $$('.bcol, .mcol, .mmon', D).map(c => [where(c), c.scrollTop]);
   // the messages showing stay: one said just now (Removed…, a mapping learnt) isn't lost to the change it tells of
-  D.body.replaceChildren(head, body, ui.midiOn ? midiVc() : '', $('#toasts', D) || h('div', { class: 'toasts', id: 'toasts' }));
+  D.body.replaceChildren(head, body, on ? midiVc() : '', $('#toasts', D) || h('div', { class: 'toasts', id: 'toasts' }));
   for (const [k, top] of scrolled) { const c = $(k, D); if (c) c.scrollTop = top; }
   midiTabUpdate(D);
   if (ui.midiView === 'bay') midiWin.requestAnimationFrame(() => bayWires());   // once it is laid out
@@ -396,11 +396,13 @@ function midiTabUpdate(D) {
     el.style.setProperty('--heat', w ? midiHeat(w).toFixed(2) : 0);
   }
   for (const t of $$('.vtrack', D)) {
-    const v = vcVals.get(+t.dataset.cc), x = v / 127;
+    const v = vcVals.get(+t.dataset.i) || 0, x = v / 127;
     t.querySelector('.vcap').style.bottom = `calc(8px + ${x} * (100% - 16px))`; t.querySelector('.vfill').style.height = `calc(${x} * (100% - 16px))`;
-    t.setAttribute('aria-valuenow', v); t.parentElement.querySelector('.v').textContent = v;
+    // the value as it goes out: MIDI's 0–127, OSC's 0–1, DMX's 0–255
+    const m = vcMode();
+    t.setAttribute('aria-valuenow', v); t.parentElement.querySelector('.v').textContent = m === 'osc' ? (v / 127).toFixed(2) : m === 'dmx' ? Math.round(v / 127 * 255) : v;
   }
-  for (const p of $$('.vpad', D)) p.classList.toggle('down', vcDown.has(+p.dataset.note));
+  for (const p of $$('.vpad', D)) p.classList.toggle('down', vcDown.has(+p.dataset.i));
   const e0 = midi.log[0];
   if (e0 && e0 !== midiLogShown) { const led = $(`.led[data-led="${CSS.escape(e0.port)}"]`, D); if (led) { led.classList.add('on'); clearTimeout(led._t); led._t = setTimeout(() => led.classList.remove('on'), 90); } }
   const mon = $('#midiMon', D);
@@ -413,57 +415,130 @@ function midiTabUpdate(D) {
 }
 
 /* ---------- the virtual controller ---------- */
-// A controller on screen, for trying MIDI without one: 8 faders (CC 21 to 28) and 8 pads (notes 36 to 43, also keys
-// 1 to 8 in the MIDI window), on channel 1 of a port called Virtual controller. It folds to its heading.
-const VC_FADERS = [21, 22, 23, 24, 25, 26, 27, 28], VC_PADS = [36, 37, 38, 39, 40, 41, 42, 43];
-const vcVals = new Map(VC_FADERS.map(n => [n, 0])), vcDown = new Set();
-let vcHeld = false;   // a fader held: the MIDI window isn't built again under the pointer
-const vcKey = (type, n) => `midi:${MIDI_VIRTUAL}:1:${type}:${n}`;
-const vcLabel = key => midiMapsFor(key).map(w => midiTargetLabel(w.to)).join(', ') || '—';
-function vcFader(n, v) {
-  v = clamp(Math.round(v), 0, 127);
-  if (v === vcVals.get(n)) return;
-  vcVals.set(n, v);
-  midiIn({ port: MIDI_VIRTUAL, ch: 1, type: 'cc', num: n, val: v });
+// A controller on screen, for trying a show without one: 8 faders and 8 pads (also keys 1 to 8 in the window) that
+// send MIDI (on a port called Virtual controller), OSC or DMX in, as chosen in its head (ui.vcMode). Each fader's and
+// pad's address is this computer's and can be changed by clicking its name (ui.vcSet): a CC or note and the channel,
+// any OSC address (/noupix/… ones too), a DMX channel on the universe DMX in listens to. It folds to its heading.
+const VC_N = 8, VC_MODES = ['midi', 'osc', 'dmx'];
+const VC_DEFAULT = {
+  midi: { ch: 1, f: [21, 22, 23, 24, 25, 26, 27, 28], p: [36, 37, 38, 39, 40, 41, 42, 43] },
+  osc: { f: [1, 2, 3, 4, 5, 6, 7, 8].map(i => '/vc/fader/' + i), p: [1, 2, 3, 4, 5, 6, 7, 8].map(i => '/vc/pad/' + i) },
+  dmx: { f: [1, 2, 3, 4, 5, 6, 7, 8], p: [9, 10, 11, 12, 13, 14, 15, 16] },
+};
+const VC_PADS = VC_DEFAULT.midi.p;   // the pads' notes at first (keys 1 to 8 play pads 1 to 8 whatever they send)
+const vcVals = new Map([...Array(VC_N).keys()].map(i => [i, 0])), vcDown = new Set();   // by fader, 0 to 127; pads held
+let vcHeld = false;   // a fader held or a name typed in: the window isn't built again under the pointer
+const vcMode = () => (VC_MODES.includes(ui.vcMode) ? ui.vcMode : 'midi');
+const vcOkAddr = v => typeof v === 'string' && OSC_KEY.test('osc:' + v);
+const vcInt = (lo, hi) => v => Number.isInteger(v) && v >= lo && v <= hi;
+// The addresses as set, repaired: anything missing or wrong is its default
+function vcSet() {
+  const s = isObj(ui.vcSet) ? ui.vcSet : {}, d = VC_DEFAULT, part = k => (isObj(s[k]) ? s[k] : {});
+  const list = (a, def, ok) => def.map((x, i) => (Array.isArray(a) && ok(a[i]) ? a[i] : x));
+  const fixed = {
+    midi: { ch: vcInt(1, 16)(part('midi').ch) ? part('midi').ch : 1, f: list(part('midi').f, d.midi.f, vcInt(0, 127)), p: list(part('midi').p, d.midi.p, vcInt(0, 127)) },
+    osc: { f: list(part('osc').f, d.osc.f, vcOkAddr), p: list(part('osc').p, d.osc.p, vcOkAddr) },
+    dmx: { f: list(part('dmx').f, d.dmx.f, vcInt(1, 512)), p: list(part('dmx').p, d.dmx.p, vcInt(1, 512)) },
+  };
+  // the same object while nothing needed repairing, so what holds it (a field being typed in) writes into the real one
+  if (JSON.stringify(fixed) !== JSON.stringify(ui.vcSet)) ui.vcSet = fixed;
+  return ui.vcSet;
 }
-function vcPad(n, on) {
-  if (vcDown.has(n) === on) return;
-  if (on) vcDown.add(n); else vcDown.delete(n);
-  midiIn({ port: MIDI_VIRTUAL, ch: 1, type: on ? 'on' : 'off', num: n, val: on ? 100 : 0 });
+// The control a fader ('f') or pad ('p') is, as the mappings know it
+function vcKey(kind, i) {
+  const S = vcSet(), m = vcMode(), a = S[m][kind][i];
+  return m === 'osc' ? 'osc:' + a : m === 'dmx' ? `dmx:${ui.dmxInUni}:${a}` : `midi:${MIDI_VIRTUAL}:${S.midi.ch}:${kind === 'f' ? 'cc' : 'note'}:${a}`;
+}
+const vcName = (kind, i) => { const S = vcSet(), m = vcMode(), a = S[m][kind][i]; return m === 'osc' ? a : m === 'dmx' ? 'Ch ' + a : (kind === 'f' ? 'CC ' : 'Note ') + a; };
+const vcLabel = key => midiMapsFor(key).map(w => midiTargetLabel(w.to)).join(', ') || '—';
+// What a fader or pad sends, in the protocol chosen: as a real controller, an OSC app or a desk would
+function vcSend(kind, i, v, on) {
+  const S = vcSet(), m = vcMode(), a = S[m][kind][i];
+  if (m === 'midi') midiIn(kind === 'f' ? { port: MIDI_VIRTUAL, ch: S.midi.ch, type: 'cc', num: a, val: v } : { port: MIDI_VIRTUAL, ch: S.midi.ch, type: on ? 'on' : 'off', num: a, val: on ? 100 : 0 });
+  else if (m === 'osc') oscIn(a, [kind === 'f' ? Math.round(v / 127 * 1000) / 1000 : on ? 1 : 0], MIDI_VIRTUAL);
+  else dmxIn({ uni: ui.dmxInUni, from: MIDI_VIRTUAL, ch: [[a, kind === 'f' ? Math.round(v / 127 * 255) : on ? 255 : 0]] });
+}
+function vcFader(i, v) {
+  v = clamp(Math.round(v), 0, 127);
+  if (v === vcVals.get(i)) return;
+  vcVals.set(i, v);
+  vcSend('f', i, v);
+}
+function vcPad(i, on) {
+  if (vcDown.has(i) === on) return;
+  if (on) vcDown.add(i); else vcDown.delete(i);
+  vcSend('p', i, 0, on);
+}
+function setVc(patch) { Object.assign(ui, patch); vcSet(); savePrefs(); updateMidiUI(); }
+// A fader's or pad's name, clicked: typed in place (Enter keeps it, Esc leaves it as it was)
+function vcEdit(el, kind, i) {
+  const m = vcMode(), S = vcSet(), was = S[m][kind][i];
+  const inp = h('input', { class: 'vcin', type: m === 'osc' ? 'text' : 'number', value: was, 'aria-label': `${kind === 'f' ? 'Fader' : 'Pad'} ${i + 1}'s ${m === 'osc' ? 'address' : m === 'dmx' ? 'channel' : kind === 'f' ? 'CC' : 'note'}`,
+    min: m === 'dmx' ? 1 : 0, max: m === 'dmx' ? 512 : 127, spellcheck: false });
+  let done = false;
+  const end = keep => {
+    if (done) return; done = true; vcHeld = false;
+    let v = m === 'osc' ? inp.value.trim() : Math.round(+inp.value);
+    if (m === 'osc' && v && !v.startsWith('/')) v = '/' + v;
+    const ok = m === 'osc' ? vcOkAddr(v) : m === 'dmx' ? vcInt(1, 512)(v) : vcInt(0, 127)(v);
+    if (keep && ok && v !== was) { vcSet()[m][kind][i] = v; setVc({}); return; }
+    if (keep && !ok) toast(m === 'osc' ? 'An OSC address starts with / and has no spaces.' : m === 'dmx' ? 'A channel from 1 to 512.' : 'A number from 0 to 127.', 'warn');
+    updateMidiUI(); el.hidden = false; inp.remove();
+  };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+  inp.addEventListener('blur', () => end(true));
+  inp.addEventListener('pointerdown', e => e.stopPropagation());
+  vcHeld = true; el.hidden = true; el.after(inp); inp.focus(); inp.select();
 }
 function midiVc() {
-  const open = !!ui.midiVc;
+  const open = !!ui.midiVc, m = vcMode(), S = vcSet();
+  const where = m === 'midi' ? null : m === 'osc' ? 'Click a name to change its address: any OSC address, /noupix/… too.' : `Channels of DMX in's universe ${dmxUniLabel(ui.dmxInUni).slice(1)}. Click a name to change it.`;
   const head = h('div', { class: 'vchead' },
     h('button', { class: 'mfold' + (open ? ' open' : ''), type: 'button', 'aria-expanded': String(open), title: open ? 'Fold the virtual controller' : 'Show the virtual controller',
       onclick: () => { ui.midiVc = !open; savePrefs(); updateMidiUI(); } }, icon('chev'), 'Virtual controller'),
-    h('span', { class: 'note' }, open ? 'CC 21–28 · notes 36–43 (keys 1–8)' : 'To try MIDI without a controller'));
+    open ? h('div', { class: 'seg vcmode', role: 'group', 'aria-label': 'The virtual controller sends' }, VC_MODES.map(k => h('button', { type: 'button', class: (k === m ? 'on' : '') + ' p-' + k, 'data-mode': k,
+      onclick: () => setVc({ vcMode: k }) }, h('i', { class: 'pdot' }), CTL_NAMES[k]))) : null,
+    open && m === 'midi' ? h('label', { class: 'vcch' }, 'Channel', h('input', { type: 'number', min: 1, max: 16, value: S.midi.ch, 'aria-label': 'Virtual controller channel',
+      oninput: e => { const c = Math.round(+e.target.value); if (vcInt(1, 16)(c) && c !== vcSet().midi.ch) { vcSet().midi.ch = c; savePrefs(); } },
+      onchange: () => updateMidiUI() })) : null,
+    h('span', { class: 'note' }, !open ? 'To try a show without a controller' : where || 'Click a name to change its CC or note. Keys 1–8 play the pads.'),
+    open ? h('span', { class: 'fill' }) : null,
+    open && JSON.stringify(S[m]) !== JSON.stringify(VC_DEFAULT[m]) ? h('button', { class: 'linkbtn', type: 'button', onclick: () => { ui.vcSet[m] = JSON.parse(JSON.stringify(VC_DEFAULT[m])); setVc({}); } }, 'Reset addresses') : null);
   if (!open) return h('section', { class: 'vc' }, head);
-  const faders = VC_FADERS.map((n, i) => {
-    const track = h('div', { class: 'vtrack', tabindex: 0, role: 'slider', 'aria-label': `Fader ${i + 1}, CC ${n}`, 'aria-valuemin': 0, 'aria-valuemax': 127, 'data-cc': n },
+  const nameEl = (kind, i) => {
+    const el = h('span', { class: 'nm vced', title: 'Click to change it', tabindex: 0 }, vcName(kind, i));
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    el.addEventListener('click', e => { e.stopPropagation(); vcEdit(el, kind, i); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vcEdit(el, kind, i); } });
+    return el;
+  };
+  const faders = [...Array(VC_N).keys()].map(i => {
+    const track = h('div', { class: 'vtrack', tabindex: 0, role: 'slider', 'aria-label': `Fader ${i + 1}, ${vcName('f', i)}`, 'aria-valuemin': 0, 'aria-valuemax': 127, 'data-i': i },
       h('i', { class: 'vfill' }), h('i', { class: 'vcap' }));
     const at = y => { const r = track.getBoundingClientRect(); return (1 - clamp((y - r.top - 8) / (r.height - 16), 0, 1)) * 127; };
     const up = () => { if (vcHeld) { vcHeld = false; updateMidiUI(); } };
-    track.addEventListener('pointerdown', e => { vcHeld = true; track.setPointerCapture(e.pointerId); vcFader(n, at(e.clientY)); });
-    track.addEventListener('pointermove', e => { if (vcHeld && track.hasPointerCapture(e.pointerId)) vcFader(n, at(e.clientY)); });
+    track.addEventListener('pointerdown', e => { vcHeld = true; track.setPointerCapture(e.pointerId); vcFader(i, at(e.clientY)); });
+    track.addEventListener('pointermove', e => { if (vcHeld && track.hasPointerCapture(e.pointerId)) vcFader(i, at(e.clientY)); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(t, up);
-    track.addEventListener('wheel', e => { e.preventDefault(); vcFader(n, vcVals.get(n) + (e.deltaY < 0 ? 4 : -4)); }, { passive: false });
-    track.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); vcFader(n, vcVals.get(n) + d * (e.shiftKey ? 10 : 1)); } });
-    const tg = vcLabel(vcKey('cc', n));
-    return h('div', { class: 'vf' }, h('span', { class: 'v' }), track, h('span', { class: 'nm' }, 'CC ' + n), h('span', { class: 'tg', title: tg }, tg));
+    track.addEventListener('wheel', e => { e.preventDefault(); vcFader(i, vcVals.get(i) + (e.deltaY < 0 ? 4 : -4)); }, { passive: false });
+    track.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); vcFader(i, vcVals.get(i) + d * (e.shiftKey ? 10 : 1)); } });
+    const tg = vcLabel(vcKey('f', i));
+    return h('div', { class: 'vf' }, h('span', { class: 'v' }), track, nameEl('f', i), h('span', { class: 'tg', title: tg }, tg));
   });
   // a pad sounds while held; its release is heard wherever the pointer goes (the window may be built again meanwhile)
-  const pads = VC_PADS.map((n, i) => {
-    const tg = vcLabel(vcKey('note', n));
-    const el = h('button', { class: 'vpad', type: 'button', 'data-note': n, 'aria-label': `Pad ${i + 1}, note ${n}` }, h('span', { class: 'nm' }, `${i + 1} · Note ${n}`), h('span', { class: 'tg', title: tg }, tg));
+  const pads = [...Array(VC_N).keys()].map(i => {
+    const tg = vcLabel(vcKey('p', i));
+    const el = h('div', { class: 'vpad', role: 'button', tabindex: -1, 'data-i': i, 'aria-label': `Pad ${i + 1}, ${vcName('p', i)}` },
+      h('span', { class: 'nk' }, String(i + 1)), h('span', { class: 'tg', title: tg }, tg));
     el.addEventListener('pointerdown', e => {
       e.preventDefault();
-      vcPad(n, true);
-      const win = el.ownerDocument.defaultView, off = () => { vcPad(n, false); win.removeEventListener('pointerup', off); win.removeEventListener('pointercancel', off); };
+      vcPad(i, true);
+      const win = el.ownerDocument.defaultView, off = () => { vcPad(i, false); win.removeEventListener('pointerup', off); win.removeEventListener('pointercancel', off); };
       win.addEventListener('pointerup', off); win.addEventListener('pointercancel', off);
     });
-    return el;
+    return h('div', { class: 'vpw' }, el, nameEl('p', i));   // its name under it, as a fader's: the pad itself is for hitting
   });
-  return h('section', { class: 'vc open' }, head, h('div', { class: 'vcbody' }, h('div', { class: 'vfaders' }, faders), h('div', { class: 'vpads' }, pads)));
+  return h('section', { class: 'vc open p-' + m }, head, h('div', { class: 'vcbody' }, h('div', { class: 'vfaders' }, faders), h('div', { class: 'vpads' }, pads)));
 }
 
 /* ---------- learning, the button ---------- */

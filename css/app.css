@@ -34,6 +34,8 @@
   --midi: #ffd23f;
   --midi-ink: #000000;
   --midi-soft: rgba(255, 210, 63, 0.16);
+  --midi0: var(--midi);   /* MIDI's own yellow, kept where --midi is another protocol's (.p-osc, .p-dmx) */
+  --midi0-soft: var(--midi-soft);
   --osc: #3fd0ff;      /* OSC's controls and wires, as yellow is MIDI's */
   --osc-soft: rgba(63, 208, 255, 0.16);
   --dmx: #c08bff;      /* DMX in's */
@@ -1233,6 +1235,7 @@ body.midiwin { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 
 .moff p { margin: 0; }
 .mofbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 /* OSC and DMX in: whatever is theirs takes their colour where MIDI's is yellow */
+.p-midi { --midi: var(--midi0); --midi-soft: var(--midi0-soft); }
 .p-osc { --midi: var(--osc); --midi-soft: var(--osc-soft); }
 .p-dmx { --midi: var(--dmx); --midi-soft: var(--dmx-soft); }
 .cin .row { margin: 4px 0; }
@@ -1402,6 +1405,20 @@ body.sceneswin > .dockbody { height: 100%; }
 .vpad .nm { font-family: var(--mono); font-size: 10.5px; color: var(--text); }
 .vpad.down { background: var(--midi); border-color: var(--midi); }
 .vpad.down .nm, .vpad.down .tg { color: var(--midi-ink); }
+.vchead .vcmode { flex: none; }
+.vchead .vcmode .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--midi); display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.vcch { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+.vcch input { width: 52px; }
+.vced { cursor: text; border-bottom: 1px dotted transparent; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vced:hover, .vced:focus-visible { border-bottom-color: var(--muted); outline: none; }
+.vpw { display: grid; gap: 4px; justify-items: center; min-width: 0; }
+.vpw .vpad { width: 100%; }
+.vc .vf .nm.vced, .vpw .nm.vced { font-family: var(--mono); font-size: 10.5px; color: var(--midi); }
+.vpad .nk { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.vpad.down .nk { color: var(--midi-ink); }
+.vcin { width: 100%; min-width: 0; font: 400 11px var(--mono); padding: 2px 4px; }
+.vc.p-osc .vf { width: 96px; }
+
 
 /* ---------- macros (Content tab) ---------- */
 .slider > .mslot { width: 100%; }

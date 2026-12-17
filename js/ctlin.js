@@ -180,7 +180,7 @@ function oscAddresses() {
 // packet ('all') gives where everything is: nothing moves for it.
 function dmxIn(m) {
   const uni = numOr(m.uni, ui.dmxInUni);
-  ctlin.dmx.from = m.from || ctlin.dmx.from; ctlin.dmx.live = true;
+  if (m.from !== MIDI_VIRTUAL) { ctlin.dmx.from = m.from || ctlin.dmx.from; ctlin.dmx.live = true; }   // the virtual controller is no desk
   if (Array.isArray(m.all)) { m.all.slice(0, 512).forEach((v, i) => { ctlin.dmxVals[i] = clamp(v | 0, 0, 255); }); updateMidiUI(); return; }
   const ch = (Array.isArray(m.ch) ? m.ch : []).filter(x => Array.isArray(x) && x[0] >= 1 && x[0] <= 512);
   if (!ch.length) return;
