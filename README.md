@@ -1,8 +1,8 @@
-# JGPix 1.6.6
+# JGPix 1.6.7
 
 <img src="icons/noupix-256.png" alt="" width="96" align="right">
 
-Free, open-source LED pixel mapping software for LED installations. JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) 1.6.6 by nouled studio, and adds [Player mode](docs/player.md) for permanent installations, [recording](docs/recording.md) and Syphon and Spout in. It opens and saves the same `.noupix` files. Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
+Free, open-source LED pixel mapping software for LED installations. JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) 1.6.7 by nouled studio, and adds [Player mode](docs/player.md) for permanent installations, [recording](docs/recording.md) and Syphon and Spout in. It opens and saves the same `.noupix` files. Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
 
 ![JGPix playing a geometric show: rings, triangles and a diamond matrix in four zones; the fixture list, the stage, the scenes of the X-Fader's two zones side by side with their playlists, the X-Fader under them, and the Content panel](docs/images/app-hero.webp)
 

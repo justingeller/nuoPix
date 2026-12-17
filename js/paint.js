@@ -420,11 +420,12 @@ function drawPaint(src, L, w, h, z, t) {
   mctx.clearRect(0, top, w, h);
   if (t != null || !z) {
     if (!paintThumb) {
+      // abstract, in nouPix's own colours: a red spiral painted from the middle out, a white dot of light where it ends
       paintThumb = newPainting(1);
-      const S = (k, c, s, pts) => paintPoints(paintThumb, k + c, true, pts, paintBrush({ c, k, s }));
-      S('glow', '#00e1ff', 4, [0.15, 0.7, 0.25, 0.5, 0.4, 0.38, 0.55, 0.42, 0.7, 0.3]);
-      S('neon', '#ff00a0', 2, [0.2, 0.85, 0.4, 0.7, 0.6, 0.78, 0.85, 0.6]);
-      S('glow', '#ffc400', 2, [0.65, 0.15, 0.8, 0.22, 0.88, 0.12]);
+      const spiral = [];
+      for (let i = 0; i <= 90; i++) { const t = i / 90, a = t * Math.PI * 3.4, r = 0.06 + 0.3 * t; spiral.push(0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)); }
+      paintPoints(paintThumb, 'spiral', true, spiral, paintBrush({ c: '#ff3b3b', k: 'neon', s: 2 }));
+      paintPoints(paintThumb, 'dot', true, spiral.slice(-2), paintBrush({ c: '#ffffff', k: 'glow', s: 3 }));
     }
     mctx.drawImage(paintThumb.cv, 0, top, w, h);
   } else {

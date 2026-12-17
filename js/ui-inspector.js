@@ -525,7 +525,7 @@ function renderContentTab(body) {
           if (via()) setOwnCtl(L, src.id, inp.NAME, true);
           set(c);
         };
-        const cr = colorRow(label, get, put, () => commit(), `${L.id}:${src.id}:${inp.NAME}`);
+        const cr = colorRow(label, get, put, () => commit(), `${L.id}:${src.id}:${inp.NAME}`, palLinker(L, src.id, inp.NAME));
         const sw = cr.querySelector('.cswatch');
         binders.push(() => sw._show(get()));
         ctl.push(cr);
@@ -744,6 +744,14 @@ function renderSettings(body) {
   parts.push(tipRow(checkRow('Look for new nouPix versions', ui, 'updates', savePrefs), 'When JGPix starts and once a day, it asks GitHub for the latest release of nouPix, which JGPix is based on, and tells you if there is a newer one. It downloads and installs nothing.'),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => checkUpdates(true) }, 'Check now')));
   body.append(sec('This computer', parts));
+  // Supporting nouPix: always here, never pushed; the occasional question (app.js, supportAsk) can be turned off
+  if (!REMOTE_CLIENT) {
+    const ask = h('input', { type: 'checkbox', id: 'supportAsk', checked: !ui.supportNever, onchange: e => { ui.supportNever = !e.target.checked; savePrefs(); } });
+    body.append(sec('Support nouPix',
+      h('p', { class: 'note' }, 'JGPix is built on nouPix, which is free and open source. If it helps your work, you can support its makers.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: openSponsor }, 'Sponsor on GitHub')),
+      h('label', { class: 'checkrow', for: 'supportAsk' }, ask, 'Ask me now and then')));
+  }
 }
 // What goes out to the lights: sending on or off, the protocol and its options, the frame rate, and, only when the
 // page can't find noupix.py by itself, its address; the app always uses its own. Output is on from the start. A device sees the protocol

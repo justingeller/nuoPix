@@ -141,6 +141,11 @@ function bayTargets() {
       .concat(z.playlists.map(pl => bayRow(`pl:${z.id}:${pl.id}`, pl.name + ' (playlist)', 'sub')));
     rows.push(bayGroup('z:' + z.id, head, subs, open.has('z:' + z.id) ? 0 : subs.length ? `${z.scenes.length} scene${z.scenes.length === 1 ? '' : 's'}, ${z.playlists.length} playlist${z.playlists.length === 1 ? '' : 's'}` : 0));
   }
+  if (project.cueLists.length || project.timelines.length) {
+    rows.push(h('h3', null, 'Cue lists and timelines'));
+    if (project.cueLists.length) rows.push(bayRow('vm:cues', 'Cue lists master'), ...project.cueLists.map(L => bayRow('cl:' + L.id, L.name + ' · GO', 'sub')));
+    if (project.timelines.length) rows.push(bayRow('vm:tl', 'Timelines master'), ...project.timelines.map(T => bayRow('tlp:' + T.id, T.name + ' · play', 'sub')));
+  }
   rows.push(h('h3', null, 'Macros'));
   const S = macroScope(), tabs = macroScopeTabs();
   if (tabs) rows.push(tabs);

@@ -51,6 +51,7 @@ function playPlaylist(z, id, i = 0) {
   const pl = playlistOf(z, id);
   if (!pl || !pl.steps.length) return false;
   z._play = { list: id, on: true, i: 0, start: clockT, done: 0, manual: null, ended: false };
+  z._by = null;
   playStep(z, i);
   return true;
 }

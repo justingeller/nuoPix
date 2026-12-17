@@ -1,5 +1,5 @@
 # Snapshots on scenes: a scene's ⋯ menu takes a snapshot of its zone as it shows now, on the scene's button;
-# with Settings → Scenes → Auto snapshot, storing or updating a scene takes one too (off by default). Undo,
+# with Settings → Scenes → Auto snapshot, storing or updating a scene takes one too (on in a new project). Undo,
 # removing it, files (kept, bad ones dropped) and the setting.
 import os, sys, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,7 +28,8 @@ try:
           const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
           const d = x.getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4); }})()""")
 
-    check("Auto snapshot is off by default", ev("project.settings.sceneShots") is False)
+    check("Auto snapshot is on in a new project", ev("project.settings.sceneShots") is True)
+    ev("project.settings.sceneShots = false")
     ev(f"storeScene({Z})"); time.sleep(0.3)
     check("off: a scene stored has no picture", ev(f"{Z}.scenes[0].thumb") is None)
     sid = ev(f"{Z}.scenes[0].id")
@@ -63,9 +64,28 @@ try:
     pg.locator(f".scene[data-id='{ev(Z + '.scenes[1].id')}'] .x").first.click(); time.sleep(0.2)
     pg.locator(".menu :text('Update with Zone 1')").click(); time.sleep(0.3)
     check("on: updating a scene takes a new picture", ev(f"{Z}.scenes[1].thumb") != first and ev(f"{Z}.scenes[1].layers[0].src") == "b-bars")
-    ev(f"{Z}.layers = []"); time.sleep(0.5)
+    # a scene's picture is its own content, whatever the zone plays now (the Rainbow in colour, the Bars grey)
+    def avg(url_expr):
+        return ev(f"""(async () => {{ const u = {url_expr}; if (!u) return null; const im = new Image(); im.src = u; await im.decode();
+          const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+          const d = x.getImageData(0, 0, c.width, c.height).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map(v => v / (d.length / 4)); }})()""")
+    dist = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+    ev(f"{Z}.layers = []; {Z}.scene = null"); time.sleep(0.5)
     ev(f"takeSceneShot({Z}, {Z}.scenes[0])"); time.sleep(0.2)
-    check("a zone that shows nothing gives a dark picture, no error", bright(f"{Z}.scenes[0].thumb") < 5, bright(f"{Z}.scenes[0].thumb"))
+    own0 = avg(f"{Z}.scenes[0].thumb")
+    check("a zone that shows nothing: the scene's picture is still its own content, lit", bright(f"{Z}.scenes[0].thumb") > 40, bright(f"{Z}.scenes[0].thumb"))
+    ev(f"recallScene({Z}, {Z}.scenes[1], 0)"); time.sleep(0.6)
+    ev(f"takeSceneShot({Z}, {Z}.scenes[1])"); time.sleep(0.2)
+    pic1 = avg(f"{Z}.scenes[1].thumb")
+    ev(f"takeSceneShot({Z}, {Z}.scenes[0])"); time.sleep(0.2)
+    again0 = avg(f"{Z}.scenes[0].thumb")
+    check("with another scene playing, a scene's snapshot is of its own content, not what plays",
+          max(again0) - min(again0) > 20 and max(pic1) - min(pic1) < 10 and ev(f"{Z}.scene") == ev(f"{Z}.scenes[1].id"), (own0, again0, pic1))
+    ev(f"{Z}.layers = []; {Z}.scene = null; commit()"); time.sleep(0.4)
+    ev(f"{Z}.scenes.push({{ id: 'empty', name: 'Empty', layers: [], fade: 0 }}); takeSceneShot({Z}, {Z}.scenes.at(-1))"); time.sleep(0.2)
+    b = bright(f"{Z}.scenes.at(-1).thumb")
+    check("a scene with nothing in it gives a dark picture (or none), no error", b < 5, b)
+    ev(f"{Z}.scenes.pop(); commit()")
 
     # a zone hidden under another (not drawn for the output) is drawn for its picture
     ev(f"""(() => {{ const low = newZone({{ name: 'Low', x: 0, y: 0, w: project.settings.compW, h: project.settings.compH }}); low.layers = [newLayer('b-rainbow')];

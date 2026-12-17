@@ -101,6 +101,9 @@ try:
     check("its two outputs as one run from channel 0, none skipped: 10 red pixels, then 10 blue", fr and fr["run"] == bytes([255, 0, 0] * 10 + [0, 0, 255] * 10), fr and fr["run"].hex())
     check("only the channels used (60), in one packet with push, RGB, to the display", fr and len(fr["packets"]) == 1 and fr["packets"][0]["offset"] == 0
           and len(fr["packets"][0]["data"]) == 60 and fr["packets"][0]["kind"] == 0x0B and fr["packets"][0]["dest"] == 1)
+    # (enough frames to see it wrap round: a slow machine sends fewer a second)
+    t1 = time.time()
+    while len(rx.since(t0)) <= 16 and time.time() - t1 < 8: time.sleep(0.2)
     seqs = [p["seq"] for p in rx.since(t0)]
     check("the sequence counts 1 to 15 and starts again, one per frame", len(seqs) > 15 and all(s == a % 15 + 1 for a, s in zip(seqs, seqs[1:])) and 0 not in seqs, seqs[:20])
     check("nothing goes out as Art-Net for it", node.count(t0, time.time()) == 0, node.count(t0, time.time()))

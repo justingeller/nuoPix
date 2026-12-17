@@ -207,6 +207,9 @@ function midiTargetSelect(w, pick = to => midiSetMap(w.id, { to })) {
       z.scenes.map(sc => opt(`sc:${z.id}:${sc.id}`, `${z.name} · ${sc.name}`)),
       z.scenes.length ? opt('nx:' + z.id, z.name + ' · next scene') : null,
       z.playlists.map(pl => opt(`pl:${z.id}:${pl.id}`, `${z.name} · ${pl.name} (playlist)`)))),
+    project.cueLists.length || project.timelines.length ? h('optgroup', { label: 'Cue lists and timelines' },
+      project.cueLists.length ? opt('vm:cues', 'Cue lists master') : null, project.cueLists.map(L => opt('cl:' + L.id, L.name + ' · GO')),
+      project.timelines.length ? opt('vm:tl', 'Timelines master') : null, project.timelines.map(T => opt('tlp:' + T.id, T.name + ' · play'))) : null,
     fx.map(src => h('optgroup', { label: src.name + ' (effect)' }, controlsOf(src).map(i => `p:${src.id}:${i.NAME}`).filter(t => midiTarget(t)).map(t => opt(t, midiTargetLabel(t))))));
 }
 // How a mapping moves what it drives, as buttons: Pickup or Jump for a fader or knob on a fader; Toggle (full, then

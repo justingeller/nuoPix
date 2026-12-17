@@ -305,5 +305,5 @@ function remoteClientChanged() {
   if (remote.applying || !remote.loaded || remoteOut) return;
   remoteOut = setTimeout(() => { remoteOut = null; remoteOp({ op: 'project', data: serialize(false), seq: ++remote.seq }); }, 80);
 }
-function remoteOp(m) { if (bridge.connected && bridge.ws) bridge.ws.send(JSON.stringify(m)); }
+function remoteOp(m) { if (bridge.connected && bridge.ws && bridge.ws.readyState === 1) bridge.ws.send(JSON.stringify(m)); }
 function remoteLogout() { sessionStorage.removeItem('olm.remote.token'); location.replace('/'); }

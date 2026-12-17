@@ -301,7 +301,7 @@ function startFade(z, dur, scene = null) {
 function recallScene(z, sc, fade) {
   startFade(z, fade, sc.id);
   z.layers = cloneLayers(sc.layers).map(L => Object.assign(L, { src: srcById(L.src) ? L.src : null }));
-  z.scene = sc.id; z._tlAnim = false;
+  z.scene = sc.id; z._tlAnim = false; z._stopping = null;
 }
 // Play a source in a layer of the selected zone (the selected layer by default), crossfading over the transition time
 function loadSource(id, L = selLayer()) {
@@ -345,14 +345,19 @@ function drawPreview(c, z) {
   const p = preview.canvas;
   if (!p.isConnected) { preview = null; return; }
   if (!viewFrame()) return;
-  p.getContext('2d').drawImage(c, 0, c.height - z.h, z.w, z.h, 0, 0, p.width, p.height);
+  // cleared first: where the layer is see-through (a painting wiped, a fixture without a colour) the last picture
+  // would stay under it
+  const g = p.getContext('2d');
+  g.clearRect(0, 0, p.width, p.height);
+  g.drawImage(c, 0, c.height - z.h, z.w, z.h, 0, 0, p.width, p.height);
 }
 // A zone's picture now, w × hh, in a 2D canvas (a scene's picture). A zone the output doesn't draw (hidden under
 // another, or at level 0) is drawn first, its layers as they are.
-function zonePicture(z, w, hh) {
+function zonePicture(z, w, hh, fresh) {
   if (!mixer.ok || mixer.lost()) return null;
   const i = project.zones.indexOf(z);
-  if (i >= 0 && hiddenZone(i)) { renderLook(z.layers, 0, z); mixer.zone(z, null, 1); }
+  // (drawn now: a zone the output leaves out, or other layers than it shows, as a scene's own; the next frame draws it again)
+  if (fresh || (i >= 0 && hiddenZone(i))) { renderLook(z.layers, 0, z); mixer.zone(z, null, 1); }
   return mixer.grab(z, w, hh);
 }
 function renderContent() {

@@ -192,6 +192,7 @@ with sync_playwright() as pw:
     n0 = names()
     pg.locator(".layers li").nth(1).hover(); pg.locator(".layers li").nth(1).locator(".mv button").first.click()
     check("a layer's ↑ moves it up", names() == n0[::-1], (n0, names()))
+    time.sleep(0.4)   # (the rows' move animation over before dragging one)
     pg.locator(".layers li").nth(1).drag_to(pg.locator(".layers li").nth(0), target_position={"x": 100, "y": 3})
     check("dragging a layer reorders", names() == n0, names())
 

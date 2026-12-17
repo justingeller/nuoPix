@@ -44,7 +44,7 @@ function reloadPage() {
 // or installed, as that would put the original app in JGPix's place. By itself only on the main computer, with
 // Settings → Updates on, when JGPix starts (atStart) and at most once a day while it runs, and never in a browser driven
 // by tests (they check it themselves); with no internet it says nothing. Asked for (Check now), it always answers.
-const UPSTREAM_VERSION = '1.6.6';   // raise it after every merge of a nouPix release (CLAUDE.md, Versions)
+const UPSTREAM_VERSION = '1.6.7';   // raise it after every merge of a nouPix release (CLAUDE.md, Versions)
 const UPDATE_URL = 'https://api.github.com/repos/nouled-studio/nouPix/releases/latest';
 const RELEASE_PAGE = 'https://github.com/nouled-studio/nouPix/releases/';
 const versionParts = v => (String(v || '').match(/\d+/g) || []).slice(0, 3).map(Number);
@@ -79,12 +79,73 @@ function updateDialog(latest, rel) {
       h('header', null, `nouPix ${latest} is out`),
       h('div', { class: 'mb' },
         h('p', null, `JGPix is based on nouPix ${UPSTREAM_VERSION}. To get what's new, merge nouPix ${latest} into JGPix and build it again. Installing nouPix itself doesn't update JGPix.`),
-        notes ? h('div', { class: 'updnotes' }, notes) : null),
+        notes ? h('div', { class: 'updnotes' }, notes) : null,
+        h('p', { class: 'note updsup' }, 'JGPix is built on nouPix, which is free. ', h('a', { href: SPONSOR_URL, target: '_blank', rel: 'noopener' }, 'Sponsors help keep new versions coming.'))),
+
       h('footer', null,
         h('button', { class: 'btn', type: 'button', title: "Don't tell me about this version again", onclick: () => { ui.updateSkip = latest; savePrefs(); close(); } }, 'Skip this version'),
         h('button', { class: 'btn', type: 'button', onclick: close }, 'Later'),
         h('button', { class: 'btn primary', type: 'button', title: 'The release on GitHub', onclick: () => { window.open(page, '_blank'); close(); } }, 'Release page'))));
   uiDocNow().body.append(bg);
+}
+// ---------- Supporting nouPix: free, nothing locked. Once in a while, on this computer only (nothing sent anywhere), a
+// small window asks; Settings and the update window say it too, quietly. ui.supportFirst: the first start;
+// supportDays: on how many days it was started (supportLast the last); supportNext: not before then; supportNever.
+const SPONSOR_URL = 'https://github.com/sponsors/nouled-studio';
+const DAY_MS = 864e5;
+const SUPPORT_WAIT = { later: 30, sponsor: 180 };   // days before asking again
+let supportOut = 0, supportHeld = false;            // this session: seconds of output on; a button held down
+function supportStart() {
+  if (REMOTE_CLIENT) return;
+  const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  if (!ui.supportFirst) ui.supportFirst = Date.now();
+  if (ui.supportLast !== today) { ui.supportLast = today; ui.supportDays = (ui.supportDays || 0) + 1; }
+  savePrefs();
+  addEventListener('pointerdown', () => { supportHeld = true; }, true);
+  addEventListener('pointerup', () => { supportHeld = false; }, true);
+  addEventListener('pointercancel', () => { supportHeld = false; }, true);
+  // by itself only in a person's browser: a test asks (supportTick) when it wants to
+  setInterval(() => { if (ui.outputOn) supportOut += 15; if (!navigator.webdriver) supportTick(); }, 15000);
+}
+// Whether to ask now: '' yes, else why not
+function supportWhyNot(now = Date.now()) {
+  if (REMOTE_CLIENT) return 'device';
+  if (ui.supportNever) return 'never';
+  if ((ui.supportDays || 0) < 5 || !ui.supportFirst || now - ui.supportFirst < 14 * DAY_MS) return 'new';
+  if (ui.supportNext && now < ui.supportNext) return 'waiting';
+  if (!ui.outputOn || supportOut < 120) return 'output';
+  // never in the middle of something: a show running, a drag, typing, another window or menu open, full screen
+  if (project.zones.some(z => z._play && z._play.on && !z._play.ended)) return 'playlist';
+  if (tl.playing) return 'timeline';
+  if (project.cueLists.some(L => { const p = cueProgress(L); return p.auto || (p.cur && p.k < 1); })) return 'cues';
+  const docs = [document, midiDoc(), scenesDoc(), monWinOpen() && monWin.document, ...panelWinDocs()].filter(Boolean);
+  if (supportHeld || docs.some(d => typingIn(d.activeElement))) return 'busy';
+  if (docs.some(d => d.querySelector('.modal-bg, .menu'))) return 'dialog';
+  if (document.fullscreenElement || (outerWidth >= screen.width && outerHeight >= screen.height)) return 'fullscreen';
+  return '';
+}
+function supportTick() { if (!supportWhyNot()) supportAsk(); }
+const openSponsor = () => window.open(SPONSOR_URL, '_blank', 'noopener');
+// The window: Support nouPix (the page, then 180 days), Later (30 days; Esc and a click outside too), Don't ask again
+function supportAsk() {
+  const wait = days => { ui.supportNext = Date.now() + days * DAY_MS; savePrefs(); };
+  const close = how => {
+    bg.remove(); document.removeEventListener('keydown', key, true);
+    if (how === 'never') { ui.supportNever = true; savePrefs(); } else wait(SUPPORT_WAIT[how]);
+    if (ui.rightTab === 'settings') renderRight();
+  };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); close('later'); } };
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close('later'); } },
+    h('div', { class: 'modal note support', role: 'dialog', 'aria-label': 'Enjoying JGPix?' },
+      h('header', null, 'Enjoying JGPix?'),
+      h('div', { class: 'mb' }, h('p', null, 'JGPix is built on nouPix, which is free and open source. If it helps your work, you can support its makers on GitHub Sponsors. Every bit keeps it going.')),
+      h('footer', null,
+        h('button', { class: 'btn', type: 'button', onclick: () => close('never') }, 'Don’t ask again'),
+        h('button', { class: 'btn', type: 'button', onclick: () => close('later') }, 'Later'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { openSponsor(); close('sponsor'); } }, 'Support nouPix'))));
+  document.body.append(bg);
+  document.addEventListener('keydown', key, true);
+  bg.querySelector('.btn.primary').focus();
 }
 // The look: black (the default) or white, one click away in the top bar and in Settings. It is this computer's
 // (ui.theme, with the preferences); the MIDI and Scenes windows follow, and the stage reads its colours again.
@@ -423,5 +484,6 @@ function boot() {
   requestAnimationFrame(frameLoop);
   // a handle for the browser console and for tests (olm: the app's first initials, kept so scripts keep working)
   window.olm = { get project() { return project; }, get tickCost() { return tickCost; }, get drawCost() { return drawCost; }, get frameIndex() { return frameIndex; }, get clockT() { return clockT; }, glCanvas, samplePick, loadProject, ui, universes: () => universes, computePatch, setOutput, bridge, tick, mixer, goScene, storeScene, loadSource, selectZone, addZone, setTool, mediaEl: id => mediaEls.get(id) };
+  supportStart();   // the days nouPix was started on, and now and then the question (Supporting nouPix)
 }
 boot();

@@ -322,6 +322,7 @@ function setUpMenu() {
     { role: 'help', submenu: [
       { label: 'JGPix on GitHub', click: () => shell.openExternal('https://github.com/justingeller/nuoPix') },
       { label: 'nouPix, which JGPix is based on', click: () => shell.openExternal('https://github.com/nouled-studio/nouPix') },
+      { label: 'Support nouPix…', click: () => shell.openExternal('https://github.com/sponsors/nouled-studio') },
       { label: 'Show log file', click: () => shell.showItemInFolder(LOG_FILE) },
     ] },
   ];

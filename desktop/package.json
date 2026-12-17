@@ -1,7 +1,7 @@
 {
   "name": "jgpix-desktop",
   "productName": "JGPix",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "description": "JGPix desktop app: the interface in its own window, with the Art-Net bridge inside",
   "license": "AGPL-3.0-only",
   "author": "nouled studio",

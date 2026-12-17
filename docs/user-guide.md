@@ -1,6 +1,6 @@
 # JGPix: detailed reference
 
-Everything JGPix 1.6.6 does, in detail (the version shows next to the app name, top left). JGPix is based on nouPix 1.6.6 by nouled studio, called openLedMapper up to 0.9. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
+Everything JGPix 1.6.7 does, in detail (the version shows next to the app name, top left). JGPix is based on nouPix 1.6.7 by nouled studio, called openLedMapper up to 0.9. This is the source text for the PDF guide; the [README](../README.md) has the essentials.
 
 A basic pixel-mapping tool: draw or import LED fixtures (lines, matrices, circles, free paths), split the canvas into zones, layer generators, ISF shaders, images, video or a screen capture in each zone, store looks as scenes to play live or in playlists, follow the music's beat or a finger on a pad, patch the fixtures to controller outputs, and send it out over Art-Net, sACN or DDP.
 

@@ -231,9 +231,9 @@ function chaseSection(L, src) {
     const box = h('input', { type: 'checkbox', checked: on, onchange: e => put('skip', e.target.checked ? p.skip.filter(x => x !== s.id) : p.skip.concat(s.id)) });
     return h('label', { class: 'checkrow chstep' + (on ? '' : ' off') }, box, h('span', { class: 'mono ix' }, String(i + 1)), h('span', { class: 'nm' }, name(s)));
   }) : h('p', { class: 'note' }, p.by === 'groups' ? 'No groups in this zone yet: group fixtures (G), or chase single fixtures.' : 'No fixtures in this zone yet.'));
-  const cr = colorRow('Color', () => chaseParams(L, src).color, c => wr('color', c), () => commit(), `${L.id}:${src.id}:color`);
+  const cr = colorRow('Color', () => chaseParams(L, src).color, c => wr('color', c), () => commit(), `${L.id}:${src.id}:color`, palLinker(L, src.id, 'color'));
   const bg = backgroundRows(() => chaseParams(L, src).background, c => wr('background', c), () => commit(), `${L.id}:${src.id}:background`,
-    'Black at first. Lower its alpha to see the layers below through it.');
+    'Black at first. Lower its alpha to see the layers below through it.', palLinker(L, src.id, 'background'));
   const kids = [tempoNote(false),
     tipRow(row('Steps', seg([['groups', 'Groups'], ['fixtures', 'Fixtures']], p.by, v => { const q = (L.params[src.id] = Object.assign({}, L.params[src.id] || {})); q.by = v; q.skip = []; commit(); renderRight(); })),
       'What lights in turn: each group, or each fixture, in the fixture list’s order. Untick one to leave it out.'),
@@ -260,18 +260,19 @@ function fxColorSection(L, src) {
   // the fixtures selected on the stage, as this content's steps (in groups: their groups)
   const picked = () => { const sel = new Set(ui.sel); return steps.filter(s => s.fx.some(f => sel.has(f.id))).map(s => s.id); };
   const pickRow = picked().length
-    ? tipRow(colorRow(`Selected (${picked().length})`, () => fxColorParams(L, src).colors[picked()[0]] || NONE, c => setColor(picked(), c), () => { commit(); renderRight(); }, key + ':sel'),
+    ? tipRow(colorRow(`Selected (${picked().length})`, () => fxColorParams(L, src).colors[picked()[0]] || NONE, c => setColor(picked(), c), () => { commit(); renderRight(); }, key + ':sel',
+      { get: () => palLink(L, src.id, 'colors.' + picked()[0]), set: id => { for (const s of picked()) setPalLink(L, src.id, 'colors.' + s, id); } }),
       'The fixtures selected on the stage (or their groups) take this colour, all at once.')
     : h('p', { class: 'note' }, 'Select fixtures on the stage to give them a colour all at once.');
   const list = h('div', { class: 'fclist', 'data-keep': 'fxcolors' }, ...(steps.length
-    ? steps.map((s, i) => colorRow(`${i + 1}  ${name(s)}`, () => fxColorParams(L, src).colors[s.id] || NONE, c => setColor([s.id], c), () => commit(), `${key}:${s.id}`))
+    ? steps.map((s, i) => colorRow(`${i + 1}  ${name(s)}`, () => fxColorParams(L, src).colors[s.id] || NONE, c => setColor([s.id], c), () => commit(), `${key}:${s.id}`, palLinker(L, src.id, 'colors.' + s.id)))
     : [h('p', { class: 'note' }, byGroups || p.by === 'groups' ? 'No groups in this zone yet: group fixtures (G), or color single fixtures.' : 'No fixtures in this zone yet.')]));
   return sec('Colors',
     tipRow(row('Color by', seg([['fixtures', 'Fixtures'], ['groups', 'Groups']], p.by, v => { store().by = v; commit(); renderRight(); })),
       'A colour for each fixture, or for each group (all its fixtures alike), in the fixture list’s order.'),
     pickRow, list,
     ...backgroundRows(() => fxColorParams(L, src).background, c => { store().background = c.slice(0, 4); }, () => commit(), key + ':bg',
-      'Where no fixture is coloured. See-through at first, so the layers below show there.'),
+      'Where no fixture is coloured. See-through at first, so the layers below show there.', palLinker(L, src.id, 'background')),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', type: 'button', disabled: !Object.keys(p.colors).length, onclick: () => { store().colors = {}; commit(); renderRight(); } }, 'Clear all colors')),
     h('p', { class: 'note' }, 'A fixture without a colour (see-through) shows the layers below. Store it as a scene to keep a look.'));
 }

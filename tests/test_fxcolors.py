@@ -2,7 +2,7 @@
 # thumbnail), nothing coloured at first (see-through, the fixtures dark), a colour picked in a fixture's row lighting
 # that fixture alone, by groups (a group's fixtures alike), the fixtures selected on the stage coloured at once with the
 # Content tab staying open, a colour picked for a fixture with none going to 100% (Alpha set by hand kept), a see-through
-# colour showing the layer below, the background and its alpha slider (layers stacking), Clear all, scenes keeping the look, undo, files.
+# colour showing the layer below, the background and its alpha slider (layers stacking), a scene's snapshot as bands of its colours, Clear all, scenes keeping the look, undo, files.
 import os, sys, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import CHROME_ARGS, start_bridge, app_error
@@ -123,6 +123,24 @@ try:
     sc = ev("olm.project.zones[0].scenes.at(-1).id")
     ev(f"(() => {{ const z = olm.project.zones[0]; goScene(z, z.scenes.find(s => s.id === '{sc}'), true); }})()"); time.sleep(0.6)
     check("the scene stored brings the look back", col("Strip 2")[0] > 240 and col("Ring 3")[2] > 240)
+
+    # a scene's snapshot: its colours in vertical bands, in the fixture list's order
+    bands = """(async () => { const z = olm.project.zones[0], sc = z.scenes.at(-1); sceneShot(z, sc); const im = new Image(); im.src = sc.thumb; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const out = []; for (let x = 0; x < c.width; x += 4) { const d = g.getImageData(x, c.height >> 1, 1, 1).data; out.push([d[0], d[1], d[2]]); } return out; })()"""
+    ev("""(() => { const z = olm.project.zones[0], L = z.layers[0], f = olm.project.fixtures; L.params['b-fxcolors'] = { by: 'fixtures', colors: { [f[0].id]: [1, 0, 0, 1], [f[1].id]: [1, 1, 1, 1], [f[2].id]: [0, 0, 1, 1], [f[3].id]: [1, 0, 0, 1] } }; commit(); })()"""); time.sleep(0.3)
+    px = ev(bands)
+    def kind(c): return "r" if c[0] > 200 and c[1] < 60 and c[2] < 60 else "w" if min(c) > 200 else "b" if c[2] > 200 and c[0] < 60 else "?"
+    seq = []
+    for c in px:
+        k = kind(c)
+        if k != "?" and (not seq or seq[-1] != k): seq.append(k)
+    check("a scene's snapshot of Fixture Colors: its colours in vertical bands, in order, each once (red, white, blue)", seq == ["r", "w", "b"], (seq, px[:3]))
+    ev("""(() => { const z = olm.project.zones[0]; const S = newLayer('b-solid'); S.params = { 'b-solid': { color: [0, 1, 0, 1] } }; z.layers.push(S); commit(); })()"""); time.sleep(0.4)
+    px = ev(bands)
+    check("…with another layer on top, the snapshot is the zone's picture as usual", not any(kind(c) in ("r", "b") for c in px), px[:3])
+    ev("""(() => { const z = olm.project.zones[0]; z.layers.pop(); z.layers[0].params['b-fxcolors'].colors = {}; commit(); })()"""); time.sleep(0.4)
+    check("…and with no colours set, too (no bands of nothing)", ev("fxColorShot(olm.project.zones[0], 160, 90)") is None)
 
     check("no errors in the page", not errs, errs[:3])
     br.close()
