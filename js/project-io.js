@@ -352,9 +352,9 @@ function hydrate(p) {
 // stays (it shows as missing, and does nothing).
 function fixMidi(m) {
   const ids = new Set();
-  const maps = (isObj(m) && Array.isArray(m.maps) ? m.maps : []).filter(w => isObj(w) && typeof w.key === 'string' && MIDI_KEY.test(w.key) && typeof w.to === 'string' && w.to && w.to.length < 300);
+  const maps = (isObj(m) && Array.isArray(m.maps) ? m.maps : []).filter(w => isObj(w) && ctlKeyOk(w.key) && typeof w.to === 'string' && w.to && w.to.length < 300);
   // order: the controls in the order the user put them (the others follow, by port, type and number)
-  const order = [...new Set((isObj(m) && Array.isArray(m.order) ? m.order : []).filter(k => typeof k === 'string' && MIDI_KEY.test(k)))];
+  const order = [...new Set((isObj(m) && Array.isArray(m.order) ? m.order : []).filter(k => ctlKeyOk(k)))];
   return { maps: maps.map(w => ({ id: uniqueId(isId(w.id) ? String(w.id) : null, ids), key: w.key, to: w.to, takeover: w.takeover === 'jump' ? 'jump' : 'pickup', mode: w.mode === 'hold' || w.mode === 'flash' ? w.mode : 'toggle' })), order };
 }
 

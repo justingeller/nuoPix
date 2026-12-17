@@ -23,7 +23,8 @@ function midiControlOf(w) {
   const c = midi.controls.get(w.key);
   if (c) return c;
   const k = midiKeyParts(w.key);
-  for (const [key, o] of midi.controls) { const x = midiKeyParts(key); if (x.ch === k.ch && x.type === k.type && x.num === k.num && !midiPortLive(k.port)) return o; }
+  if (!k || k.proto !== 'midi') return null;
+  for (const [key, o] of midi.controls) { const x = midiKeyParts(key); if (x.proto === 'midi' && x.ch === k.ch && x.type === k.type && x.num === k.num && !midiPortLive(k.port)) return o; }
   return null;
 }
 function markMidi() {
@@ -32,14 +33,21 @@ function markMidi() {
   for (const el of $$('[data-midi]').concat(D ? $$('[data-midi]', D) : [], S ? $$('[data-midi]', S) : [])) {
     const t = el.dataset.midi, ws = maps.filter(w => w.to === t);
     el.classList.toggle('midi-mapped', !!ws.length);
+    // in the colour of what drives it: OSC's or DMX in's when that is all that does
+    const only = ws.length && ws.every(w => ctlProto(w.key) === ctlProto(ws[0].key)) ? ctlProto(ws[0].key) : 'midi';
+    el.classList.toggle('p-osc', only === 'osc'); el.classList.toggle('p-dmx', only === 'dmx');
     el.classList.toggle('midi-pick', L.on && L.target === t);
     const tag = el.querySelector(':scope > .ftag, :scope > .t > .ftag');
     // on a scene's button, short (N58, CC21), so it leaves the name its room
-    const short = el.classList.contains('scene'), label = key => (short ? midiKeyLabel(key).replace('Note ', 'N').replace('CC ', 'CC') : midiKeyLabel(key));
-    if (tag) { tag.hidden = !ws.length; tag.textContent = ws.length ? label(ws[0].key) + (ws.length > 1 ? ' +' + (ws.length - 1) : '') : ''; tag.title = ws.map(w => midiKeyFull(w.key)).join(', '); }
+    const short = el.classList.contains('scene'), label = key => (short ? midiKeyTag(key).replace('Note ', 'N').replace('CC ', 'CC') : midiKeyTag(key));
+    if (tag) {
+      tag.hidden = !ws.length; tag.textContent = ws.length ? label(ws[0].key) + (ws.length > 1 ? ' +' + (ws.length - 1) : '') : ''; tag.title = ws.map(w => midiKeyFull(w.key)).join(', ');
+      const pr = ws.length ? ctlProto(ws[0].key) : 'midi';   // in its protocol's colour
+      tag.classList.toggle('p-osc', pr === 'osc'); tag.classList.toggle('p-dmx', pr === 'dmx');
+    }
     const line = el.querySelector(':scope > .fline');
     if (line) {
-      const w = ws.find(x => midiKeyParts(x.key).type === 'cc'), c = w && midiControlOf(w);
+      const w = ws.find(x => midiKeyParts(x.key).type !== 'note'), c = w && midiControlOf(w);
       line.hidden = !c;
       // over the middle of the slider's handle: a 3 px bar (14 px round on the colour picker's)
       const half = el.querySelector(':scope > input.grad') ? 7 : 1.5;
@@ -130,7 +138,7 @@ function midiRedraw() {
   markMidi();   // again, for what the MIDI window has just drawn
 }
 // What the MIDI window is built from; when it changes, it is built again
-const midiTabSig = () => JSON.stringify([ui.midiOn, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
+const midiTabSig = () => JSON.stringify([ui.midiOn, ui.oscOn, ui.oscPort, ui.dmxInOn, ui.dmxInProto, ui.dmxInUni, ui.ctlShow, ctlin.osc, ctlin.dmx.on, ctlin.dmx.error, ctlin.dmx.live, ctlin.dmx.from, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
   project.midi.maps.map(w => [w.id, w.key, w.to, w.takeover, w.mode, midiTargetLabel(w.to)]), project.midi.order,
   project.zones.map(z => [z.id, z.name, z.scenes.map(s => [s.id, s.name]), z.playlists.map(p => [p.id, p.name])]),
   [project.macros].concat(project.zones.map(z => z.macros)).map(M => M && [M.color1.mode, M.color2.mode]), macroScope(), midiEffects(), ui.macroOpen, ui.midiView, ui.midiView === 'bay' ? baySig() : 0]);
@@ -176,23 +184,76 @@ function loadMapsFile() {
   inp.click();
 }
 
+/* ---------- OSC and DMX in, in the Control window ---------- */
+const CTL_NAMES = { midi: 'MIDI', osc: 'OSC', dmx: 'DMX in' };
+const ctlOn = () => !!(ui.midiOn || ui.oscOn || ui.dmxInOn);
+// The kinds of input in use: on, or with mappings
+function ctlProtos() {
+  const used = new Set(project.midi.maps.map(w => ctlProto(w.key)));
+  return ['midi', 'osc', 'dmx'].filter(p => used.has(p) || (p === 'midi' ? ui.midiOn : p === 'osc' ? ui.oscOn : ui.dmxInOn));
+}
+const ctlShown = () => (ctlProtos().length > 1 && ctlProtos().includes(ui.ctlShow) ? ui.ctlShow : 'all');
+const ctlShows = key => { const s = ctlShown(); return s === 'all' || ctlProto(key) === s; };
+const thisComputer = () => ((bridge.hello && bridge.hello.interfaces) || []).find(ip => !ip.startsWith('127.')) || 'this computer';
+function ctlSwitch(on, label, set) {
+  return h('label', { class: 'cswitch' }, h('input', { type: 'checkbox', checked: !!on, 'aria-label': label, onchange: e => set(e.target.checked) }), h('span', null, on ? 'On' : 'Off'));
+}
+function oscSection() {
+  const o = ctlin.osc, port = { v: ui.oscPort };
+  const state = !ui.oscOn ? null : o.error ? h('p', { class: 'note warn' }, o.error)
+    : o.on ? h('p', { class: 'note' }, `Send to ${thisComputer()}, port ${o.port}.`, o.from ? h('br') : null, o.from ? `Last from ${o.from}.` : null) : h('p', { class: 'note' }, 'Starting…');
+  return h('div', { class: 'cin p-osc' },
+    h('h3', { class: 'cinhead' }, h('span', { class: 'led', 'data-led': CTL_PORTS.osc }), 'OSC', h('span', { class: 'fill' }), ctlSwitch(ui.oscOn, 'Listen to OSC', v => setCtlIn({ oscOn: v }))),
+    ui.oscOn ? [row('Port', numInput(port, 'v', { int: true, min: 1, max: 65535, aria: 'OSC port', onCommit: () => setCtlIn({ oscPort: port.v }) })), state,
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: oscHelp }, 'Addresses…')] : null);
+}
+function dmxInSection() {
+  const d = ctlin.dmx, sacn = ui.dmxInProto === 'sacn', uni = { v: ui.dmxInUni + (sacn ? 1 : 0) };
+  const state = !ui.dmxInOn ? null : d.error ? h('p', { class: 'note warn' }, d.error)
+    : d.live ? h('p', { class: 'note' }, `Receiving from ${d.from}.`)
+    : h('p', { class: 'note' }, `Waiting for a desk sending ${sacn ? 'sACN' : 'Art-Net'} universe ${uni.v} to ${thisComputer()}.` + (d.from ? ' It stopped: its last values are held.' : ''));
+  return h('div', { class: 'cin p-dmx' },
+    h('h3', { class: 'cinhead' }, h('span', { class: 'led', 'data-led': CTL_PORTS.dmx }), 'DMX in', h('span', { class: 'fill' }), ctlSwitch(ui.dmxInOn, 'Listen to DMX in', v => setCtlIn({ dmxInOn: v }))),
+    ui.dmxInOn ? [row('Protocol', seg([['artnet', 'Art-Net'], ['sacn', 'sACN']], ui.dmxInProto, v => setCtlIn({ dmxInProto: v, dmxInUni: ui.dmxInUni }))),
+      row('Universe', numInput(uni, 'v', { int: true, min: sacn ? 1 : 0, max: sacn ? 63999 : 32767, aria: 'DMX in universe', onCommit: () => setCtlIn({ dmxInUni: uni.v - (sacn ? 1 : 0) }) })), state] : null);
+}
+// The OSC addresses that need no learning, for this project
+function oscHelp() {
+  const D = uiDocNow(), close = () => bg.remove();
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+    h('div', { class: 'modal wide oschelp', role: 'dialog', 'aria-label': 'OSC addresses' },
+      h('header', null, 'OSC addresses'),
+      h('div', { class: 'mb' },
+        h('p', null, `Send to ${thisComputer()}, port ${ui.oscPort}. Any address can be learnt: press Learn, send it, then click what it should move. These work without learning; a zone, scene, playlist, cue list or timeline by its name or its number from 1.`),
+        h('div', { class: 'oscl' }, oscAddresses().map(([a, d]) => h('div', { class: 'oscr' }, h('code', null, a), h('span', null, d))))),
+      h('footer', null, h('button', { class: 'btn primary', type: 'button', onclick: close }, 'OK'))));
+  D.body.append(bg);
+}
+
 /* ---------- what the MIDI window shows ---------- */
 function renderMidiWindow(D) {
   midiSig = midiTabSig(); midiLogShown = null;
   const L = midi.learn, n = midi.ports.filter(p => p.state !== 'disconnected').length;
+  const on = ctlOn(), shows = ctlProtos();
   const head = h('header', { class: 'mwhead' },
-    h('span', { class: 'mwtitle', html: $('#btnMidi svg').outerHTML }, 'MIDI'),
-    ui.midiOn ? h('button', { class: 'btn learn' + (L.on ? ' on' : ''), type: 'button', 'aria-pressed': String(L.on), title: 'Learn: move a control, then choose what it should move. Esc stops.', onclick: () => midiSetLearn(!L.on) }, L.on ? 'Learning' : 'Learn') : null,
-    ui.midiOn ? h('span', { class: 'mwhint' + (L.on ? ' on' : ''), title: midiHint().map(x => typeof x === 'string' ? x : x.textContent).join('') }, midiHint()) : h('span', { class: 'fill' }),
-    ui.midiOn ? seg([['list', 'List'], ['bay', 'Patch bay']], ui.midiView === 'bay' ? 'bay' : 'list', v => { ui.midiView = v; bay.sel = null; savePrefs(); updateMidiUI(); }) : null,
+    h('span', { class: 'mwtitle', html: $('#btnMidi svg').outerHTML }, 'Control'),
+    on ? h('button', { class: 'btn learn' + (L.on ? ' on' : ''), type: 'button', 'aria-pressed': String(L.on), title: 'Learn: move a control, then choose what it should move. Esc stops.', onclick: () => midiSetLearn(!L.on) }, L.on ? 'Learning' : 'Learn') : null,
+    on ? h('span', { class: 'mwhint' + (L.on ? ' on' : ''), title: midiHint().map(x => typeof x === 'string' ? x : x.textContent).join('') }, midiHint()) : h('span', { class: 'fill' }),
+    // which inputs show, once there are two kinds or more
+    on && shows.length > 1 ? h('div', { class: 'seg ctlshow', role: 'group', 'aria-label': 'Show the controls of' },
+      [['all', 'All']].concat(shows.map(p => [p, CTL_NAMES[p]])).map(([v, l]) => h('button', { type: 'button', class: (ctlShown() === v ? 'on' : '') + (v === 'all' ? '' : ' p-' + v), 'data-show': v,
+        onclick: () => { ui.ctlShow = v; savePrefs(); updateMidiUI(); } }, v === 'all' ? null : h('i', { class: 'pdot' }), l))) : null,
+    on ? seg([['list', 'List'], ['bay', 'Patch bay']], ui.midiView === 'bay' ? 'bay' : 'list', v => { ui.midiView = v; bay.sel = null; savePrefs(); updateMidiUI(); }) : null,
     ui.midiOn && midi.status === 'ok' ? h('span', { class: 'pill' + (n ? ' ok' : ' warn') }, h('span', { class: 'dot' }), `${n} controller${n === 1 ? '' : 's'}`) : null,
-    ui.midiOn ? gbtn({ icon: 'mapfile', text: 'Mappings', label: 'Mappings', cls: 'mwmaps', title: 'Mappings: save them to a file, load them from one, or remove them all', onclick: e => mapsMenu(e.currentTarget) }) : null,
-    ui.midiOn ? h('button', { class: 'btn sm ghost', type: 'button', title: 'Stop listening to MIDI on this computer', onclick: () => setMidiOn(false) }, 'Turn off') : null);
+    on ? gbtn({ icon: 'mapfile', text: 'Mappings', label: 'Mappings', cls: 'mwmaps', title: 'Mappings: save them to a file, load them from one, or remove them all', onclick: e => mapsMenu(e.currentTarget) }) : null,
+    on ? h('button', { class: 'btn sm ghost', type: 'button', title: 'Stop listening to MIDI, OSC and DMX in on this computer', onclick: () => { setMidiOn(false); setCtlIn({ oscOn: false, dmxInOn: false }); } }, 'Turn off') : null);
   let body;
-  if (!ui.midiOn) {
+  if (!on) {
     body = h('div', { class: 'midipanel off' }, h('div', { class: 'moff' },
-      h('p', null, 'Play this project from a MIDI controller: its faders, knobs and pads can move the master, blackout and the zones\' levels, and play their scenes and playlists.'),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => setMidiOn(true) }, 'Turn MIDI on'),
+      h('p', null, 'Play this project from a MIDI controller, an OSC app (TouchOSC, QLab, Resolume, TouchDesigner…) or a lighting desk: their faders, knobs and buttons can move the master, blackout and the zones\' levels, and play scenes, playlists and cue lists.'),
+      h('div', { class: 'mofbtns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => setMidiOn(true) }, 'Turn MIDI on'),
+        h('button', { class: 'btn', type: 'button', onclick: () => setCtlIn({ oscOn: true }) }, 'Turn OSC on'),
+        h('button', { class: 'btn', type: 'button', onclick: () => setCtlIn({ dmxInOn: true }) }, 'Turn DMX in on')),
       h('p', { class: 'note' }, 'The browser may ask whether nouPix can use your MIDI devices.')));
   } else if (ui.midiView === 'bay') body = bayView();
   else body = h('div', { class: 'midipanel' + (ui.midiMon ? '' : ' monshut') }, midiPorts(), midiMaps(), midiMonitor());
@@ -208,12 +269,12 @@ function renderMidiWindow(D) {
 }
 function midiPorts() {
   const known = (ui.midiVc ? [MIDI_VIRTUAL] : []).concat(midi.ports.map(p => p.name));
-  for (const w of project.midi.maps) { const k = midiKeyParts(w.key); if (k && !known.includes(k.port)) known.push(k.port); }
+  for (const w of project.midi.maps) { const k = midiKeyParts(w.key); if (k && k.proto === 'midi' && !known.includes(k.port)) known.push(k.port); }
   const note = { asking: 'Asking for your MIDI devices… The browser may show a question at the top of the main window.',
     none: 'This browser has no MIDI: use Chrome or Edge, or the nouPix app.',
     blocked: 'MIDI was refused, or this computer has none. In Chrome, allow MIDI devices for this page (its site settings), then turn MIDI off and on again.',
     ok: midi.ports.length ? 'Plug controllers in or out at any time: each is found again by its name. On Windows a MIDI port works in one program at a time.' : 'No MIDI controller found: plug one in and it shows here.' }[midi.status] || '';
-  return h('div', { class: 'mcol mports' }, h('h3', null, 'Controllers'),
+  return h('div', { class: 'mcol mports' }, h('h3', null, 'MIDI'), !ui.midiOn ? [h('p', { class: 'note' }, 'Off.'), h('button', { class: 'btn sm', type: 'button', onclick: () => setMidiOn(true) }, 'Turn MIDI on')] : [
     ...known.map(name => {
       const live = midiPortLive(name), on = midiPortOn(name);
       return h('label', { class: 'mport' + (live ? '' : ' gone'), title: on ? 'Listening. Untick to ignore it.' : 'Ignored. Tick to listen to it.' },
@@ -224,7 +285,8 @@ function midiPorts() {
     }),
     note ? h('p', { class: 'note' + (midi.status === 'blocked' || midi.status === 'none' ? ' warn' : '') }, note) : null,
     midi.status === 'blocked' && midi.error ? h('p', { class: 'note' }, 'The browser says: ' + midi.error) : null,
-    (midi.status === 'blocked' || midi.status === 'none') ? h('p', { class: 'note' }, 'The virtual controller, at the bottom of this window, works anyway.') : null,
+    (midi.status === 'blocked' || midi.status === 'none') ? h('p', { class: 'note' }, 'The virtual controller, at the bottom of this window, works anyway.') : null],
+    oscSection(), dmxInSection(),
     h('h3', { class: 'mmhead' }, 'Macros'), macrosPanel());
 }
 // What a mapping can drive, as a list: Master, Blackout, the crossfader, then each zone's level, scenes, next scene and playlists
@@ -246,9 +308,9 @@ function midiTargetSelect(w, pick = to => midiSetMap(w.id, { to })) {
       opt('z:' + z.id, z.name + ' level'),
       z.scenes.map(sc => opt(`sc:${z.id}:${sc.id}`, `${z.name} · ${sc.name}`)),
       z.scenes.length ? opt('nx:' + z.id, z.name + ' · next scene') : null,
-      z.playlists.map(pl => opt(`pl:${z.id}:${pl.id}`, `${z.name} · ${pl.name} (playlist)`)))),
+      z.playlists.map(pl => [opt(`pl:${z.id}:${pl.id}`, `${z.name} · ${pl.name} (playlist)`), opt(`pn:${z.id}:${pl.id}`, `${z.name} · ${pl.name} · next step`)]))),
     project.cueLists.length || project.timelines.length ? h('optgroup', { label: 'Cue lists and timelines' },
-      project.cueLists.length ? opt('vm:cues', 'Cue lists master') : null, project.cueLists.map(L => opt('cl:' + L.id, L.name + ' · GO')),
+      project.cueLists.length ? opt('vm:cues', 'Cue lists master') : null, project.cueLists.map(L => [opt('cl:' + L.id, L.name + ' · GO'), opt('clb:' + L.id, L.name + ' · Back')]),
       project.timelines.length ? opt('vm:tl', 'Timelines master') : null, project.timelines.map(T => opt('tlp:' + T.id, T.name + ' · play'))) : null,
     fx.map(src => h('optgroup', { label: src.name + ' (effect)' }, controlsOf(src).map(i => `p:${src.id}:${i.NAME}`).filter(t => midiTarget(t)).map(t => opt(t, midiTargetLabel(t))))));
 }
@@ -259,20 +321,20 @@ function midiHow(w) {
   const T = midiTarget(w.to), k = midiKeyParts(w.key);
   if (!T) return null;
   const seg = (key, opts) => h('span', { class: 'seg mini' }, opts.map(([v, label, tip]) => h('button', { type: 'button', class: w[key] === v ? 'on' : '', title: tip, onclick: () => midiSetMap(w.id, { [key]: v }) }, label)));
-  if (T.kind === 'fader' && k.type === 'cc') return seg('takeover', [['pickup', 'Pickup', 'It follows once the fader reaches it'], ['jump', 'Jump', 'It goes where the fader is at once']]);
+  if (T.kind === 'fader' && k.type !== 'note') return seg('takeover', [['pickup', 'Pickup', 'It follows once the fader reaches it'], ['jump', 'Jump', 'It goes where the fader is at once']]);
   if (T.kind === 'fader') return seg('mode', [['toggle', 'Toggle', 'Each press: full, then off'], ['hold', 'Hold', 'Full while held, off when let go'], ['flash', 'Flash', 'Full while held, back where it was when let go']]);
-  if (T.kind === 'toggle') return seg('mode', [['toggle', 'Toggle', 'Each press turns it on or off'], k.type === 'cc' ? ['hold', 'Follow', 'On while the control is up: a fader past the middle, a button held or latched'] : ['hold', 'Hold', 'On while held'],
+  if (T.kind === 'toggle') return seg('mode', [['toggle', 'Toggle', 'Each press turns it on or off'], k.type !== 'note' ? ['hold', 'Follow', 'On while the control is up: a fader past the middle, a button held or latched'] : ['hold', 'Hold', 'On while held'],
     ['flash', 'Flash', 'On while held, back as it was when let go']]);
   return seg('mode', [['toggle', 'Press', 'A press plays it'], ['flash', 'Flash', 'Plays while held (with its fade); let go and what played before comes back']]);
 }
 function midiMaps() {
-  const maps = project.midi.maps;
-  const ports = new Set(maps.map(w => midiKeyParts(w.key).port));
+  const maps = project.midi.maps.filter(w => ctlShows(w.key));
+  const ports = new Set(maps.map(w => midiKeyParts(w.key)).filter(k => k.proto === 'midi').map(k => k.port));
   const keyAt = new Map(midiKeyOrder(maps.map(w => w.key)).map((k, i) => [k, i]));   // in the controls' order
   const rows = maps.slice().sort((a, b) => keyAt.get(a.key) - keyAt.get(b.key)).map(w => {
     const k = midiKeyParts(w.key), T = midiTarget(w.to);
-    return h('div', { class: 'mmap' + (T ? '' : ' missing'), 'data-map': w.id, title: k.port },
-      h('span', { class: 'mk' }, midiKeyFull(w.key), ports.size > 1 ? h('small', null, k.port) : null),
+    return h('div', { class: 'mmap p-' + k.proto + (T ? '' : ' missing'), 'data-map': w.id, title: k.port },
+      h('span', { class: 'mk' }, midiKeyFull(w.key), ports.size > 1 && k.proto === 'midi' ? h('small', null, k.port) : null),
       midiTargetSelect(w),
       midiHow(w) || h('span'),
       // the control's value, and on Pickup, until it has picked up: the mark it has to reach
@@ -281,7 +343,7 @@ function midiMaps() {
   });
   // learning: the control just moved, at the top, with its list to choose what it moves
   const key = midi.learn.on && midi.learn.pending;
-  const fresh = key ? h('div', { class: 'mmap new', title: midiKeyParts(key).port }, h('span', { class: 'mk' }, midiKeyFull(key), h('small', null, 'new')),
+  const fresh = key ? h('div', { class: 'mmap new p-' + ctlProto(key), title: midiKeyParts(key).port }, h('span', { class: 'mk' }, midiKeyFull(key), h('small', null, 'new')),
     midiTargetSelect({ key, to: '' }, to => midiConnect(key, to)), h('span', { class: 'muted' }, 'or click it')) : null;
   return h('div', { class: 'mcol mmaps' }, h('h3', null, maps.length ? `Mappings · ${maps.length}` : 'Mappings'),
     h('div', { class: 'mlist' }, fresh, ...rows, maps.length || key ? null : h('p', { class: 'note' }, 'None yet: press Learn, move a control, then choose what it moves.')));
@@ -310,7 +372,7 @@ function midiTabUpdate(D) {
     const w = project.midi.maps.find(x => x.id === el.dataset.map), c = w && midiControlOf(w), bar = el.querySelector('.cbar'), pick = el.querySelector('.cpick');
     if (bar) bar.style.width = c ? c.last * 100 + '%' : '0';
     if (pick) {
-      const T = w && midiTarget(w.to), wait = !!(T && T.kind === 'fader' && w.takeover === 'pickup' && midiKeyParts(w.key).type === 'cc' && !midiPicked(w));
+      const T = w && midiTarget(w.to), wait = !!(T && T.kind === 'fader' && w.takeover === 'pickup' && midiKeyParts(w.key).type !== 'note' && !midiPicked(w));
       pick.hidden = !wait;
       if (wait) { pick.style.left = T.get() * 100 + '%'; el.title = `Pickup: ${T.label} is at ${Math.round(T.get() * 100)} %. Move the control to the white mark and it follows from there.`; }
       else if (el.title.startsWith('Pickup')) el.title = midiKeyParts(w.key).port;
@@ -328,7 +390,7 @@ function midiTabUpdate(D) {
   const mon = $('#midiMon', D);
   if (!mon || midiLogShown === e0) { midiLogShown = e0; return; }
   midiLogShown = e0;
-  mon.replaceChildren(...(midi.log.length ? midi.log.slice(0, 60).map(e => h('div', { class: 'mrow' },
+  mon.replaceChildren(...(midi.log.length ? midi.log.slice(0, 60).map(e => h('div', { class: 'mrow' + (e.port === CTL_PORTS.osc ? ' p-osc' : e.port === CTL_PORTS.dmx ? ' p-dmx' : '') },
     h('span', { class: 't' }, e.time.toFixed(2)), h('span', { class: 'm', title: e.port }, e.text), h('span', { class: 'v' }, e.val),
     h('span', { class: 'd' + (e.to.length ? ' go' : e.note === 'learnt' ? ' learnt' : '') }, e.to.length ? '→ ' + e.to.join(', ') : e.note)))
     : [h('p', { class: 'note' }, 'No messages yet.')]));

@@ -1,0 +1,237 @@
+# OSC and DMX in: other programs and lighting desks drive nouPix as MIDI controllers do. Real UDP packets go to a real
+# bridge: OSC messages and bundles on its OSC port, ArtDmx on its Art-Net port, E1.31 on its sACN port (NOUPIX_SACN_IN_PORT).
+# Checked: the bridge's readers; OSC's own addresses (master, blackout, zones, scenes by name and number, next, stop,
+# playlists started and stepped, a cue list's GO firing cue after cue, Back, timelines); an OSC address learnt and mapped,
+# a press with no value; DMX in (the first packet moving nothing, a mapped channel, Pickup, another universe left alone,
+# learning the channel moved most, sACN, nouPix's own sACN ignored, the desk going quiet); MIDI onto a cue list's GO and a
+# playlist's next step; the Control window (off: three ways in, the inputs' sections, the filter by protocol, the colours,
+# the addresses' help, Turn off); files and their repair; the mappings' file with every protocol.
+import os, sys, time, json, socket, struct
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from harness import CHROME_ARGS, start_bridge, app_error, FAKE_MIDI
+import noupix as N
+from playwright.sync_api import sync_playwright
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8288
+OSC = PORT + 1000
+SACN = PORT + 1001
+os.environ["NOUPIX_SACN_IN_PORT"] = str(SACN)
+fails = []
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("  " + " ".join(str(detail).split())[:300] if detail != "" else ""), flush=True); ok or fails.append(name)
+def settle(t=0.3): time.sleep(t)
+
+# ---------- the bridge's readers, on their own
+m = N.osc_message("/fader/3", 0.5, 3, "hi", True, False)
+check("OSC: a message with a float, an int, a string, true and false", N.parse_osc(m) == [("/fader/3", [0.5, 3, "hi", True, False])], N.parse_osc(m))
+bundle = b"#bundle\x00" + b"\x00" * 8
+for x in (N.osc_message("/a", 1.0), N.osc_message("/b")):
+    bundle += struct.pack(">i", len(x)) + x
+check("OSC: a bundle gives each of its messages; no arguments is an empty list", N.parse_osc(bundle) == [("/a", [1.0]), ("/b", [])], N.parse_osc(bundle))
+check("OSC: what is no OSC, or cut short, gives nothing", N.parse_osc(b"hello") == [] and N.parse_osc(b"/x\x00\x00,f\x00\x00") == [])
+dmx = N.ARTNET_ID + struct.pack("<H", N.OP_DMX) + bytes((0, 14, 0, 0, 0x23, 0x01)) + struct.pack(">H", 4) + bytes((1, 2, 3, 4))
+check("Art-Net: an ArtDmx's universe (net, sub-net and universe) and channels", N.parse_artdmx(dmx) == (0x123, bytes((1, 2, 3, 4))), N.parse_artdmx(dmx))
+pk = N.sacn_packet(5, bytes((9, 8, 7)), 1)
+check("sACN: a data packet's universe, one lower as nouPix counts, and channels", N.parse_sacn(pk) == (4, bytes((9, 8, 7))), N.parse_sacn(pk))
+check("sACN: a stream that ends, and preview data, are left alone",
+      N.parse_sacn(N.sacn_packet(5, bytes(3), 1, options=0x40)) is None and N.parse_sacn(N.sacn_packet(5, bytes(3), 1, options=0x80)) is None)
+
+u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+def osc(addr, *a): u.sendto(N.osc_message(addr, *a), ("127.0.0.1", OSC))
+def artdmx(port, uni, vals):
+    u.sendto(N.ARTNET_ID + struct.pack("<H", N.OP_DMX) + bytes((0, 14, 0, 0, uni & 255, uni >> 8)) + struct.pack(">H", 512) + bytes(vals).ljust(512, b"\x00"), ("127.0.0.1", port))
+def sacn(uni, vals, own=False):
+    p = bytearray(N.sacn_packet(uni + 1, bytes(vals).ljust(512, b"\x00"), 1))
+    if not own: p[22:38] = b"desk-cid-0000000"   # another source than this computer's nouPix
+    u.sendto(bytes(p), ("127.0.0.1", SACN))
+
+bridge = start_bridge(PORT)
+try:
+  with sync_playwright() as pw:
+    br = pw.chromium.launch(args=CHROME_ARGS); ctx = br.new_context(viewport={"width": 1440, "height": 950}); ctx.add_init_script(FAKE_MIDI)
+    pg = ctx.new_page()
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if app_error(m) else None)
+    pg.goto(f"http://127.0.0.1:{PORT}/"); pg.wait_for_function("window.olm && olm.bridge.connected")
+    ev = pg.evaluate
+    ev("""(() => { const p = blankProject('Ctl'); p.fixtures.push(newFixture('line', { x1: 100, y1: 300, x2: 900, y2: 300, pixels: 20 }));
+      const z = p.zones[0]; z.name = 'Main'; z.layers = [newLayer('b-bars')];
+      z.scenes = [{ id: 's1', name: 'Bars', fade: 0, layers: [newLayer('b-bars')] }, { id: 's2', name: 'Strobe Hit', fade: 0, layers: [newLayer('b-rainbow')] },
+        { id: 's3', name: 'Third', fade: 0, layers: [newLayer('b-bars')] }];
+      z.playlists = [newPlaylist({ id: 'pl1', name: 'Show', steps: [newStep('s1', 60), newStep('s2', 60), newStep('s3', 60)] })];
+      const L = newCueList({ id: 'cl1', name: 'Main show' });
+      L.cues = ['s1', 's2', 's3'].map((s, i) => newCue({ num: String(i + 1), name: 'Q' + (i + 1), actions: [newCueAction(z.id, { scene: s, fade: 0 })] }));
+      p.cueLists = [L];
+      olm.loadProject(JSON.parse(JSON.stringify(p, replacer))); })()""")
+    settle(0.4)
+    Z = "project.zones[0]"
+
+    # ---------- the window, off
+    with pg.expect_popup() as pi: pg.click("#btnMidi")
+    W = pi.value; W.set_viewport_size({"width": 1280, "height": 800}); settle(0.6)
+    W.on("pageerror", lambda e: errs.append(str(e)))
+    ev("setMidiOn(false)"); settle(0.4)
+    offb = W.locator(".midipanel.off button").all_inner_texts()
+    check("off, the Control window offers MIDI, OSC and DMX in", [t.strip().lower() for t in offb] == ["turn midi on", "turn osc on", "turn dmx in on"], offb)
+    check("its title says Control", W.inner_text(".mwtitle").strip() == "Control")
+    W.locator(".midipanel.off button", has_text="Turn OSC on").click(); settle(0.5)
+    check("Turn OSC on: the window opens on its inputs, MIDI off, OSC on", ev("ui.oscOn && !ui.midiOn") and W.locator(".cin.p-osc").count() == 1
+          and "turn midi on" in W.inner_text(".mports").lower())
+    ev(f"setCtlIn({{ oscPort: {OSC} }})"); pg.wait_for_function(f"ctlin.osc.on && ctlin.osc.port === {OSC}", timeout=5000); settle(0.3)
+    check("the bridge listens on the port set, and the window says where to send", f"port {OSC}" in W.inner_text(".cin.p-osc"), W.inner_text(".cin.p-osc"))
+
+    # ---------- OSC's own addresses
+    osc("/noupix/master", 0.25); settle()
+    check("/noupix/master 0.25 sets the master", abs(ev("project.settings.master") - 0.25) < 1e-6, ev("project.settings.master"))
+    osc("/noupix/master", 1.0); osc("/noupix/blackout"); settle()
+    check("/noupix/blackout with no value turns it on", ev("ui.blackout") is True)
+    osc("/noupix/blackout", 0); settle()
+    check("/noupix/blackout 0 turns it off", ev("ui.blackout") is False)
+    osc("/noupix/zone/Main/level", 0.5); settle()
+    check("/noupix/zone/Main/level 0.5 sets the zone's level", abs(ev(f"{Z}.opacity") - 0.5) < 1e-6)
+    osc("/noupix/zone/main/scene", "strobe hit"); settle()
+    check("a scene by its name, in any case", ev(f"{Z}.scene") == "s2")
+    osc("/noupix/zone/1/scene", 3); settle()
+    check("a zone and a scene by their numbers from 1", ev(f"{Z}.scene") == "s3")
+    osc("/noupix/zone/Main/scene/Bars"); settle()
+    check("a scene in the address", ev(f"{Z}.scene") == "s1")
+    osc("/noupix/zone/Main/next"); settle()
+    check("next plays the scene after", ev(f"{Z}.scene") == "s2")
+    osc("/noupix/zone/Main/next", 0); settle()
+    check("a trigger let go (value 0) does nothing", ev(f"{Z}.scene") == "s2")
+    osc("/noupix/zone/Main/playlist/Show/next"); settle()
+    check("a playlist's next step starts it when it isn't playing", ev(f"playingList({Z}) && {Z}._play.on && {Z}.scene === 's1'"), ev(f"{Z}.scene"))
+    osc("/noupix/zone/Main/playlist/Show/next"); settle()
+    check("and plays the next step when it is", ev(f"{Z}.scene") == "s2" and ev(f"{Z}._play.on"))
+    osc("/noupix/zone/Main/playlist/Show", 0); settle()
+    check("a playlist with 0 pauses", not ev(f"{Z}._play.on"))
+    for i, want in enumerate(["s1", "s2", "s3"]):
+        osc("/noupix/cue/Main show/go"); settle(0.35)
+        if want != ev(f"{Z}.scene"): break
+    check("a cue list's GO, again and again, fires one cue after another", ev(f"{Z}.scene") == "s3", ev(f"{Z}.scene"))
+    st = ev("cueState(project.cueLists[0]).standby")
+    osc("/noupix/cue/1/back"); settle()
+    check("Back puts the cue before on standby (the list by its number)", ev("cueState(project.cueLists[0]).standby") != st)
+    osc("/noupix/zone/Main/stop"); settle(0.2)
+    check("stop fades the zone out", ev(f"!!{Z}._stopping || !{Z}.scene"))
+    log = ev("JSON.stringify(midi.log.slice(0, 20).map(e => [e.text, e.to, e.note]))")
+    osc("/noupix/nothing"); settle()
+    check("an address it doesn't know says so in the monitor", "Nothing called nothing" in ev("midi.log[0].note"), ev("midi.log[0].note"))
+    osc("/noupix/zone/Nope/level", 1); settle()
+    check("a zone that isn't there says so", "No zone called Nope" in ev("midi.log[0].note"))
+
+    # ---------- an address learnt
+    ev("midiSetLearn(true)"); osc("/fader/3", 0.6); settle(0.4)
+    check("learning: an address sent is the control waiting", ev("midi.learn.pending") == "osc:/fader/3")
+    W.locator(".mmap.new .mk").wait_for(timeout=3000)
+    check("it shows at the top of the list", "OSC /fader/3" in W.inner_text(".mmap.new .mk"))
+    col = W.evaluate("getComputedStyle(document.querySelector('.mmap.new .mk')).color")
+    check("cyan, not MIDI's yellow", col in ("rgb(63, 208, 255)", "rgb(0, 112, 143)"), col)
+    ev(f"midiLearnTarget('z:' + {Z}.id)"); ev("midiSetLearn(false)"); settle()
+    check("clicked onto Main's level: mapped", ev("project.midi.maps.some(w => w.key === 'osc:/fader/3' && w.to === 'z:' + project.zones[0].id)"))
+    ev(f"setZoneOpacity({Z}, 0.6)"); osc("/fader/3", 0.6); settle(0.2); osc("/fader/3", 0.3); settle()
+    check("the address moves the level (Pickup: from where it is)", abs(ev(f"{Z}.opacity") - 0.3) < 1e-6, ev(f"{Z}.opacity"))
+    ev(f"midiAddMap('osc:/qlab/next', 'nx:' + {Z}.id)"); ev(f"goScene({Z}, {Z}.scenes[0])"); settle()
+    osc("/qlab/next"); settle(); osc("/qlab/next"); settle()
+    check("an address with no value is a press: twice, two scenes on", ev(f"{Z}.scene") == "s3", ev(f"{Z}.scene"))
+    ev(f"midiAddMap('osc:/btn/go', 'cl:cl1')"); ev("cueStop(project.cueLists[0]); cueStandby(project.cueLists[0], project.cueLists[0].cues[0])")
+    osc("/btn/go", 1.0); settle(0.1); osc("/btn/go", 0.0); settle(0.3); osc("/btn/go", 1.0); settle(0.1); osc("/btn/go", 0.0); settle(0.3)
+    check("a TouchOSC button (1 then 0) on a cue list's GO: two presses, two cues", ev(f"{Z}.scene") == "s2", ev(f"{Z}.scene"))
+
+    # ---------- MIDI onto a cue list and a playlist's next step
+    ev("setMidiOn(true)"); settle(0.3)
+    ev("midiAddMap('midi:K:1:note:40', 'clb:cl1'); midiAddMap('midi:K:1:note:41', 'pn:' + project.zones[0].id + ':pl1')")
+    ev(f"pausePlaylist({Z}); goScene({Z}, {Z}.scenes[2])"); settle()
+    ev("midiIn({ port: 'K', ch: 1, type: 'on', num: 41, val: 127 }); midiIn({ port: 'K', ch: 1, type: 'off', num: 41, val: 0 })"); settle()
+    check("a pad on a playlist's next step: it plays", ev(f"playingList({Z}) && {Z}._play.on"))
+    s0 = ev(f"{Z}.scene")
+    ev("midiIn({ port: 'K', ch: 1, type: 'on', num: 41, val: 127 }); midiIn({ port: 'K', ch: 1, type: 'off', num: 41, val: 0 })"); settle()
+    check("pressed again: the next step", ev(f"{Z}.scene") != s0)
+    sb = ev("cueState(project.cueLists[0]).standby")
+    ev("midiIn({ port: 'K', ch: 1, type: 'on', num: 40, val: 127 })"); settle()
+    check("a pad on a cue list's Back", ev("cueState(project.cueLists[0]).standby") != sb)
+    targets = W.evaluate("[...document.querySelectorAll('.mmap select.mtarget')[0].options].map(o => o.textContent)")
+    check("the targets offer a cue list's GO and Back, and a playlist's next step", "Main show · GO" in targets and "Main show · Back" in targets and "Main · Show · next step" in targets, [t for t in targets if "Show" in t])
+
+    # ---------- DMX in, Art-Net
+    bp = ev("bridge.hello.bindPort")
+    ev("setCtlIn({ dmxInOn: true, dmxInProto: 'artnet', dmxInUni: 2 })"); pg.wait_for_function("ctlin.dmx.on", timeout=5000)
+    ev("midiAddMap('dmx:2:5', 'master'); project.midi.maps.find(w => w.key === 'dmx:2:5').takeover = 'jump'; midiSetMaster(1)")
+    v = [0] * 512; v[4] = 64
+    artdmx(bp, 2, v); settle(0.4)
+    check("the desk's first packet moves nothing: it says where everything is", ev("project.settings.master") == 1 and ev("ctlin.dmxVals[4]") == 64)
+    pg.wait_for_function("ctlin.dmx.live", timeout=3000)
+    check("the window says it receives, and from where", "Receiving from 127.0.0.1" in W.inner_text(".cin.p-dmx"), W.inner_text(".cin.p-dmx"))
+    v[4] = 128; artdmx(bp, 2, v); settle(0.4)
+    check("a mapped channel moved: the master follows (Jump)", abs(ev("project.settings.master") - 128 / 255) < 1e-6, ev("project.settings.master"))
+    artdmx(bp, 3, [255] * 512); settle(0.3)
+    check("another universe is left alone", abs(ev("project.settings.master") - 128 / 255) < 1e-6)
+    ev(f"midiAddMap('dmx:2:6', 'z:' + {Z}.id); setZoneOpacity({Z}, 1)"); v[5] = 30; artdmx(bp, 2, v); settle(0.3)
+    check("Pickup: a desk fader far from the level moves nothing", ev(f"{Z}.opacity") == 1)
+    v[5] = 255; artdmx(bp, 2, v); settle(0.3); v[5] = 100; artdmx(bp, 2, v); settle(0.3)
+    check("once it reaches it, the level follows", abs(ev(f"{Z}.opacity") - 100 / 255) < 1e-6, ev(f"{Z}.opacity"))
+    ev("midiSetLearn(true)"); v[9] = 40; v[10] = 200; artdmx(bp, 2, v); settle(0.4)
+    check("learning: of the channels moved together, the one moved most waits", ev("midi.learn.pending") == "dmx:2:11", ev("midi.learn.pending"))
+    ev("midiLearnTarget('xf'); midiSetLearn(false)")
+    check("learnt onto the X-Fader", ev("project.midi.maps.some(w => w.key === 'dmx:2:11' && w.to === 'xf')"))
+    nlog = ev("midi.log.length"); vv = list(v); vv[300] = 5; artdmx(bp, 2, vv); settle(0.3)
+    check("a channel that drives nothing: one quiet line in the monitor", ev("midi.log[0].note") == "not mapped" and ev("midi.controls.has('dmx:2:301')") is False)
+
+    # ---------- DMX in, sACN
+    ev("setCtlIn({ dmxInProto: 'sacn', dmxInUni: 6 })"); settle(0.5)
+    check("sACN: the universe shown as the desk counts it, from 1", W.locator(".cin.p-dmx input[aria-label='DMX in universe']").input_value() == "7")
+    ev("midiAddMap('dmx:6:1', 'master'); project.midi.maps.find(w => w.key === 'dmx:6:1').takeover = 'jump'")
+    sacn(6, [0]); settle(0.3); sacn(6, [51]); settle(0.4)
+    check("an sACN desk on universe 7 moves the master", abs(ev("project.settings.master") - 0.2) < 1e-6, ev("project.settings.master"))
+    sacn(6, [255], own=True); settle(0.3)
+    check("nouPix's own sACN (its CID) is never taken as a desk's", abs(ev("project.settings.master") - 0.2) < 1e-6)
+    time.sleep(3.6)
+    check("the desk gone quiet: its values held, the window says so", ev("ctlin.dmx.live") is False and "held" in W.inner_text(".cin.p-dmx"), W.inner_text(".cin.p-dmx"))
+
+    # ---------- the window: filter and colours
+    ev("ui.midiView = 'list'; ui.ctlShow = 'all'; updateMidiUI()"); settle(0.4)
+    shows = W.locator(".ctlshow button").all_inner_texts()
+    check("with three kinds in use, the header filters by protocol", [s.strip() for s in shows] == ["All", "MIDI", "OSC", "DMX in"], shows)
+    W.locator(".ctlshow button", has_text="DMX in").click(); settle(0.3)
+    keys = W.locator(".mmap .mk").all_inner_texts()
+    check("DMX in only: the list shows its mappings alone", keys and all(k.startswith("DMX") for k in keys), keys)
+    ev("ui.midiView = 'bay'; updateMidiUI()"); settle(0.6)
+    check("in the patch bay too, its wires violet", W.locator(".bctl").count() == W.locator(".bctl.p-dmx").count() > 0
+          and W.evaluate("getComputedStyle(document.querySelector('.bwires .wire.p-dmx')).stroke") in ("rgb(192, 139, 255)", "rgb(107, 63, 184)"))
+    W.locator(".ctlshow button", has_text="All").click(); ev("ui.midiView = 'list'; updateMidiUI()"); settle(0.4)
+    W.locator(".cin.p-osc button", has_text="Addresses").click(); settle(0.3)
+    txt = W.inner_text(".oschelp")
+    check("Addresses… lists this project's: its zones, playlist and cue list", "/noupix/zone/Main/level" in txt and "/noupix/cue/Main%20show/go" in txt and "/noupix/zone/Main/playlist/Show/next" in txt)
+    W.locator(".oschelp footer button").click(); settle(0.2)
+    pg.wait_for_function("document.querySelector('.ftag:not([hidden])')", timeout=2000)
+    check("a slider a desk channel drives has its tag in DMX's colour", ev("[...document.querySelectorAll('.master .ftag')].some(t => t.classList.contains('p-dmx') || t.classList.contains('p-osc'))")
+          or ev("[...document.querySelectorAll('.ftag.p-dmx, .ftag.p-osc')].length > 0"))
+
+    # ---------- files
+    data = ev("serialize()")
+    keys = [w["key"] for w in json.loads(data)["midi"]["maps"]]
+    check("the project keeps OSC and DMX mappings", "osc:/fader/3" in keys and "dmx:2:5" in keys)
+    fixed = ev("""JSON.stringify(fixMidi({ maps: [{ key: 'osc:/ok', to: 'master' }, { key: 'osc:no slash', to: 'master' }, { key: 'dmx:1:600', to: 'master' },
+      { key: 'dmx:1:0', to: 'master' }, { key: 'dmx:4:512', to: 'xf' }, { key: 'osc:/a b', to: 'master' }] }).maps.map(w => w.key))""")
+    check("their repair keeps addresses and channels 1 to 512 only", json.loads(fixed) == ["osc:/ok", "dmx:4:512"], fixed)
+    f = json.loads(ev("midiMapsFile()"))
+    check("a mappings file holds them too", any(w["key"].startswith("osc:") for w in f["maps"]) and any(w["key"].startswith("dmx:") for w in f["maps"]))
+    n0 = ev("project.midi.maps.length"); ev("midiClearMaps()"); ev(f"midiLoadMaps({json.dumps(f)}, false)")
+    check("and load back", ev("project.midi.maps.length") == n0)
+    ev("undo(); undo()"); settle(0.2)
+
+    # ---------- off
+    W.click(".mwhead button:text('Turn off')"); settle(0.6)
+    check("Turn off stops MIDI, OSC and DMX in", not ev("ui.midiOn || ui.oscOn || ui.dmxInOn") and ev("ctlin.osc.on") is False and ev("ctlin.dmx.on") is False)
+    s0 = ev("project.settings.master"); osc("/noupix/master", 0.9); settle(0.3)
+    check("off, OSC does nothing", ev("project.settings.master") == s0)
+    # a port taken
+    busy = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); busy.bind(("0.0.0.0", OSC + 5))
+    ev(f"setCtlIn({{ oscOn: true, oscPort: {OSC + 5} }})"); settle(0.6)
+    check("a port another program has: the window says so", "taken" in W.inner_text(".cin.p-osc"), W.inner_text(".cin.p-osc"))
+    busy.close()
+    check("no errors", not errs, errs[:3])
+    br.close()
+finally:
+    bridge.terminate()
+print("FAILED:", fails or "none")
+sys.exit(1 if fails else 0)

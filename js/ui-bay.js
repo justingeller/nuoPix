@@ -20,7 +20,7 @@ function bayToggle(key) {
 // The controls in the bay, as in the list: the mapped ones, and while learning the one just moved; in the user's
 // order (midiKeyOrder)
 function bayKeys() {
-  const keys = project.midi.maps.map(w => w.key);
+  const keys = project.midi.maps.map(w => w.key).filter(ctlShows);
   if (midi.learn.on && midi.learn.pending) keys.push(midi.learn.pending);
   return midiKeyOrder(keys);
 }
@@ -86,8 +86,8 @@ function bayControls() {
     h('h3', null, 'Controls'),
     keys.length ? keys.map(key => {
       const k = midiKeyParts(key), ws = project.midi.maps.filter(w => w.key === key), lost = ws.filter(w => !midiTarget(w.to)).length;
-      const row = h('div', { class: 'bctl' + (L.on && L.pending === key ? ' new' : '') + (ws.length ? '' : ' loose'), 'data-key': key, onmouseenter: () => bayHover(key), onmouseleave: () => bayHover(null), title: k.port + '. Drag it to put it in another place; drag from its dot to what it should move.' },
-        h('span', { class: 'pgrip', 'aria-hidden': 'true' }), h('span', { class: 'mk' }, midiKeyLabel(key)), h('small', null, `ch${k.ch}` + (ports.size > 1 ? ' · ' + k.port : '') + (lost ? ` · ${lost} missing` : '')),
+      const row = h('div', { class: 'bctl p-' + k.proto + (L.on && L.pending === key ? ' new' : '') + (ws.length ? '' : ' loose'), 'data-key': key, onmouseenter: () => bayHover(key), onmouseleave: () => bayHover(null), title: k.port + '. Drag it to put it in another place; drag from its dot to what it should move.' },
+        h('span', { class: 'pgrip', 'aria-hidden': 'true' }), h('span', { class: 'mk' }, midiKeyLabel(key)), h('small', null, (k.proto === 'osc' ? 'OSC' : k.proto === 'dmx' ? 'DMX ' + dmxUniLabel(k.uni) : `ch${k.ch}` + (ports.size > 1 ? ' · ' + k.port : '')) + (lost ? ` · ${lost} missing` : '')),
         h('button', { class: 'x', type: 'button', title: ws.length ? 'Forget this control and its mappings' : 'Forget this control', 'aria-label': 'Forget ' + midiKeyFull(key), onclick: e => { e.stopPropagation(); midiForget(key); } }, icon('x')),
         h('span', { class: 'cval' }, h('i', { class: 'cbar', 'data-cbar': key })), bayDot('out', key));
       bayDrag(row, key);
@@ -138,12 +138,12 @@ function bayTargets() {
     const head = bayRow('z:' + z.id, z.name + ' level');
     const subs = z.scenes.map(sc => bayRow(`sc:${z.id}:${sc.id}`, sc.name, 'sub'))
       .concat(z.scenes.length ? [bayRow('nx:' + z.id, 'Next scene', 'sub')] : [])
-      .concat(z.playlists.map(pl => bayRow(`pl:${z.id}:${pl.id}`, pl.name + ' (playlist)', 'sub')));
+      .concat(z.playlists.flatMap(pl => [bayRow(`pl:${z.id}:${pl.id}`, pl.name + ' (playlist)', 'sub'), bayRow(`pn:${z.id}:${pl.id}`, pl.name + ' · next step', 'sub')]));
     rows.push(bayGroup('z:' + z.id, head, subs, open.has('z:' + z.id) ? 0 : subs.length ? `${z.scenes.length} scene${z.scenes.length === 1 ? '' : 's'}, ${z.playlists.length} playlist${z.playlists.length === 1 ? '' : 's'}` : 0));
   }
   if (project.cueLists.length || project.timelines.length) {
     rows.push(h('h3', null, 'Cue lists and timelines'));
-    if (project.cueLists.length) rows.push(bayRow('vm:cues', 'Cue lists master'), ...project.cueLists.map(L => bayRow('cl:' + L.id, L.name + ' · GO', 'sub')));
+    if (project.cueLists.length) rows.push(bayRow('vm:cues', 'Cue lists master'), ...project.cueLists.flatMap(L => [bayRow('cl:' + L.id, L.name + ' · GO', 'sub'), bayRow('clb:' + L.id, L.name + ' · Back', 'sub')]));
     if (project.timelines.length) rows.push(bayRow('vm:tl', 'Timelines master'), ...project.timelines.map(T => bayRow('tlp:' + T.id, T.name + ' · play', 'sub')));
   }
   rows.push(h('h3', null, 'Macros'));
@@ -282,7 +282,7 @@ function bayWires() {
     const a = bayXY(ao, box), b = bayXY(end.el, box);
     if (a.edge && b.edge) continue;
     const sel = bay.sel === w.id, lit = sel || bay.hover === w.key || bay.hover === w.to, heat = midiHeat(w);
-    const d = bayCurve(a, b), cls = ['wire', sel && 'sel', lit && 'lit', end.folded && 'folded', (a.edge || b.edge) && 'edge', w.to.startsWith('p:') && 'fx'].filter(Boolean).join(' ');
+    const d = bayCurve(a, b), cls = ['wire', 'p-' + ctlProto(w.key), sel && 'sel', lit && 'lit', end.folded && 'folded', (a.edge || b.edge) && 'edge', w.to.startsWith('p:') && 'fx'].filter(Boolean).join(' ');
     // while its control moves it glows, and fades out once it stops (no blinking when several move at once)
     paths.push(`<path class="hit" data-wire="${w.id}" d="${d}"/>${heat ? `<path class="glow" d="${d}" style="opacity:${heat.toFixed(2)}"/>` : ''}<path class="${cls}" d="${d}"/>`);
     if (sel) mid = { x: a.x, y: a.y, side: 'left' };   // its settings open under the control, clear of what it drives

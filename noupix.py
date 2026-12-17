@@ -160,6 +160,7 @@ class ArtNet:
         self.wled = WledFinder(self.found)   # WLEDs set to sACN never hear ArtPoll: found by mDNS
         self.owner = None  # the window allowed to send: the last one that switched Art-Net on
         self.held = None   # last frame from the owner, repeated if the window stalls
+        self.dmx_in = None  # ArtDmx that comes in: ControlIn's, while DMX in is on
         self.holding = False
         threading.Thread(target=self._recv_loop, daemon=True).start()
         threading.Thread(target=self._hold_loop, daemon=True).start()
@@ -361,6 +362,8 @@ class ArtNet:
                 node = parse_poll_reply(data, addr)
                 if node:
                     self.found(node)
+            elif struct.unpack("<H", data[8:10])[0] == OP_DMX and self.dmx_in:
+                self.dmx_in(data, addr)   # DMX in from a lighting desk (ControlIn)
 
     def found(self, node):
         """A device that answered: kept, and told to every window. A device that now answers from another address
@@ -453,6 +456,306 @@ def parse_poll_reply(d, addr):
 
 
 # --------------------------------------------------------------------------- WLED
+
+# --------------------------------------------------------------------------- control in: OSC and DMX
+# Other programs and lighting desks drive nouPix as MIDI controllers do. The bridge listens and passes what comes in to
+# the window that switched it on, which maps it as it maps MIDI ({"t": "ctlin"} from the window sets it up):
+#   OSC on a UDP port (8000 by default): every message, bundles opened, as {"t": "osc", "from", "m": [[address, args]]}
+#   DMX in on one universe, Art-Net (on the socket that sends it, 6454) or sACN (5568, its multicast group joined):
+#   the channels that changed, as {"t": "dmxin", "uni", "from", "ch": [[channel 1-512, value 0-255]]}; the first
+#   packet from a desk gives where every channel is ("all"), so nothing jumps when a mapping starts.
+OSC_PORT = 8000
+SACN_IN_PORT = int(os.environ.get("NOUPIX_SACN_IN_PORT") or SACN_PORT)
+
+
+def osc_string(d, i):
+    end = d.index(b"\x00", i)
+    return d[i:end].decode("utf-8", "replace"), (end + 4) & ~3
+
+
+def parse_osc(d, depth=0):
+    """The messages in an OSC packet, [(address, [args])]: a message, or a bundle of them (its time tag ignored: what
+    comes in plays now). Numbers, strings and true/false; anything else is None. A packet that is no OSC gives []."""
+    out = []
+    try:
+        if d[:8] == b"#bundle\x00":
+            i = 16
+            while i + 4 <= len(d) and depth < 8:
+                n = struct.unpack(">i", d[i:i + 4])[0]
+                if n <= 0 or i + 4 + n > len(d):
+                    break
+                out += parse_osc(d[i + 4:i + 4 + n], depth + 1)
+                i += 4 + n
+            return out
+        if d[:1] != b"/":
+            return []
+        addr, i = osc_string(d, 0)
+        args = []
+        if i < len(d) and d[i:i + 1] == b",":
+            tags, i = osc_string(d, i)
+            for t in tags[1:]:
+                if t == "i":
+                    args.append(struct.unpack(">i", d[i:i + 4])[0]); i += 4
+                elif t == "f":
+                    v = struct.unpack(">f", d[i:i + 4])[0]; i += 4
+                    args.append(v if v == v and abs(v) != float("inf") else 0.0)
+                elif t == "h":
+                    args.append(struct.unpack(">q", d[i:i + 8])[0]); i += 8
+                elif t == "d":
+                    v = struct.unpack(">d", d[i:i + 8])[0]; i += 8
+                    args.append(v if v == v and abs(v) != float("inf") else 0.0)
+                elif t in "sS":
+                    s, i = osc_string(d, i); args.append(s)
+                elif t == "b":
+                    n = struct.unpack(">i", d[i:i + 4])[0]; i += 4 + ((n + 3) & ~3); args.append(None)
+                elif t in "cmr":
+                    i += 4; args.append(None)
+                elif t == "T":
+                    args.append(True)
+                elif t == "F":
+                    args.append(False)
+                elif t in "NI":
+                    args.append(None)
+                elif t in "[]":
+                    continue
+                else:
+                    break
+        return [(addr, args)]
+    except (ValueError, struct.error):
+        return out
+
+
+def osc_message(addr, *args):
+    """An OSC message, for the tests and for answering: ints, floats, strings and True/False"""
+    def pad(b):
+        return b + b"\x00" * (4 - len(b) % 4)
+    tags, data = ",", b""
+    for a in args:
+        if a is True or a is False:
+            tags += "T" if a else "F"
+        elif isinstance(a, int):
+            tags += "i"; data += struct.pack(">i", a)
+        elif isinstance(a, float):
+            tags += "f"; data += struct.pack(">f", a)
+        else:
+            tags += "s"; data += pad(str(a).encode("utf-8"))
+    return pad(addr.encode("utf-8")) + pad(tags.encode("utf-8")) + data
+
+
+def parse_artdmx(d):
+    """(universe, channels) of an ArtDmx packet, or None. The universe is Art-Net's 15 bits, as nouPix counts it."""
+    if len(d) < 18 or d[:8] != ARTNET_ID or struct.unpack("<H", d[8:10])[0] != OP_DMX:
+        return None
+    n = struct.unpack(">H", d[16:18])[0]
+    return d[14] | (d[15] & 0x7F) << 8, d[18:18 + min(n, 512)]
+
+
+def parse_sacn(d):
+    """(universe as nouPix counts it, one lower than on the wire, channels) of an E1.31 data packet with DMX in it
+    (start code 0), or None: other start codes, preview data and a stream that ends are left alone."""
+    if len(d) < 126 or d[4:16] != SACN_ROOT[4:16] or d[18:22] != b"\x00\x00\x00\x04" or d[40:44] != b"\x00\x00\x00\x02":
+        return None
+    if d[112] & 0xC0 or d[117] != 0x02 or d[125] != 0:   # preview (bit 7) or terminated (bit 6); DMP set property; start code
+        return None
+    count = struct.unpack(">H", d[123:125])[0]
+    return struct.unpack(">H", d[113:115])[0] - 1, d[126:126 + max(0, min(count - 1, 512))]
+
+
+class ControlIn:
+    """OSC and DMX in, for the window that switched them on (one at a time, as Art-Net out has one)"""
+
+    def __init__(self, art):
+        self.art = art
+        self.ws = None
+        self.lock = threading.Lock()
+        self.osc_sock, self.osc_port, self.osc_error, self.osc_from = None, 0, "", ""
+        self.dmx, self.dmx_error, self.dmx_last, self.dmx_from, self.dmx_seen = None, "", None, "", 0.0
+        self.sacn_sock, self.sacn_group = None, None
+        self.own, self.own_at = set(), 0.0
+        art.dmx_in = self.artnet
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def configure(self, ws, msg):
+        """{"t": "ctlin", "osc": {"on", "port"}, "dmx": {"on", "proto", "uni"}} from a window"""
+        osc, dmx = msg.get("osc") or {}, msg.get("dmx") or {}
+        with self.lock:
+            self.ws = ws if (osc.get("on") or dmx.get("on")) else (None if self.ws is ws else self.ws)
+            try:
+                port = max(1, min(65535, int(osc.get("port") or OSC_PORT)))
+            except (TypeError, ValueError):
+                port = OSC_PORT
+            if not osc.get("on"):
+                self._close_osc()
+            elif not self.osc_sock or self.osc_port != port:
+                self._open_osc(port)
+            if dmx.get("on"):
+                try:
+                    uni = max(0, min(32767, int(dmx.get("uni") or 0)))
+                except (TypeError, ValueError):
+                    uni = 0
+                want = {"proto": "sacn" if dmx.get("proto") == "sacn" else "artnet", "uni": uni}
+                if want != self.dmx:
+                    self.dmx, self.dmx_last, self.dmx_from, self.dmx_seen, self.dmx_error = want, None, "", 0.0, ""
+                    self._close_sacn()
+                    if want["proto"] == "sacn":
+                        self._open_sacn(uni)
+                    elif self.art.bind_error:   # 6454 taken by another program: desks' Art-Net goes to it, not here
+                        self.dmx_error = "Art-Net in needs UDP %d: %s" % (ARTNET_PORT, self.art.bind_error)
+            else:
+                self.dmx = None
+                self._close_sacn()
+        self.status(ws)
+
+    def status(self, ws=None):
+        ws = ws or self.ws
+        if not ws:
+            return
+        live = bool(self.dmx) and time.time() - self.dmx_seen < 2.5
+        ws.send_json({"t": "ctlin",
+                      "osc": {"on": bool(self.osc_sock), "port": self.osc_port, "error": self.osc_error, "from": self.osc_from},
+                      "dmx": {"on": bool(self.dmx), "error": self.dmx_error, "from": self.dmx_from, "live": live,
+                              "artnetPort": self.art.bind_port}})
+
+    def release(self, ws):
+        with self.lock:
+            if self.ws is ws:
+                self.ws = None
+                self._close_osc()
+                self.dmx = None
+                self._close_sacn()
+
+    def _tell(self, msg):
+        ws = self.ws
+        if ws:
+            ws.send_json(msg)
+
+    # OSC
+    def _open_osc(self, port):
+        self._close_osc()
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.bind(("0.0.0.0", port))
+        except OSError as e:
+            s.close()
+            self.osc_error = "UDP %d is taken (%s): is another OSC program listening there?" % (port, e.strerror or e)
+            self.osc_port = port
+            return
+        self.osc_sock, self.osc_port, self.osc_error, self.osc_from = s, port, "", ""
+        threading.Thread(target=self._osc_loop, args=(s,), daemon=True).start()
+        log("OSC: listening on UDP %d" % port)
+
+    def _close_osc(self):
+        s, self.osc_sock = self.osc_sock, None
+        self.osc_error = ""
+        if s:
+            try:
+                s.close()
+            except OSError:
+                pass
+
+    def _osc_loop(self, s):
+        while self.osc_sock is s:
+            try:
+                data, addr = s.recvfrom(65535)
+            except OSError:
+                break
+            msgs = parse_osc(data)
+            if not msgs:
+                continue
+            first = addr[0] != self.osc_from
+            self.osc_from = addr[0]
+            self._tell({"t": "osc", "from": addr[0], "m": [[a, x] for a, x in msgs[:64]]})
+            if first:
+                self.status()
+
+    # DMX in
+    def _is_own(self, addr):
+        """A packet this bridge sent to itself (to a broadcast address, or a controller on this computer)"""
+        if addr[1] != self.art.bind_port:
+            return False
+        now = time.time()
+        if now - self.own_at > 10:
+            self.own, self.own_at = set(local_ips()) | {"127.0.0.1"}, now
+        return addr[0] in self.own
+
+    def artnet(self, data, addr):
+        d = self.dmx
+        if not d or d["proto"] != "artnet" or self._is_own(addr):
+            return
+        got = parse_artdmx(data)
+        if got and got[0] == d["uni"]:
+            self._dmx(got[1], addr[0])
+
+    def _open_sacn(self, uni):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # desks and visualisers on this computer listen too
+        if hasattr(socket, "SO_REUSEPORT"):
+            try:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+            except OSError:
+                pass
+        try:
+            s.bind(("0.0.0.0", SACN_IN_PORT))
+        except OSError as e:
+            s.close()
+            self.dmx_error = "UDP %d is taken (%s)" % (SACN_IN_PORT, e.strerror or e)
+            return
+        group = sacn_group(uni + 1)
+        for ip in ["0.0.0.0"] + [n["ip"] for n in network_interfaces()]:
+            try:
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group) + socket.inet_aton(ip))
+            except OSError:
+                pass
+        self.sacn_sock, self.sacn_group = s, group
+        threading.Thread(target=self._sacn_loop, args=(s,), daemon=True).start()
+
+    def _close_sacn(self):
+        s, self.sacn_sock = self.sacn_sock, None
+        if s:
+            try:
+                s.close()
+            except OSError:
+                pass
+
+    def _sacn_loop(self, s):
+        while self.sacn_sock is s:
+            try:
+                data, addr = s.recvfrom(1024)
+            except OSError:
+                break
+            d = self.dmx
+            got = parse_sacn(data)
+            if d and got and got[0] == d["uni"] and data[22:38] != SACN_CID:   # not nouPix's own stream
+                self._dmx(got[1], addr[0])
+
+    def _dmx(self, vals, ip):
+        vals = bytes(vals).ljust(512, b"\x00")
+        last, self.dmx_last = self.dmx_last, vals
+        was = time.time() - self.dmx_seen < 2.5
+        self.dmx_seen, first = time.time(), ip != self.dmx_from or not was
+        self.dmx_from = ip
+        uni = self.dmx["uni"] if self.dmx else 0
+        if last is None:
+            self._tell({"t": "dmxin", "uni": uni, "from": ip, "all": list(vals)})
+        else:
+            ch = [[i + 1, vals[i]] for i in range(512) if vals[i] != last[i]]
+            if ch:
+                self._tell({"t": "dmxin", "uni": uni, "from": ip, "ch": ch})
+        if first:
+            self.status()
+
+    def _watch(self):
+        """Tells the window when the desk goes quiet: its values are held, and the window says so"""
+        live = False
+        while True:
+            time.sleep(1.0)
+            now = bool(self.dmx) and time.time() - self.dmx_seen < 2.5
+            if now != live:
+                live = now
+                if not now:
+                    self.dmx_last = None   # when it comes back, its first packet tells where everything is again
+                self.status()
+
 
 # A WLED set to E1.31 (sACN) listens on 5568 only, so it never hears ArtPoll on 6454, and sACN has no way to ask who
 # is listening. WLED announces itself with mDNS instead (_wled._tcp), and its JSON API tells how it receives: so a
@@ -1976,7 +2279,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 if op == 2:
                     art.frame_from(ws, payload)
                 elif op == 1:
-                    self.handle_message(art, ws, payload, self.server.remote, vin_message, self.server.startup)
+                    self.handle_message(art, ws, payload, self.server.remote, vin_message, self.server.startup, self.server.ctlin)
         except (ConnectionError, OSError, ValueError):
             pass
         finally:
@@ -1988,9 +2291,10 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 art.release(ws)
                 log("The nouPix window closed or disconnected while its output was on.")
             self.server.remote.host_gone(ws)
+            self.server.ctlin.release(ws)
 
     @staticmethod
-    def handle_message(art, ws, payload, remote=None, vin=None, startup=None):
+    def handle_message(art, ws, payload, remote=None, vin=None, startup=None, ctlin=None):
         try:
             msg = json.loads(payload.decode("utf-8"))
         except ValueError:
@@ -2014,6 +2318,8 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
             remote.route(ws, msg)
         elif msg.get("t") == "rhttp" and remote:
             remote.answer(ws, msg)
+        elif msg.get("t") == "ctlin" and ctlin:
+            ctlin.configure(ws, msg)
         elif msg.get("t") == "poll":
             # WLEDs answer mDNS, whatever port Art-Net has here
             ifaces = msg.get("ifaces")
@@ -2614,6 +2920,7 @@ def run(args, background):
     server.artnet = art
     server.remote = Remote()
     server.vin = VideoIn(args.ndi_lib, args.omt_lib)
+    server.ctlin = ControlIn(art)
     server.startup = Startup(args.project)
     url = "http://%s:%d/" % (shown_host(args), server.server_address[1])
 
