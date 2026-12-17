@@ -47,7 +47,7 @@ import urllib.parse
 import uuid
 import webbrowser
 
-VERSION = "1.6.7"
+VERSION = "1.7.0"
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 ARTNET_PORT = 6454
 WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
