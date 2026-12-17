@@ -41,6 +41,7 @@ function bayLinks() {
 const bayDot = (dir, id) => h('span', { class: 'bdot ' + dir, ['data-' + dir]: id });
 // What a target row moves it with: a slider for a fader, a button for the rest (the row is what learning picks)
 function bayWidget(t, T) {
+  if (T.kind === 'pick') return h('span', { class: 'bpick', 'data-bp': t }, T.now());   // what it picked last
   if (T.kind === 'fader') {
     const r = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: T.get(), 'aria-label': T.label, 'data-bv': t });
     r.addEventListener('input', () => { const X = midiTarget(t); if (X) X.set(parseFloat(r.value)); updateMidiUI(); });
@@ -137,13 +138,13 @@ function bayTargets() {
   for (const z of project.zones.slice().reverse()) {
     const head = bayRow('z:' + z.id, z.name + ' level');
     const subs = z.scenes.map(sc => bayRow(`sc:${z.id}:${sc.id}`, sc.name, 'sub'))
-      .concat(z.scenes.length ? [bayRow('nx:' + z.id, 'Next scene', 'sub')] : [])
-      .concat(z.playlists.flatMap(pl => [bayRow(`pl:${z.id}:${pl.id}`, pl.name + ' (playlist)', 'sub'), bayRow(`pn:${z.id}:${pl.id}`, pl.name + ' · next step', 'sub')]));
+      .concat(z.scenes.length ? [bayRow('nx:' + z.id, 'Next scene', 'sub'), bayRow('sv:' + z.id, 'Scene by value', 'sub')] : [])
+      .concat(z.playlists.flatMap(pl => [bayRow(`pl:${z.id}:${pl.id}`, pl.name + ' (playlist)', 'sub'), bayRow(`pn:${z.id}:${pl.id}`, pl.name + ' · next step', 'sub'), bayRow(`pv:${z.id}:${pl.id}`, pl.name + ' · step by value', 'sub')]));
     rows.push(bayGroup('z:' + z.id, head, subs, open.has('z:' + z.id) ? 0 : subs.length ? `${z.scenes.length} scene${z.scenes.length === 1 ? '' : 's'}, ${z.playlists.length} playlist${z.playlists.length === 1 ? '' : 's'}` : 0));
   }
   if (project.cueLists.length || project.timelines.length) {
     rows.push(h('h3', null, 'Cue lists and timelines'));
-    if (project.cueLists.length) rows.push(bayRow('vm:cues', 'Cue lists master'), ...project.cueLists.flatMap(L => [bayRow('cl:' + L.id, L.name + ' · GO', 'sub'), bayRow('clb:' + L.id, L.name + ' · Back', 'sub')]));
+    if (project.cueLists.length) rows.push(bayRow('vm:cues', 'Cue lists master'), ...project.cueLists.flatMap(L => [bayRow('cl:' + L.id, L.name + ' · GO', 'sub'), bayRow('clb:' + L.id, L.name + ' · Back', 'sub'), bayRow('cv:' + L.id, L.name + ' · cue by value', 'sub')]));
     if (project.timelines.length) rows.push(bayRow('vm:tl', 'Timelines master'), ...project.timelines.map(T => bayRow('tlp:' + T.id, T.name + ' · play', 'sub')));
   }
   rows.push(h('h3', null, 'Macros'));
@@ -374,6 +375,7 @@ function bayUpdate(D) {
   }
   for (const b of $$('.bay [data-cbar]', D)) { const c = midi.controls.get(b.dataset.cbar); b.style.width = c ? c.last * 100 + '%' : '0'; }
   for (const r of $$('.bay [data-bv]', D)) { const T = midiTarget(r.dataset.bv); if (T && D.activeElement !== r) r.value = T.get(); }
+  for (const b of $$('.bay [data-bp]', D)) { const T = midiTarget(b.dataset.bp); if (T && T.kind === 'pick') b.textContent = T.now(); }
   for (const b of $$('.bay [data-bb]', D)) { const T = midiTarget(b.dataset.bb); if (T && T.kind === 'toggle') { b.textContent = T.get() > 0.5 ? 'On' : 'Off'; b.classList.toggle('on', T.get() > 0.5); } }
   bayWires();
 }

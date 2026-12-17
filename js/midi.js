@@ -77,6 +77,12 @@ function midiTarget(t) {
     const L = cueListOf(t.slice(3));
     return L ? { kind: 'trigger', label: L.name + ' · GO', get: () => 0, set: () => cueTileGo(L) } : null;
   }
+  // picked by value: a channel's value is the number of the cue (or, in a zone, of its scene or its playlist's step)
+  if (t.startsWith('cv:')) {
+    const L = cueListOf(t.slice(3));
+    return L ? { kind: 'pick', label: L.name + ' · cue by value', get: () => 0, set: () => {}, count: () => L.cues.length,
+      now: () => { const c = cueOf(L, cueState(L).cur); return c ? 'Cue ' + c.num : '—'; }, pick: i => { const c = L.cues[i - 1]; if (c) cueGo(L, c); } } : null;
+  }
   if (t.startsWith('clb:')) {
     const L = cueListOf(t.slice(4));
     return L ? { kind: 'trigger', label: L.name + ' · Back', get: () => 0, set: () => cueBack(L) } : null;
@@ -95,6 +101,13 @@ function midiTarget(t) {
     return sc ? { kind: 'trigger', label: `${z.name} · ${sc.name}`, get: () => (z.scene === sc.id ? 1 : 0), set: () => goScene(z, sc), flash: () => zoneBack(z) } : null;
   }
   if (k === 'nx') return { kind: 'trigger', label: z.name + ' · next scene', get: () => 0, set: () => midiNextScene(z), flash: () => zoneBack(z) };
+  if (k === 'sv') return { kind: 'pick', label: z.name + ' · scene by value', get: () => 0, set: () => {}, count: () => z.scenes.length,
+    now: () => { const sc = z.scenes.find(s => s.id === z.scene); return sc ? sc.name : '—'; }, pick: i => { const sc = z.scenes[i - 1]; if (sc) goScene(z, sc); } };
+  if (k === 'pv') {
+    const pl = z.playlists.find(p => String(p.id) === id);
+    return pl ? { kind: 'pick', label: `${z.name} · ${pl.name} · step by value`, get: () => 0, set: () => {}, count: () => pl.steps.length,
+      now: () => (playingList(z) === pl && z._play ? 'Step ' + (z._play.i + 1) : '—'), pick: i => { if (pl.steps[i - 1]) playlistDo(z, pl, 'play', i - 1); } } : null;
+  }
   // a playlist's next step; a press starts it when it doesn't play, so one button plays a show through
   if (k === 'pn') {
     const pl = z.playlists.find(p => String(p.id) === id);
@@ -277,8 +290,14 @@ function midiApply(w, c, type) {
   const T = midiTarget(w.to);
   if (!T) return;
   w._hit = performance.now();
+  // picked by value: plays when the number it picks changes (0 picks nothing), so a value held doesn't play again
+  if (T.kind === 'pick') {
+    const i = ctlPickOf(w, c);
+    if (i !== w._sv) { w._sv = i; if (i > 0 && i <= T.count()) T.pick(i); }
+    return;
+  }
   if (T.kind !== 'fader' || type !== 'cc') {
-    const press = type === 'cc' ? c >= 0.5 : type === 'on', was = !!w._down;
+    const was = !!w._down, press = type === 'cc' ? ctlPressed(w, c, was) : type === 'on';
     w._down = press;
     // Flash: on while held (a scene plays, a fader goes full), and back to how it was when let go
     if (w.mode === 'flash') {
@@ -303,6 +322,25 @@ function midiApply(w, c, type) {
   w._last = c; w._picked = true;
   T.set(c);
   w._set = T.get();   // where it went: a list or whole numbers go in steps
+}
+// A control's value as its protocol counts it: DMX 0–255, MIDI and the rest 0–127
+const ctlRaw = (w, c) => Math.round(c * (w.key.startsWith('dmx:') ? 255 : 127));
+// The number a value picks: each value one (value 3, the third), or steps of 5 (1–5 the first, 6–10 the second…)
+const ctlPickOf = (w, c) => { const v = ctlRaw(w, c); return v <= 0 ? 0 : w.step === 5 ? Math.ceil(v / 5) : v; };
+// Where a DMX channel counts as pressed: its mapping's 'at' (1–255, 128 at first). Let go once it is back below that by
+// a margin (up to 25), so a slow fade around it never plays twice; at 255 it plays only at full.
+const ctlAt = w => (Number.isInteger(w.at) && w.at >= 1 && w.at <= 255 ? w.at : 128);
+function ctlPressed(w, c, was) {
+  if (!w.key.startsWith('dmx:')) return c >= 0.5;
+  const v = ctlRaw(w, c), at = ctlAt(w);
+  return was ? v >= at - Math.min(25, at - 1) : v >= at;
+}
+// A DMX mapping takes where its channel already is as its starting point: a fader parked up when the desk connects, or
+// when the mapping is made, isn't a fresh press, nor a value a fresh pick
+function ctlPrime(w, c) {
+  const T = midiTarget(w.to);
+  if (T && T.kind === 'pick') w._sv = ctlPickOf(w, c);
+  else w._down = ctlPressed(w, c, false);
 }
 // Whether a fader mapped to t has picked it up: a slider shows the fader's line faint until it has
 function midiPicked(w) {

@@ -67,7 +67,7 @@ function openMidiWindow() {
   const w = window.open('', 'olm-midi', 'popup,width=1180,height=760');
   if (!w) { toast('The MIDI window could not open: allow pop-up windows for this page.', 'err'); return; }
   midiWin = w;
-  const d = dressWindow(w, 'MIDI · nouPix', 'midiwin');
+  const d = dressWindow(w, 'Control · nouPix', 'midiwin');
   w.addEventListener('keydown', e => {
     if (e.key === 'Escape' && midi.learn.on) midiSetLearn(false);
     // the patch bay: Delete removes the wire picked, Esc lets it go
@@ -324,9 +324,10 @@ function midiTargetSelect(w, pick = to => midiSetMap(w.id, { to })) {
       opt('z:' + z.id, z.name + ' level'),
       z.scenes.map(sc => opt(`sc:${z.id}:${sc.id}`, `${z.name} · ${sc.name}`)),
       z.scenes.length ? opt('nx:' + z.id, z.name + ' · next scene') : null,
-      z.playlists.map(pl => [opt(`pl:${z.id}:${pl.id}`, `${z.name} · ${pl.name} (playlist)`), opt(`pn:${z.id}:${pl.id}`, `${z.name} · ${pl.name} · next step`)]))),
+      z.scenes.length ? opt('sv:' + z.id, z.name + ' · scene by value') : null,
+      z.playlists.map(pl => [opt(`pl:${z.id}:${pl.id}`, `${z.name} · ${pl.name} (playlist)`), opt(`pn:${z.id}:${pl.id}`, `${z.name} · ${pl.name} · next step`), opt(`pv:${z.id}:${pl.id}`, `${z.name} · ${pl.name} · step by value`)]))),
     project.cueLists.length || project.timelines.length ? h('optgroup', { label: 'Cue lists and timelines' },
-      project.cueLists.length ? opt('vm:cues', 'Cue lists master') : null, project.cueLists.map(L => [opt('cl:' + L.id, L.name + ' · GO'), opt('clb:' + L.id, L.name + ' · Back')]),
+      project.cueLists.length ? opt('vm:cues', 'Cue lists master') : null, project.cueLists.map(L => [opt('cl:' + L.id, L.name + ' · GO'), opt('clb:' + L.id, L.name + ' · Back'), opt('cv:' + L.id, L.name + ' · cue by value')]),
       project.timelines.length ? opt('vm:tl', 'Timelines master') : null, project.timelines.map(T => opt('tlp:' + T.id, T.name + ' · play'))) : null,
     fx.map(src => h('optgroup', { label: src.name + ' (effect)' }, controlsOf(src).map(i => `p:${src.id}:${i.NAME}`).filter(t => midiTarget(t)).map(t => opt(t, midiTargetLabel(t))))));
 }
@@ -336,7 +337,18 @@ function midiTargetSelect(w, pick = to => midiSetMap(w.id, { to })) {
 function midiHow(w) {
   const T = midiTarget(w.to), k = midiKeyParts(w.key);
   if (!T) return null;
-  const seg = (key, opts) => h('span', { class: 'seg mini' }, opts.map(([v, label, tip]) => h('button', { type: 'button', class: w[key] === v ? 'on' : '', title: tip, onclick: () => midiSetMap(w.id, { [key]: v }) }, label)));
+  const seg = (key, opts, now = w[key]) => h('span', { class: 'seg mini' }, opts.map(([v, label, tip]) => h('button', { type: 'button', class: now === v ? 'on' : '', title: tip, onclick: () => midiSetMap(w.id, { [key]: v }) }, label)));
+  if (T.kind === 'pick') return seg('step', [[1, 'Value = number', 'Value 1 the first, 2 the second…; 0 nothing'], [5, 'Steps of 5', '1–5 the first, 6–10 the second…; 0 nothing']], w.step === 5 ? 5 : 1);
+  // a DMX channel on something played or switched: where it fires, typed
+  if (k.proto === 'dmx' && !(T.kind === 'fader' && k.type !== 'note')) return h('span', { class: 'mhow' }, midiHowSeg(w, T, k, seg), dmxAtInput(w));
+  return midiHowSeg(w, T, k, seg);
+}
+function dmxAtInput(w) {
+  const at = ctlAt(w);
+  return h('label', { class: 'mat', title: `It plays when the channel reaches ${at}, and again once it has gone back below ${at - Math.min(25, at - 1)}. 255: only at full.` }, 'at',
+    h('input', { type: 'number', min: 1, max: 255, value: at, 'aria-label': 'Fires at', onchange: e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 255) midiSetMap(w.id, { at: v }); else e.target.value = at; } }));
+}
+function midiHowSeg(w, T, k, seg) {
   if (T.kind === 'fader' && k.type !== 'note') return seg('takeover', [['pickup', 'Pickup', 'It follows once the fader reaches it'], ['jump', 'Jump', 'It goes where the fader is at once']]);
   if (T.kind === 'fader') return seg('mode', [['toggle', 'Toggle', 'Each press: full, then off'], ['hold', 'Hold', 'Full while held, off when let go'], ['flash', 'Flash', 'Full while held, back where it was when let go']]);
   if (T.kind === 'toggle') return seg('mode', [['toggle', 'Toggle', 'Each press turns it on or off'], k.type !== 'note' ? ['hold', 'Follow', 'On while the control is up: a fader past the middle, a button held or latched'] : ['hold', 'Hold', 'On while held'],

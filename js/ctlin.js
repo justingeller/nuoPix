@@ -181,15 +181,22 @@ function oscAddresses() {
 function dmxIn(m) {
   const uni = numOr(m.uni, ui.dmxInUni);
   if (m.from !== MIDI_VIRTUAL) { ctlin.dmx.from = m.from || ctlin.dmx.from; ctlin.dmx.live = true; }   // the virtual controller is no desk
-  if (Array.isArray(m.all)) { m.all.slice(0, 512).forEach((v, i) => { ctlin.dmxVals[i] = clamp(v | 0, 0, 255); }); updateMidiUI(); return; }
+  if (Array.isArray(m.all)) {
+    m.all.slice(0, 512).forEach((v, i) => { ctlin.dmxVals[i] = clamp(v | 0, 0, 255); });
+    // every mapping on this universe starts from where its channel is: nothing plays for the desk connecting
+    for (const w of project.midi.maps) { const k = midiKeyParts(w.key); if (k && k.proto === 'dmx' && k.uni === uni) ctlPrime(w, ctlin.dmxVals[k.num - 1] / 255); }
+    updateMidiUI(); return;
+  }
   const ch = (Array.isArray(m.ch) ? m.ch : []).filter(x => Array.isArray(x) && x[0] >= 1 && x[0] <= 512);
   if (!ch.length) return;
   let most = null, moved = 0;
   const loose = [];
   for (const [n, v0] of ch) {
-    const v = clamp(v0 | 0, 0, 255), d = Math.abs(v - ctlin.dmxVals[n - 1]);
+    const v = clamp(v0 | 0, 0, 255), was = ctlin.dmxVals[n - 1], d = Math.abs(v - was);
     ctlin.dmxVals[n - 1] = v;
     const key = `dmx:${uni}:${n}`, mapped = project.midi.maps.some(w => w.key === key);
+    // a mapping made since the desk connected starts from where the channel was
+    for (const w of project.midi.maps) if (w.key === key && w._down === undefined && w._sv === undefined) ctlPrime(w, was / 255);
     if (midi.learn.on) { if (v > 0 && d >= moved) { moved = d; most = [key, n, v]; } else if (!mapped) loose.push(n); }
     if (mapped && !(midi.learn.on && most && most[0] === key)) dmxControl(key, n, v);
     else if (!mapped && !midi.learn.on) loose.push(n);
