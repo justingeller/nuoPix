@@ -335,6 +335,33 @@ function midiDisconnect(id) {
   commit(); updateMidiUI();
   if (w) toast(`Removed ${midiKeyFull(w.key)} → ${midiTargetLabel(w.to)}. ${MOD}Z brings it back.`);
 }
+// Every mapping removed at once (one step of undo); the controls stay known
+function midiClearMaps() {
+  const n = project.midi.maps.length;
+  project.midi.maps = [];
+  midi.learn.pending = null;
+  commit(); updateMidiUI();
+  toast(`Removed ${n} mapping${n === 1 ? '' : 's'}. ${MOD}Z brings them back.`);
+}
+// The mappings as a file of their own, to keep a controller's setup and load it into this show or another
+function midiMapsFile() {
+  return JSON.stringify({ format: 'noupix-midi', version: 1, maps: project.midi.maps, order: project.midi.order }, replacer, 2);
+}
+// A mappings file read back: in place of the mappings there (replace) or added to them; repaired as a project's are, and
+// what it drives that this project hasn't said. False when the file holds no mappings.
+function midiLoadMaps(data, add) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.maps)) return false;
+  const now = add ? project.midi : { maps: [], order: [] };
+  // (each mapping with an id of its own; the order of the controls as it was, then the file's)
+  const m = fixMidi({ maps: now.maps.concat(data.maps.map(w => Object.assign({}, w, { id: null }))), order: now.order.concat(Array.isArray(data.order) ? data.order : []) });
+  const got = m.maps.length - now.maps.length;
+  project.midi = m;
+  for (const w of project.midi.maps) w._picked = false;
+  commit(); updateMidiUI();
+  const missing = m.maps.slice(now.maps.length).filter(w => !midiTarget(w.to)).length;
+  toast(`${add ? 'Added' : 'Loaded'} ${got} mapping${got === 1 ? '' : 's'}.` + (missing ? ` ${missing} drive${missing === 1 ? 's' : ''} something this project hasn't: shown as missing.` : ''), missing ? 'warn' : undefined);
+  return true;
+}
 // A control not wanted any more: its mappings go, and it is forgotten until it moves again
 function midiForget(key) {
   project.midi.maps = project.midi.maps.filter(w => w.key !== key);

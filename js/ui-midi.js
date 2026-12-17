@@ -137,6 +137,45 @@ const midiTabSig = () => JSON.stringify([ui.midiOn, midi.status, midi.ports, ui.
 // The effects in the project: in a zone's layers or in its scenes (so a playlist moving on doesn't change the list)
 const midiEffects = () => [...new Set(project.zones.flatMap(z => z.layers.concat(...z.scenes.map(sc => sc.layers)).map(L => L.src)))].filter(id => { const s = id && srcById(id); return s && s.kind === 'isf'; }).sort();
 
+/* ---------- the mappings as a whole: saved, loaded, removed ---------- */
+// One show, several controllers: each controller's mappings saved to a file of their own and loaded when it's used
+// (a mapping only answers its own controller, by its port's name, so several can also stay in the project together)
+function mapsMenu(anchor) {
+  const n = project.midi.maps.length;
+  menu(anchor, [
+    ['Save mappings…', () => {
+      download(`${(project.name || 'nouPix').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'nouPix'} MIDI.noupixmidi`, midiMapsFile());
+      toast(`Saved ${n} mapping${n === 1 ? '' : 's'} to a file.`);
+    }, { disabled: !n, title: 'A file with every mapping, to load into this show or another' }],
+    ['Load mappings…', () => loadMapsFile(), { title: 'Mappings from a file: in place of these, or added to them' }],
+    ['Remove all mappings', () => confirmBox('Remove all mappings?', `All ${n} go. The controllers stay listed. ${MOD}Z brings them back.`, 'Remove all', midiClearMaps), { disabled: !n }],
+  ]);
+}
+function loadMapsFile() {
+  const D = uiDocNow(), inp = h('input', { type: 'file', accept: '.noupixmidi,.json,application/json', hidden: true });
+  inp.addEventListener('change', async () => {
+    const f = inp.files[0]; inp.remove();
+    if (!f) return;
+    let data = null;
+    try { data = JSON.parse(await f.text()); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.maps)) { toast(`${f.name} holds no MIDI mappings.`, 'warn'); return; }
+    const k = data.maps.length;
+    if (!project.midi.maps.length) { midiLoadMaps(data, false); return; }
+    // with mappings here already: in their place, or as well
+    const close = () => bg.remove();
+    const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-label': 'Load mappings' },
+        h('header', null, 'Load mappings'),
+        h('div', { class: 'mb' }, h('p', null, `${f.name} has ${k} mapping${k === 1 ? '' : 's'}. Put them in place of the ${project.midi.maps.length} here, or add them?`)),
+        h('footer', null, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { close(); midiLoadMaps(data, true); } }, 'Add'),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => { close(); midiLoadMaps(data, false); } }, 'Replace'))));
+    D.body.append(bg);
+  });
+  D.body.append(inp);
+  inp.click();
+}
+
 /* ---------- what the MIDI window shows ---------- */
 function renderMidiWindow(D) {
   midiSig = midiTabSig(); midiLogShown = null;
@@ -147,6 +186,7 @@ function renderMidiWindow(D) {
     ui.midiOn ? h('span', { class: 'mwhint' + (L.on ? ' on' : '') }, midiHint()) : h('span', { class: 'fill' }),
     ui.midiOn ? seg([['list', 'List'], ['bay', 'Patch bay']], ui.midiView === 'bay' ? 'bay' : 'list', v => { ui.midiView = v; bay.sel = null; savePrefs(); updateMidiUI(); }) : null,
     ui.midiOn && midi.status === 'ok' ? h('span', { class: 'pill' + (n ? ' ok' : ' warn') }, h('span', { class: 'dot' }), `${n} controller${n === 1 ? '' : 's'}`) : null,
+    ui.midiOn ? gbtn({ icon: 'more', label: 'Mappings', cls: 'mwmaps', title: 'Mappings: save them to a file, load them from one, or remove them all', onclick: e => mapsMenu(e.currentTarget) }) : null,
     ui.midiOn ? h('button', { class: 'btn sm ghost', type: 'button', title: 'Stop listening to MIDI on this computer', onclick: () => setMidiOn(false) }, 'Turn off') : null);
   let body;
   if (!ui.midiOn) {
