@@ -2127,7 +2127,7 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
         })
 
         def stats():
-            last_p, last_f, last_t = art.packets, art.frames, time.time()
+            last_p, last_f, last_e, last_t = art.packets, art.frames, art.errors, time.time()
             while ws.alive:
                 time.sleep(1.0)
                 # A ping every second, which browsers answer by themselves (minimised or busy too). A window silent
@@ -2139,9 +2139,11 @@ class Handler(MediaHandler, http.server.BaseHTTPRequestHandler):
                 ws.send(b"", 9)
                 now = time.time()
                 dt = max(1e-3, now - last_t)
+                # errors: those of the last second only, so "Send error" goes once sending works again (a controller's
+                # address put right, the Mac's Local Network permission given) and the app needn't be restarted
                 ws.send_json({"t": "stats", "pps": round((art.packets - last_p) / dt), "fps": round((art.frames - last_f) / dt, 1),
-                              "errors": art.errors, "lastError": art.last_error})
-                last_p, last_f, last_t = art.packets, art.frames, now
+                              "errors": art.errors - last_e, "lastError": art.last_error})
+                last_p, last_f, last_e, last_t = art.packets, art.frames, art.errors, now
         threading.Thread(target=stats, daemon=True).start()
 
         try:
