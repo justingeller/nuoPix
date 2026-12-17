@@ -41,6 +41,7 @@
       "identity": null,
       "minimumSystemVersion": "12.0",
       "extendInfo": {
+        "NSLocalNetworkUsageDescription": "JGPix sends Art-Net, sACN and DDP to your LED controllers and finds them on your network.",
         "NSMicrophoneUsageDescription": "JGPix listens to the music to find its beat (Settings → Tempo).",
         "NSCameraUsageDescription": "JGPix plays a camera or a capture card (Camera input, Video input) on your fixtures.",
         "UTImportedTypeDeclarations": [
