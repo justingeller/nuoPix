@@ -249,7 +249,7 @@ function ctlIn(key, c, type, entry, mid) {
     // It goes to something clicked first, though.
     const start = type !== 'off' && !(type === 'cc' && c === 0);
     if (start && midi.learn.target) { midiConnect(key, midi.learn.target, midi.learn.only); entry.note = 'learnt'; }
-    else if (start && midi.learnt !== key) { midi.learn.pending = key; entry.note = 'learning: choose what it should move'; }
+    else if (start && midi.learnt !== key) { midi.learn.pending = key; ctlReveal(key); entry.note = 'learning: choose what it should move'; }
     else if (midi.learnt === key) {
       // the control just learnt already does what it was learnt onto, learning on or not: it is seen to work
       const ws = midiMapsFor(key);
@@ -327,7 +327,10 @@ function midiLearnTarget(t, only = false) {
 // the MIDI window, from a mapping's list). A control that drives something already does this as well (only this, with
 // only: Alt held on the click). A fader or knob learnt onto something that is on or off follows it (Hold: on while it
 // is past the middle); a button toggles it.
+// A control being learnt or mapped is never hidden by the Control window's filter by protocol: it goes back to All
+function ctlReveal(key) { if (ui.ctlShow && ui.ctlShow !== 'all' && ctlProto(key) !== ui.ctlShow) { ui.ctlShow = 'all'; savePrefs(); } }
 function midiConnect(key, to, only = false) {
+  ctlReveal(key);
   midi.learn.pending = null; midi.learn.target = null;
   midi.learnt = key;
   const mine = project.midi.maps.filter(w => w.key === key && w.to !== to);
@@ -350,6 +353,7 @@ function midiNewMap(key, to) {
 }
 // A mapping made by hand (a wire drawn in the patch bay): another control on the same thing stays
 function midiAddMap(key, to) {
+  ctlReveal(key);
   if (!midiTarget(to)) return;
   if (project.midi.maps.some(w => w.key === key && w.to === to)) { toast(`${midiKeyLabel(key)} already does that.`); return; }
   project.midi.maps.push(midiNewMap(key, to));

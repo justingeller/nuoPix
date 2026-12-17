@@ -92,7 +92,7 @@ function bayControls() {
         h('span', { class: 'cval' }, h('i', { class: 'cbar', 'data-cbar': key })), bayDot('out', key));
       bayDrag(row, key);
       return row;
-    }) : h('p', { class: 'note' }, 'Press Learn and move a control: it shows here.'));
+    }) : project.midi.maps.length ? null : h('p', { class: 'note' }, 'Press Learn and move a control: it shows here.'), ctlHiddenNote());
 }
 // Dragging a control up or down puts it in another place (in the list view too): it follows the pointer, the others
 // slide out of its way, and let go, it glides into its place. Its wires follow it.

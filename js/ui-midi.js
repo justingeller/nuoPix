@@ -194,6 +194,16 @@ function ctlProtos() {
 }
 const ctlShown = () => (ctlProtos().length > 1 && ctlProtos().includes(ui.ctlShow) ? ui.ctlShow : 'all');
 const ctlShows = key => { const s = ctlShown(); return s === 'all' || ctlProto(key) === s; };
+// What the filter hides, said where the controls are: "2 OSC controls hidden", with All to show them
+function ctlHiddenNote() {
+  const s = ctlShown();
+  if (s === 'all') return null;
+  const by = {};
+  for (const k of new Set(project.midi.maps.map(w => w.key))) if (!ctlShows(k)) by[ctlProto(k)] = (by[ctlProto(k)] || 0) + 1;
+  const parts = Object.entries(by).map(([p, n]) => `${n} ${CTL_NAMES[p]} control${n === 1 ? '' : 's'}`);
+  return parts.length ? h('p', { class: 'note ctlhidden' }, `${parts.join(', ')} hidden. `,
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => { ui.ctlShow = 'all'; savePrefs(); updateMidiUI(); } }, 'Show all')) : null;
+}
 const thisComputer = () => ((bridge.hello && bridge.hello.interfaces) || []).find(ip => !ip.startsWith('127.')) || 'this computer';
 function ctlSwitch(on, label, set) {
   return h('label', { class: 'cswitch' }, h('input', { type: 'checkbox', checked: !!on, 'aria-label': label, onchange: e => set(e.target.checked) }), h('span', null, on ? 'On' : 'Off'));
@@ -346,7 +356,7 @@ function midiMaps() {
   const fresh = key ? h('div', { class: 'mmap new p-' + ctlProto(key), title: midiKeyParts(key).port }, h('span', { class: 'mk' }, midiKeyFull(key), h('small', null, 'new')),
     midiTargetSelect({ key, to: '' }, to => midiConnect(key, to)), h('span', { class: 'muted' }, 'or click it')) : null;
   return h('div', { class: 'mcol mmaps' }, h('h3', null, maps.length ? `Mappings · ${maps.length}` : 'Mappings'),
-    h('div', { class: 'mlist' }, fresh, ...rows, maps.length || key ? null : h('p', { class: 'note' }, 'None yet: press Learn, move a control, then choose what it moves.')));
+    h('div', { class: 'mlist' }, fresh, ...rows, maps.length || key ? null : project.midi.maps.length ? null : h('p', { class: 'note' }, 'None yet: press Learn, move a control, then choose what it moves.'), ctlHiddenNote()));
 }
 // The monitor folds to its heading
 function midiMonitor() {

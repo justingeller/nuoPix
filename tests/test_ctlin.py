@@ -206,6 +206,21 @@ try:
     check("a slider a desk channel drives has its tag in DMX's colour", ev("[...document.querySelectorAll('.master .ftag')].some(t => t.classList.contains('p-dmx') || t.classList.contains('p-osc'))")
           or ev("[...document.querySelectorAll('.ftag.p-dmx, .ftag.p-osc')].length > 0"))
 
+    # ---------- the filter never hides what is being learnt
+    ev("ui.midiView = 'bay'; ui.ctlShow = 'midi'; updateMidiUI()"); settle(0.5)
+    check("MIDI only: the bay says how many others it hides, with Show all", "hidden" in W.inner_text(".bctls") and W.locator(".bctls .ctlhidden button").count() == 1, W.inner_text(".bctls")[:200])
+    ev("setCtlIn({ oscOn: true })"); settle(0.3)
+    ev("midiSetLearn(true)"); osc("/touch/slider", 0.4); settle(0.5)
+    check("an OSC control learnt while MIDI only shows: the filter goes back to All and it shows", ev("ui.ctlShow") == "all" and W.locator('.bctl[data-key="osc:/touch/slider"]').count() == 1)
+    ev("midiLearnTarget('tap'); midiSetLearn(false)"); settle(0.4)
+    check("mapped, it stays in view with its wire", W.locator('.bctl[data-key="osc:/touch/slider"]').count() == 1 and W.locator(".bwires .wire.p-osc").count() >= 1)
+    ev("ui.ctlShow = 'midi'; updateMidiUI()"); settle(0.3); W.locator(".bctls .ctlhidden button").click(); settle(0.4)
+    check("Show all shows them again", ev("ui.ctlShow") == "all" and W.locator('.bctl[data-key="osc:/touch/slider"]').count() == 1)
+    ev("ui.midiView = 'list'; updateMidiUI()"); settle(0.3)
+    ev("ui.ctlShow = 'osc'; savePrefs()")
+    check("the filter is never kept for the next start: nouPix always opens on All", not ev("UI_PREFS.includes('ctlShow')") and "ctlShow" not in ev("JSON.stringify(store.get('noupix.ui') || {})"))
+    ev("ui.ctlShow = 'all'; updateMidiUI()")
+
     # ---------- files
     data = ev("serialize()")
     keys = [w["key"] for w in json.loads(data)["midi"]["maps"]]
