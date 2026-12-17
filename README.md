@@ -42,7 +42,7 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 <table>
 <tr>
-<td width="68%"><img src="docs/images/feature-midi.webp" alt="The MIDI patch bay: controller faders and pads wired to the master, blackout, zone levels, scenes and an effect's control"></td>
+<td width="68%"><img src="docs/images/feature-midi.webp" alt="The Control window's patch bay: OSC addresses and DMX in channels wired to the master, blackout, zone levels, a cue list and a macro"></td>
 <td width="32%"><img src="docs/images/feature-phone.webp" alt="The Remote page on a phone: each zone with its level, its playlist and its scenes"></td>
 </tr>
 </table>
