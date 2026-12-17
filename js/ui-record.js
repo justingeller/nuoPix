@@ -34,12 +34,27 @@ function recordDialog(given = {}) {
   if (!looks.includes(o.look)) o.look = looks[0] || '';
   if (!given.video && !given.look && o.kind === 'video' && !vids.length) o.kind = 'live';
   if (o.dir === null) o.dir = ui.recDir || '';
+  if (o.out == null) o.out = ui.recOut || '';
   const own = { name: o.name };   // a name typed stays; until then it follows what is recorded
   const suggested = () => (o.kind === 'video' ? (srcById(o.video) || {}).name || '' : o.kind === 'render' ? o.look : project.zones.map(z => (z.scenes.find(s => s.id === z.scene) || {}).name).find(Boolean) || 'Recording').replace(/\.(mp4|m4v|mov|webm|mkv|ogv)$/i, '').trim();
   const field = (label, ...el) => h('div', { class: 'recrow' }, h('label', null, label), ...el);
   const top = h('div', { class: 'recform' }), shelf = h('div', { class: 'reclist' });
   const go = h('button', { class: 'btn primary', type: 'button' }, 'Record');
-  let files = [], dir = '', mapNow = null;
+  let files = [], dir = '', outDir = '', mapNow = null;
+  // the folder button: the computer's own window for choosing a folder (the bridge opens it), for recordings or exports
+  const folderBtn = (what, after) => {
+    const b = gbtn({ icon: 'folder', cls: 'recpick', label: what === 'out' ? 'Choose the exports folder' : 'Choose the recordings folder', title: 'Choose a folder', onclick: async () => {
+      b.disabled = true;
+      const r = await recAsk('/recordings/choose', { what, start: what === 'out' ? o.out || outDir : o.dir || dir });
+      b.disabled = false;
+      if (r.error) { toast(r.error, 'err'); return; }
+      if (!r.dir) return;
+      if (what === 'out') { o.out = ui.recOut = r.dir; } else { o.dir = ui.recDir = r.dir; }
+      savePrefs();
+      after();
+    } });
+    return b;
+  };
 
   const close = () => { D.removeEventListener('keydown', key, true); bg.remove(); recWindow = null; };
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -71,7 +86,7 @@ function recordDialog(given = {}) {
         if (only.length) says.push(`${only.join(', ')} ${only.length === 1 ? 'follows' : 'follow'} something live (music, a camera, a stream or touch). Record this one live instead.`);
       } else says.push('There is no scene yet. Store one first.');
     }
-    parts.push(field('Name', nameIn), field('Frame rate', seg(REC_RATES.map(r => [r, String(r)]), o.fps, v => { o.fps = v; tell(); }), h('span', { class: 'unit' }, 'a second')), field('Folder', dirIn));
+    parts.push(field('Name', nameIn), field('Frame rate', seg(REC_RATES.map(r => [r, String(r)]), o.fps, v => { o.fps = v; tell(); }), h('span', { class: 'unit' }, 'a second')), field('Folder', dirIn, folderBtn('dir', () => { dirIn.value = o.dir; list(); })));
     if (o.kind !== 'render') {
       parts.push(...trigRows(draw));
       const no = recTrig().on && trigRefused();
@@ -98,16 +113,16 @@ function recordDialog(given = {}) {
     el.hidden = !t.length;
   };
   const list = async () => {
-    const r = await recAsk('/recordings?dir=' + encodeURIComponent(o.dir || ''));
+    const r = await recAsk('/recordings?' + new URLSearchParams({ dir: o.dir || '', out: o.out || '' }));
     if (!bg.isConnected) return;
-    files = r.files || []; dir = r.dir || dir;
+    files = r.files || []; dir = r.dir || dir; outDir = r.out || outDir;
     const d = top.querySelector('[aria-label="Folder"]');
     if (d) d.placeholder = dir;
     shelf.replaceChildren(h('h4', null, 'Recordings'),
       ...(r.error ? [h('p', { class: 'note warn' }, r.error)] : files.length ? files.map(one) : [h('p', { class: 'note' }, 'None in this folder yet.')]));
     tell();
   };
-  const at = file => ({ dir: o.dir || '', file });
+  const at = file => ({ dir: o.dir || '', out: o.out || '', file });
   // what is open under a recording: its preview or its export, one at a time in the whole list; pressed again, closed
   const open = (more, what, fill) => {
     const shut = !more.hidden && more.dataset.what === what;
@@ -132,7 +147,10 @@ function recordDialog(given = {}) {
   const exportBox = (box, f) => {
     const body = h('div', { class: 'recexp' }), show = k => { ui.recExport = k; savePrefs(); (k === 'scn' ? scn : fseq)(body, f); };
     const kind = ui.recExport === 'scn' ? 'scn' : 'fseq';
-    box.replaceChildren(seg([['fseq', 'Falcon Player (.fseq)'], ['scn', 'PixLite (.scn)']], kind, show), body);
+    // where exports go: Documents/JGPix/Exports at first, typed or chosen with the folder button
+    const outIn = h('input', { type: 'text', value: o.out, placeholder: outDir, spellcheck: 'false', 'aria-label': 'Exports folder', onchange: e => { o.out = ui.recOut = e.currentTarget.value.trim(); savePrefs(); } });
+    const where = h('div', { class: 'recrow' }, h('label', null, 'Exports to'), outIn, folderBtn('out', () => { outIn.value = o.out; }));
+    box.replaceChildren(seg([['fseq', 'Falcon Player (.fseq)'], ['scn', 'PixLite (.scn)']], kind, show), where, body);
     show(kind);
   };
   // An Advatek PixLite Mk3: one controller's outputs, as a SHOWTime scene for its card

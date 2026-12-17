@@ -40,7 +40,7 @@ Press **Play** on a recording in the Record window. It shows one universe at a t
 
 ## Where recordings go
 
-The folder is in the Record window. At first it is `JGPix Player/recordings` in your home folder if you have a `JGPix Player` folder there (or a `nouPix Player` one, from before), otherwise `.noupix/recordings`. A recording replaces the one with the same name.
+The folder is in the Record window. At first it is `JGPix/Recordings` in your Documents folder. Type another, or press the folder button beside it to choose one. A recording replaces the one with the same name. To play a recording in Player mode, copy it into the player's `recordings` folder (below), or choose that folder here.
 
 ## Play them in Player mode
 
@@ -57,7 +57,7 @@ A recording that can't be read is left out: its preset plays live, and the statu
 
 ## Export for Falcon Player (.fseq)
 
-In the Record window, press **Export** on a recording and choose **Falcon Player (.fseq)**. Tick the controllers that FPP drives. The `.fseq` goes next to the recording, with a table, `<name> channels.csv`.
+In the Record window, press **Export** on a recording and choose **Falcon Player (.fseq)**. Tick the controllers that FPP drives. The `.fseq` goes in the folder under **Exports to**, with a table, `<name> channels.csv`. At first that is `JGPix/Exports` in your Documents folder; type another, or press the folder button beside it to choose one.
 
 Every universe takes 512 channels in the file, one after another from channel 1: the controllers in their order, then each one's universes in theirs. In FPP, give each universe in **Channel Outputs** the start channel from the table, and 512 channels. The table counts sACN universes from 1 and Art-Net from 0, as the controllers do.
 
@@ -65,7 +65,7 @@ The file is plain by default, the kind every FPP version reads. **Compress** mak
 
 ## Export for a PixLite (.scn)
 
-Advatek's PixLite Mk3 controllers play scenes from a microSD card by themselves. The feature is called SHOWTime. Press **Export** on a recording, choose **PixLite (.scn)** and pick the controller. Each controller gets a file of its own, next to the recording. Upload it on the PixLite's own page.
+Advatek's PixLite Mk3 controllers play scenes from a microSD card by themselves. The feature is called SHOWTime. Press **Export** on a recording, choose **PixLite (.scn)** and pick the controller. Each controller gets a file of its own, in the folder under **Exports to**. Upload it on the PixLite's own page.
 
 - Patch the controller as the PixLite is: the same outputs, with the same pixels on each. The window lists what is on each output before you export.
 - Pixels have to be 8-bit RGB, at most 1,020 on an output, and patched by universes or pixels (not Man).

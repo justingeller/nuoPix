@@ -156,6 +156,7 @@ SUITES = [   # name, function, part of --quick
     ("recfile", simple("test_recfile.py", 0, 120), True),
     ("recording", simple("test_recording.py", 8292, 400), True),
     ("trigger", simple("test_trigger.py", 8298, 200), True),
+    ("recdirs", simple("test_recdirs.py", 8311, 120), True),
     ("media", simple("test_media.py", 8218, 400), True),
     ("stability", simple("test_stability.py", 8210, 900, ("5",)), False),
     ("profile", last_line("test_profile_move.py", [], 60, lambda l: "ALL PASS" in l), True),

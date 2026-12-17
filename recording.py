@@ -19,6 +19,7 @@ import os
 import queue
 import re
 import shutil
+import subprocess
 import struct
 import sys
 import threading
@@ -39,22 +40,57 @@ PREVIEW_EVERY = 1 / 15     # seconds between pictures for the player's own scree
 BLOCKS_MAX = 255           # an .fseq file's
 
 
+def jgpix_dir(sub):
+    """Documents/JGPix/<sub>, where recordings and exports go unless another folder is chosen."""
+    return os.path.join(os.path.expanduser("~"), "Documents", "JGPix", sub)
+
+
 def default_dir():
-    """The player's own folder when it is where docs/player.md suggests, so that a recording made here plays there."""
-    home = os.path.expanduser("~")
+    """Where recordings go unless the Record window names another folder: Documents/JGPix/Recordings."""
     if os.environ.get("NOUPIX_RECORDINGS_DIR"):
         return os.environ["NOUPIX_RECORDINGS_DIR"]
-    for name in ("JGPix Player", "nouPix Player"):   # the second from before the name changed
-        if os.path.isdir(os.path.join(home, name)):
-            return os.path.join(home, name, "recordings")
-    return os.path.join(home, ".noupix", "recordings")
+    return jgpix_dir("Recordings")
 
 
-def folder_of(text):
-    folder = os.path.expanduser(str(text or "").strip()) or default_dir()
+def export_dir():
+    """Where exports (.fseq, .scn) go unless another folder is chosen: Documents/JGPix/Exports. The tests' recordings
+    folder keeps them beside the recordings, so no test writes in the real Documents."""
+    if os.environ.get("NOUPIX_EXPORTS_DIR"):
+        return os.environ["NOUPIX_EXPORTS_DIR"]
+    if os.environ.get("NOUPIX_RECORDINGS_DIR"):
+        return os.environ["NOUPIX_RECORDINGS_DIR"]
+    return jgpix_dir("Exports")
+
+
+def folder_of(text, default=None):
+    folder = os.path.expanduser(str(text or "").strip()) or (default or default_dir)()
     if not os.path.isabs(folder):
         raise ValueError("Give the folder's whole path.")
     return os.path.normpath(folder)
+
+
+# The computer's own window for choosing a folder (the Record window's folder buttons). The bridge runs on the computer
+# the window is on (the local server only), so the window opens there; it waits until a folder is chosen or it is cancelled.
+def choose_folder(start, prompt):
+    start = start if start and os.path.isdir(start) else os.path.expanduser("~")
+    if sys.platform == "darwin":
+        script = ['on run argv', 'activate',
+                  'return POSIX path of (choose folder with prompt (item 1 of argv) default location (POSIX file (item 2 of argv)))', 'end run']
+        cmd = ["osascript"] + sum([["-e", l] for l in script], []) + [prompt, start]
+    elif os.name == "nt":
+        ps = ("Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+              "$d.Description = $env:JG_PROMPT; $d.SelectedPath = $env:JG_START; $d.ShowNewFolderButton = $true; "
+              "$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; "
+              "if ($d.ShowDialog($f) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output $d.SelectedPath }")
+        cmd = ["powershell", "-NoProfile", "-STA", "-Command", ps]
+    elif shutil.which("zenity"):
+        cmd = ["zenity", "--file-selection", "--directory", "--title", prompt, "--filename", start.rstrip("/") + "/"]
+    else:
+        raise ValueError("This computer has no window for choosing a folder. Type the folder's path instead.")
+    env = dict(os.environ, JG_PROMPT=prompt, JG_START=start)
+    r = subprocess.run(cmd, capture_output=True, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    path = r.stdout.decode("utf-8", "replace").strip()
+    return os.path.normpath(path) if r.returncode == 0 and path else None
 
 
 def file_name(name):
@@ -787,8 +823,10 @@ def web_get(handler, recorder, url):
     try:
         folder = folder_of(q.get("dir"))
         if url.path == "/recordings":
+            if not q.get("dir"):
+                os.makedirs(folder, exist_ok=True)
             job = recorder.job
-            handler.reply_json(200, {"dir": folder, "files": listed(folder, job["fn"] + ".part" if job else None)})
+            handler.reply_json(200, {"dir": folder, "out": folder_of(q.get("out"), export_dir), "files": listed(folder, job["fn"] + ".part" if job else None)})
             return True
         fn = one(folder, q.get("file"))
         if url.path == "/recordings/about":   # for the Record window's preview
@@ -827,11 +865,26 @@ def web_get(handler, recorder, url):
     return True
 
 
+def out_base(m, fn):
+    """An export's path without its extension: the recording's name in the exports folder (made if it isn't there)."""
+    out = folder_of(m.get("out"), export_dir)
+    os.makedirs(out, exist_ok=True)
+    name = os.path.basename(fn)
+    return os.path.join(out, name[:name.lower().rindex(EXT)])
+
+
 def web_post(handler, recorder, path, length):
-    if path not in ("/recordings/fseq", "/recordings/scn", "/recordings/delete", "/recordings/recover"):
+    if path not in ("/recordings/fseq", "/recordings/scn", "/recordings/delete", "/recordings/recover", "/recordings/choose"):
         return False
     try:
         m = json.loads(handler.rfile.read(min(length, 1 << 24)).decode("utf-8"))
+        if path == "/recordings/choose":
+            kind = "out" if m.get("what") == "out" else "dir"
+            start = folder_of(m.get("start"), export_dir if kind == "out" else default_dir)
+            os.makedirs(start, exist_ok=True)
+            got = choose_folder(start, "Choose where exports go" if kind == "out" else "Choose where recordings go")
+            handler.reply_json(200, {"ok": True, "dir": got} if got else {"ok": False, "cancel": True})
+            return True
         fn = one(folder_of(m.get("dir")), m.get("file"))
         job = recorder.job
         if job and fn in (job["fn"], job["fn"] + ".part"):
@@ -844,7 +897,7 @@ def web_post(handler, recorder, path, length):
                 raise ValueError("That recording is whole.")
             r = {"ok": True, "file": os.path.basename(recover(fn))}
         elif path == "/recordings/scn":
-            rec, base = Reader(fn), fn[:fn.lower().rindex(EXT)]
+            rec, base = Reader(fn), out_base(m, fn)
             outs = rec.header.get("outputs") or m.get("outputs")   # (one from before outputs were kept: the page's, whose patch is the same)
             i = m.get("controller")
             name = " - " + file_name(outs[i]["name"]) if isinstance(outs, list) and len(outs) > 1 and isinstance(i, int) and 0 <= i < len(outs) else ""
@@ -852,7 +905,7 @@ def web_post(handler, recorder, path, length):
             r["ok"] = True
         else:
             picked = m.get("controllers")
-            r = write_fseq(Reader(fn), fn[:fn.lower().rindex(EXT)] + ".fseq", set(map(str, picked)) if isinstance(picked, list) else None, m.get("compress") is True)
+            r = write_fseq(Reader(fn), out_base(m, fn) + ".fseq", set(map(str, picked)) if isinstance(picked, list) else None, m.get("compress") is True)
             r["ok"] = True
         handler.reply_json(200, r)
     except (OSError, ValueError, KeyError, AttributeError, TypeError, struct.error, zlib.error) as e:

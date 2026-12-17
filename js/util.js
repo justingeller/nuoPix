@@ -99,6 +99,7 @@ const LINE_ICONS = {
   audio: '<path d="M2 7v2M4.5 5v6M7 3v10M9.5 6v4"/><path d="M13 9.5v5M10.5 12h5"/>',
   snap: '<path d="M4 2v6a4 4 0 008 0V2"/><path d="M4 5h2.5M9.5 5H12"/>',
   plus: '<path d="M8 3v10M3 8h10"/>',
+  folder: '<path d="M1.5 3.5h4.5l1.5 1.5h7v7.5h-13z"/><path d="M1.5 6.5h13"/>',
   // save: a disk, for writing a colour over the one it was (Overwrite in a colour palette)
   save: '<path d="M3 3h8l2 2v8H3z"/><path d="M5.5 3v3h4.5V3"/><rect x="5.5" y="9" width="5" height="4"/>',
   // a tick and a cross, for a line's own Add and Cancel

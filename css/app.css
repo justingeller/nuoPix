@@ -1138,6 +1138,8 @@ input[type=range].grad:focus-visible { outline: 1px solid var(--accent); outline
 .recrow > input[type="text"], .recrow > select { flex: 1; min-width: 0; }
 .recrow > input[type="number"] { width: 84px; }
 .recrow .unit { color: var(--muted); }
+.recrow .gbtn.recpick { flex: 0 0 auto; height: 26px; padding: 0 4px; }
+.recrow .gbtn.recpick .li { width: 16px; height: 16px; }
 .reclist { border-top: 1px solid var(--line); padding-top: 10px; gap: 4px; }
 .reclist h4 { margin: 0 0 4px; font: 600 12px var(--label); letter-spacing: .16em; text-transform: uppercase; }
 .recone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--bg2); }
