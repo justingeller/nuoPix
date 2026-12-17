@@ -26,6 +26,10 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 ![The Scenes panel: each zone's scenes showing a snapshot of what each plays, then a cue list's and a timeline's tiles in their own rows, each row with its master](docs/images/feature-scenes.webp)
 
+**Colour palettes.** Name your show's colours and keep them in palettes, under Presets in the colour picker: pick one and the effect's colour stays linked to it. Change it once, and every layer and scene using it changes with it. Start from a mood or from colour theory round a hue.
+
+![The colour picker open over the stage: Color 1 linked to Stage red from the Festival palette, with the Festival, Sunset and Ice palettes under the presets](docs/images/feature-palettes.webp)
+
 **Cue lists and a timeline.** Run a show cue by cue with GO: each cue plays or stops scenes, sets levels and effects' controls over its fade, and can go on by itself. Or lay scenes on a timeline, a track per zone, in time with your music on as many audio tracks as you need, with eased fades, lanes, loops, markers and a track per control with keys; its tempo is found in the audio. Both can open in a window of their own, or sit as tiles in the Scenes panel, next to your scenes.
 
 ![The Timeline: the audio with markers, a head per zone over scene clips showing their snapshots with their opacity line and fade ramps, one clip unfolded with a track for its speed and a colour band, the ruler in bars and the playhead in red](docs/images/feature-timeline.webp)

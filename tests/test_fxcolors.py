@@ -136,9 +136,10 @@ try:
         k = kind(c)
         if k != "?" and (not seq or seq[-1] != k): seq.append(k)
     check("a scene's snapshot of Fixture Colors: its colours in vertical bands, in order, each once (red, white, blue)", seq == ["r", "w", "b"], (seq, px[:3]))
-    ev("""(() => { const z = olm.project.zones[0]; const S = newLayer('b-solid'); S.params = { 'b-solid': { color: [0, 1, 0, 1] } }; z.layers.push(S); commit(); })()"""); time.sleep(0.4)
+    ev("""(() => { const z = olm.project.zones[0], sc = z.scenes.at(-1); const S = newLayer('b-solid'); S.params = { 'b-solid': { color: [0, 1, 0, 1] } }; sc.layers.push(JSON.parse(JSON.stringify(S))); z.layers.push(S); commit(); })()"""); time.sleep(0.4)
     px = ev(bands)
-    check("…with another layer on top, the snapshot is the zone's picture as usual", not any(kind(c) in ("r", "b") for c in px), px[:3])
+    check("…with another layer on top in the scene, the snapshot is the scene's picture as usual", not any(kind(c) in ("r", "b") for c in px), px[:3])
+
     ev("""(() => { const z = olm.project.zones[0]; z.layers.pop(); z.layers[0].params['b-fxcolors'].colors = {}; commit(); })()"""); time.sleep(0.4)
     check("…and with no colours set, too (no bands of nothing)", ev("fxColorShot(olm.project.zones[0], 160, 90)") is None)
 
