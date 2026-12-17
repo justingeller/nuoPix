@@ -1214,6 +1214,8 @@ body.midiwin { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 
 .mwtitle { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; }
 .mwtitle svg { width: 18px; height: 18px; color: var(--midi); }
 .mwhint { flex: 1; min-width: 0; color: var(--text2); font-size: 12.5px; line-height: 1.4; }
+/* at most two lines, so the bar keeps its height whatever the hint says (all of it on pointing at it) */
+.mwhint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mwhint.on { color: var(--midi); }
 .mwhint b { font-family: var(--mono); font-weight: 500; }
 .midipanel { min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; }

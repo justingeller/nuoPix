@@ -183,10 +183,10 @@ function renderMidiWindow(D) {
   const head = h('header', { class: 'mwhead' },
     h('span', { class: 'mwtitle', html: $('#btnMidi svg').outerHTML }, 'MIDI'),
     ui.midiOn ? h('button', { class: 'btn learn' + (L.on ? ' on' : ''), type: 'button', 'aria-pressed': String(L.on), title: 'Learn: move a control, then choose what it should move. Esc stops.', onclick: () => midiSetLearn(!L.on) }, L.on ? 'Learning' : 'Learn') : null,
-    ui.midiOn ? h('span', { class: 'mwhint' + (L.on ? ' on' : '') }, midiHint()) : h('span', { class: 'fill' }),
+    ui.midiOn ? h('span', { class: 'mwhint' + (L.on ? ' on' : ''), title: midiHint().map(x => typeof x === 'string' ? x : x.textContent).join('') }, midiHint()) : h('span', { class: 'fill' }),
     ui.midiOn ? seg([['list', 'List'], ['bay', 'Patch bay']], ui.midiView === 'bay' ? 'bay' : 'list', v => { ui.midiView = v; bay.sel = null; savePrefs(); updateMidiUI(); }) : null,
     ui.midiOn && midi.status === 'ok' ? h('span', { class: 'pill' + (n ? ' ok' : ' warn') }, h('span', { class: 'dot' }), `${n} controller${n === 1 ? '' : 's'}`) : null,
-    ui.midiOn ? gbtn({ icon: 'more', label: 'Mappings', cls: 'mwmaps', title: 'Mappings: save them to a file, load them from one, or remove them all', onclick: e => mapsMenu(e.currentTarget) }) : null,
+    ui.midiOn ? gbtn({ icon: 'mapfile', text: 'Mappings', label: 'Mappings', cls: 'mwmaps', title: 'Mappings: save them to a file, load them from one, or remove them all', onclick: e => mapsMenu(e.currentTarget) }) : null,
     ui.midiOn ? h('button', { class: 'btn sm ghost', type: 'button', title: 'Stop listening to MIDI on this computer', onclick: () => setMidiOn(false) }, 'Turn off') : null);
   let body;
   if (!ui.midiOn) {
