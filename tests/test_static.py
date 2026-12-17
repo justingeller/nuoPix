@@ -42,7 +42,7 @@ finally:
 # what tells of its new versions (a comment here is a line, or the end of one, from // or # on, and /* to */)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # what may name it: the update check, and what is copied from the nouPix app's data folder
-MAY = re.compile(r"JGPix is based on|No newer nouPix|nouPix \$\{latest\} is out|[Nn]ew nouPix version|\['nouPix', 'openLedMapper'\]")
+MAY = re.compile(r"JGPix is based on|No newer nouPix|nouPix \$\{latest\} is out|[Nn]ew nouPix version|Support nouPix|\['nouPix', 'openLedMapper'\]")
 left = []
 names = ['index.html', 'login.html', 'remote.html', 'status.html', 'remote.webmanifest', 'noupix.py', 'player.py', 'desktop/main.js', 'desktop/package.json'] + ['js/' + n for n in sorted(os.listdir(os.path.join(ROOT, 'js'))) if n.endswith('.js')]
 for name in names:

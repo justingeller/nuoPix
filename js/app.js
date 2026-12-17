@@ -80,7 +80,7 @@ function updateDialog(latest, rel) {
       h('div', { class: 'mb' },
         h('p', null, `JGPix is based on nouPix ${UPSTREAM_VERSION}. To get what's new, merge nouPix ${latest} into JGPix and build it again. Installing nouPix itself doesn't update JGPix.`),
         notes ? h('div', { class: 'updnotes' }, notes) : null,
-        h('p', { class: 'note updsup' }, 'JGPix is built on nouPix, which is free. ', h('a', { href: SPONSOR_URL, target: '_blank', rel: 'noopener' }, 'Sponsors help keep new versions coming.'))),
+        h('p', { class: 'note updsup' }, 'JGPix is based on nouPix, which is free. ', h('a', { href: SPONSOR_URL, target: '_blank', rel: 'noopener' }, 'Sponsors help keep new versions coming.'))),
 
       h('footer', null,
         h('button', { class: 'btn', type: 'button', title: "Don't tell me about this version again", onclick: () => { ui.updateSkip = latest; savePrefs(); close(); } }, 'Skip this version'),
@@ -138,7 +138,7 @@ function supportAsk() {
   const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close('later'); } },
     h('div', { class: 'modal note support', role: 'dialog', 'aria-label': 'Enjoying JGPix?' },
       h('header', null, 'Enjoying JGPix?'),
-      h('div', { class: 'mb' }, h('p', null, 'JGPix is built on nouPix, which is free and open source. If it helps your work, you can support its makers on GitHub Sponsors. Every bit keeps it going.')),
+      h('div', { class: 'mb' }, h('p', null, 'JGPix is based on nouPix, which is free and open source. If it helps your work, you can support its makers on GitHub Sponsors. Every bit keeps it going.')),
       h('footer', null,
         h('button', { class: 'btn', type: 'button', onclick: () => close('never') }, 'Don’t ask again'),
         h('button', { class: 'btn', type: 'button', onclick: () => close('later') }, 'Later'),

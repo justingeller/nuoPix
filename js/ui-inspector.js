@@ -748,7 +748,7 @@ function renderSettings(body) {
   if (!REMOTE_CLIENT) {
     const ask = h('input', { type: 'checkbox', id: 'supportAsk', checked: !ui.supportNever, onchange: e => { ui.supportNever = !e.target.checked; savePrefs(); } });
     body.append(sec('Support nouPix',
-      h('p', { class: 'note' }, 'JGPix is built on nouPix, which is free and open source. If it helps your work, you can support its makers.'),
+      h('p', { class: 'note' }, 'JGPix is based on nouPix, which is free and open source. If it helps your work, you can support its makers.'),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: openSponsor }, 'Sponsor on GitHub')),
       h('label', { class: 'checkrow', for: 'supportAsk' }, ask, 'Ask me now and then')));
   }
