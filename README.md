@@ -38,7 +38,7 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 ![The Patch panel: two controllers, one on Art-Net and one on DDP with its outputs set by pixels, with their fixtures and channels](docs/images/feature-patch.webp)
 
-**Control it live.** MIDI controllers (with Learn, a patch bay and Flash pads; see [MIDI mapping](docs/midi-mapping.md)), phones and tablets on the network, and HTTP triggers for show control software.
+**Control it live.** MIDI controllers, OSC apps (TouchOSC, QLab, Resolume, TouchDesigner…) and lighting desks over DMX in (Art-Net or sACN), all learnt the same way, with a patch bay and Flash pads (see [MIDI, OSC and DMX in](docs/midi-mapping.md)); phones and tablets on the network, and HTTP triggers for show control software.
 
 <table>
 <tr>
@@ -82,7 +82,7 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 ## Learn it
 
 - **[Getting started guide (PDF)](docs/nouPix-getting-started.pdf):** from an empty project to a running show, step by step, with pictures.
-- **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
+- **[MIDI, OSC and DMX in](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, OSC app or lighting desk, macros for all zones or one zone, how each mapping moves, the patch bay.
 - **[User guide](docs/user-guide.md):** everything nouPix does, in detail.
 - To see it working first: **Project ▾ → Load demo layout**, or open one of the [examples](examples/).
 
