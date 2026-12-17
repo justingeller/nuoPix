@@ -138,7 +138,7 @@ function midiRedraw() {
   markMidi();   // again, for what the MIDI window has just drawn
 }
 // What the MIDI window is built from; when it changes, it is built again
-const midiTabSig = () => JSON.stringify([ui.midiOn, ui.oscOn, ui.oscPort, ui.dmxInOn, ui.dmxInProto, ui.dmxInUni, ui.ctlShow, ctlin.osc, ctlin.dmx.on, ctlin.dmx.error, ctlin.dmx.live, ctlin.dmx.from, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
+const midiTabSig = () => JSON.stringify([ui.midiOn, ui.oscOn, ui.oscPort, ui.dmxInOn, ui.dmxInProto, ui.dmxInUni, ui.ctlShow, ctlin.osc, ctlin.dmx.on, ctlin.dmx.error, ctlin.dmx.live, ctlin.dmx.from, ctlin.dmx.others, midi.status, midi.ports, ui.midiOff, ui.midiMon, ui.midiVc, midi.learn,
   project.midi.maps.map(w => [w.id, w.key, w.to, w.takeover, w.mode, midiTargetLabel(w.to)]), project.midi.order,
   project.zones.map(z => [z.id, z.name, z.scenes.map(s => [s.id, s.name]), z.playlists.map(p => [p.id, p.name])]),
   [project.macros].concat(project.zones.map(z => z.macros)).map(M => M && [M.color1.mode, M.color2.mode]), macroScope(), midiEffects(), ui.macroOpen, ui.midiView, ui.midiView === 'bay' ? baySig() : 0]);
@@ -222,10 +222,16 @@ function dmxInSection() {
   const state = !ui.dmxInOn ? null : d.error ? h('p', { class: 'note warn' }, d.error)
     : d.live ? h('p', { class: 'note' }, `Receiving from ${d.from}.`)
     : h('p', { class: 'note' }, `Waiting for a desk sending ${sacn ? 'sACN' : 'Art-Net'} universe ${uni.v} to ${thisComputer()}.` + (d.from ? ' It stopped: its last values are held.' : ''));
+  // DMX arriving on other universes: most often one side counts from 1 and the other from 0 (QLC+'s Universe 1 is
+  // Art-Net's 0), so it is said, with a button to listen there
+  const others = ui.dmxInOn && !d.live && Array.isArray(d.others) ? d.others.filter(o => o[0] !== ui.dmxInUni) : [];
+  const other = others.length ? h('div', { class: 'note warn cother' },
+    others.map(([u, ip]) => h('div', null, `${sacn ? 'sACN' : 'Art-Net'} is arriving on universe ${u + (sacn ? 1 : 0)} from ${ip}. `,
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => setCtlIn({ dmxInUni: u }) }, `Listen to universe ${u + (sacn ? 1 : 0)}`)))) : null;
   return h('div', { class: 'cin p-dmx' },
     h('h3', { class: 'cinhead' }, h('span', { class: 'led', 'data-led': CTL_PORTS.dmx }), 'DMX in', h('span', { class: 'fill' }), ctlSwitch(ui.dmxInOn, 'Listen to DMX in', v => setCtlIn({ dmxInOn: v }))),
     ui.dmxInOn ? [row('Protocol', seg([['artnet', 'Art-Net'], ['sacn', 'sACN']], ui.dmxInProto, v => setCtlIn({ dmxInProto: v, dmxInUni: ui.dmxInUni }))),
-      row('Universe', numInput(uni, 'v', { int: true, min: sacn ? 1 : 0, max: sacn ? 63999 : 32767, aria: 'DMX in universe', onCommit: () => setCtlIn({ dmxInUni: uni.v - (sacn ? 1 : 0) }) })), state] : null);
+      row('Universe', numInput(uni, 'v', { int: true, min: sacn ? 1 : 0, max: sacn ? 63999 : 32767, aria: 'DMX in universe', onCommit: () => setCtlIn({ dmxInUni: uni.v - (sacn ? 1 : 0) }) })), state, other] : null);
 }
 // The OSC addresses that need no learning, for this project
 function oscHelp() {

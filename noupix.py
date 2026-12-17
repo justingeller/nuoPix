@@ -161,6 +161,7 @@ class ArtNet:
         self.owner = None  # the window allowed to send: the last one that switched Art-Net on
         self.held = None   # last frame from the owner, repeated if the window stalls
         self.dmx_in = None  # ArtDmx that comes in: ControlIn's, while DMX in is on
+        self.sent = {}      # universe -> the channels of the last ArtDmx this bridge sent on it
         self.holding = False
         threading.Thread(target=self._recv_loop, daemon=True).start()
         threading.Thread(target=self._hold_loop, daemon=True).start()
@@ -264,6 +265,7 @@ class ArtNet:
             n += 1
         pkt = (ARTNET_ID + struct.pack("<H", OP_DMX) + bytes((0, 14, seq, 0, universe & 0xFF, (universe >> 8) & 0x7F))
                + struct.pack(">H", n) + data)
+        self.sent[universe & 0x7FFF] = pkt[18:]   # what went out last on it: DMX in knows its own packets by it
         try:
             self.sock.sendto(pkt, (ip, ARTNET_PORT))
             self.packets += 1
@@ -572,6 +574,7 @@ class ControlIn:
         self.dmx, self.dmx_error, self.dmx_last, self.dmx_from, self.dmx_seen = None, "", None, "", 0.0
         self.sacn_sock, self.sacn_group = None, None
         self.own, self.own_at = set(), 0.0
+        self.others, self.others_told = {}, 0.0   # universe -> (address, when): DMX on universes not listened to
         art.dmx_in = self.artnet
         threading.Thread(target=self._watch, daemon=True).start()
 
@@ -596,11 +599,14 @@ class ControlIn:
                 want = {"proto": "sacn" if dmx.get("proto") == "sacn" else "artnet", "uni": uni}
                 if want != self.dmx:
                     self.dmx, self.dmx_last, self.dmx_from, self.dmx_seen, self.dmx_error = want, None, "", 0.0, ""
+                    self.others = {}
                     self._close_sacn()
                     if want["proto"] == "sacn":
                         self._open_sacn(uni)
                     elif self.art.bind_error:   # 6454 taken by another program: desks' Art-Net goes to it, not here
-                        self.dmx_error = "Art-Net in needs UDP %d: %s" % (ARTNET_PORT, self.art.bind_error)
+                        self.dmx_error = ("Art-Net in needs UDP %d, which another program has (QLC+, a visualiser…): what is sent "
+                                          "to this computer goes to it. Quit it and start nouPix first, or turn off that "
+                                          "program's Art-Net input." % ARTNET_PORT)
             else:
                 self.dmx = None
                 self._close_sacn()
@@ -614,6 +620,7 @@ class ControlIn:
         ws.send_json({"t": "ctlin",
                       "osc": {"on": bool(self.osc_sock), "port": self.osc_port, "error": self.osc_error, "from": self.osc_from},
                       "dmx": {"on": bool(self.dmx), "error": self.dmx_error, "from": self.dmx_from, "live": live,
+                              "others": [[u, ip] for u, (ip, t) in sorted(self.others.items()) if time.time() - t < 3][:8],
                               "artnetPort": self.art.bind_port}})
 
     def release(self, ws):
@@ -669,22 +676,38 @@ class ControlIn:
                 self.status()
 
     # DMX in
-    def _is_own(self, addr):
-        """A packet this bridge sent to itself (to a broadcast address, or a controller on this computer)"""
-        if addr[1] != self.art.bind_port:
+    def _is_own(self, addr, uni, data):
+        """A packet this bridge sent to itself (to a broadcast address, or a controller on this computer): from this
+        computer, from its own port, with what it last sent on that universe. Another program on this computer (QLC+,
+        a visualiser) sending on another universe or other values is a desk like any other."""
+        if addr[1] != self.art.bind_port or self.art.sent.get(uni) is None:
             return False
         now = time.time()
         if now - self.own_at > 10:
             self.own, self.own_at = set(local_ips()) | {"127.0.0.1"}, now
-        return addr[0] in self.own
+        return addr[0] in self.own and data[18:18 + len(self.art.sent[uni])] == self.art.sent[uni]
+
+    def _other(self, uni, ip):
+        """DMX coming in on another universe than the one listened to: the window says so, as the usual mistake is a
+        universe counted from 1 on one side and from 0 on the other"""
+        now = time.time()
+        fresh = uni not in self.others or now - self.others[uni][1] > 3
+        self.others[uni] = (ip, now)
+        if fresh and now - self.others_told > 0.5:
+            self.others_told = now
+            self.status()
 
     def artnet(self, data, addr):
         d = self.dmx
-        if not d or d["proto"] != "artnet" or self._is_own(addr):
+        if not d or d["proto"] != "artnet":
             return
         got = parse_artdmx(data)
-        if got and got[0] == d["uni"]:
+        if not got or self._is_own(addr, got[0], data):
+            return
+        if got[0] == d["uni"]:
             self._dmx(got[1], addr[0])
+        else:
+            self._other(got[0], addr[0])
 
     def _open_sacn(self, uni):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -725,8 +748,11 @@ class ControlIn:
                 break
             d = self.dmx
             got = parse_sacn(data)
-            if d and got and got[0] == d["uni"] and data[22:38] != SACN_CID:   # not nouPix's own stream
-                self._dmx(got[1], addr[0])
+            if d and got and data[22:38] != SACN_CID:   # not nouPix's own stream
+                if got[0] == d["uni"]:
+                    self._dmx(got[1], addr[0])
+                else:
+                    self._other(got[0], addr[0])
 
     def _dmx(self, vals, ip):
         vals = bytes(vals).ljust(512, b"\x00")
@@ -745,15 +771,17 @@ class ControlIn:
             self.status()
 
     def _watch(self):
-        """Tells the window when the desk goes quiet: its values are held, and the window says so"""
-        live = False
+        """Tells the window when the desk goes quiet (its values are held, and the window says so), and when DMX on
+        other universes stops"""
+        live = seen = False
         while True:
             time.sleep(1.0)
             now = bool(self.dmx) and time.time() - self.dmx_seen < 2.5
-            if now != live:
-                live = now
-                if not now:
+            others = any(time.time() - t < 3 for ip, t in list(self.others.values()))
+            if now != live or others != seen:
+                if not now and live:
                     self.dmx_last = None   # when it comes back, its first packet tells where everything is again
+                live, seen = now, others
                 self.status()
 
 
