@@ -5,7 +5,7 @@
 # jump; blackout and playlists as toggles or held; scenes and the next scene on a press; ports switched off; the same
 # controller under another port name; mappings saved, undone, removed, missing; the line and the tags; refused and
 # missing Web MIDI; a burst of messages; the virtual controller.
-import os, sys, time
+import os, sys, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import CHROME_ARGS, start_bridge, app_error, FAKE_MIDI
 from playwright.sync_api import sync_playwright
@@ -48,7 +48,7 @@ try:
     check("MIDI is not asked for until it is turned on", ev("__midi.asked") == 0 and ev("midi.status") == "off" and not ev("ui.midiOn"))
     W = window()
     check("the MIDI button opens the MIDI window, big, and turns MIDI on", ev("__midi.asked") == 1 and ev("midi.status") == "ok" and ev("ui.midiOn")
-          and pg.locator("#btnMidi.on").count() == 1 and W.title() == "MIDI · nouPix" and W.locator(".midipanel .mmaps").count() == 1
+          and pg.locator("#btnMidi.on").count() == 1 and W.title() == "Control · nouPix" and W.locator(".midipanel .mmaps").count() == 1
           and W.locator(".mwhead .btn.learn").is_visible(), W.title())
     check("it has the app's look", W.evaluate("getComputedStyle(document.body).backgroundColor") == ev("getComputedStyle(document.body).backgroundColor"))
     check("the bottom panel keeps its tabs", "MIDI" not in pg.inner_text("#dockTabs"))
@@ -261,7 +261,7 @@ try:
     ev(f"zoneById('{zz}').opacity = 1; setZoneOpacity(zoneById('{zz}'), 1)"); vfader(7, 0.3); settle()
     check("with pickup, the zone waits for the fader", ev(f"zoneById('{zz}').opacity") == 1)
     vfader(7, 1.0); vfader(7, 0.4); settle()
-    check("then follows it", abs(ev(f"zoneById('{zz}').opacity") - ev("vcVals.get(28)") / 127) < 1e-6 and 0.3 < ev(f"zoneById('{zz}').opacity") < 0.5, ev(f"zoneById('{zz}').opacity"))
+    check("then follows it", abs(ev(f"zoneById('{zz}').opacity") - ev("vcVals.get(7)") / 127) < 1e-6 and 0.3 < ev(f"zoneById('{zz}').opacity") < 0.5, ev(f"zoneById('{zz}').opacity"))
     sc0 = ev(f"zoneById('{zz}').scenes[0].id"); ev(f"goScene(zoneById('{zz}'), zoneById('{zz}').scenes[1], true)"); settle()
     W.keyboard.down("5"); settle(0.1); W.keyboard.up("5"); settle(0.3)
     check("key 5 plays pad 5", ev(f"zoneById('{zz}').scene") == sc0)
@@ -271,6 +271,43 @@ try:
     W.click(".vchead .mfold"); settle()
 
     # ---------- refused, missing
+    # ---------- the mappings as a whole: saved to a file, removed, loaded in place or as well
+    import tempfile
+    ev("setMidiOn(false)"); boot("{ ports: ['nanoKONTROL2'] }"); W = window(); settle(0.3)
+    ev(f"(() => {{ project.midi.maps = []; commit(); midiConnect('midi:{K}:1:cc:7', 'master'); midiConnect('midi:{K}:1:cc:8', 'blackout'); }})()"); settle()
+    two = maps()
+    W.click(".mwhead button[aria-label='Mappings']"); settle(0.2)
+    with pg.expect_download() as di: W.click(".menu button:has-text('Save mappings')")
+    saved = json.loads(open(di.value.path()).read())
+    check("the top bar's ⋯ (Mappings) → Save mappings…: a file with every mapping", di.value.suggested_filename.endswith(".noupixmidi") and saved.get("format") == "noupix-midi"
+          and len(saved["maps"]) == 2 and not any(k.startswith("_") for w in saved["maps"] for k in w), (di.value.suggested_filename, saved.get("format")))
+    W.click(".mwhead button[aria-label='Mappings']"); settle(0.2); W.click(".menu button:has-text('Remove all mappings')"); settle(0.2)
+    W.click(".modal button:has-text('Remove all')"); settle()
+    check("Remove all mappings, after asking: none left, the controller still listed", ev("project.midi.maps.length") == 0 and W.locator(".mport .nm").count() >= 1)
+    ev("undo()"); settle()
+    check("…one step of undo brings them all back", maps() == two, maps())
+    f = tempfile.NamedTemporaryFile("w", suffix=".noupixmidi", delete=False); json.dump(saved, f); f.close()
+    def load(path):
+        W.click(".mwhead button[aria-label='Mappings']"); settle(0.2)
+        with W.expect_file_chooser() as fc: W.click(".menu button:has-text('Load mappings')")
+        fc.value.set_files(path); settle(0.4)
+    load(f.name)
+    check("Load mappings… with mappings here: asks to replace or add", W.locator(".modal[aria-label='Load mappings']").count() == 1 and "2 mappings" in W.inner_text(".modal .mb"))
+    W.click(".modal button:has-text('Add')"); settle()
+    check("…Add: as well as the ones here, each its own id", ev("project.midi.maps.length") == 4 and ev("new Set(project.midi.maps.map(w => w.id)).size") == 4)
+    load(f.name); W.click(".modal button:has-text('Replace')"); settle()
+    check("…Replace: in their place", maps() == two, maps())
+    other = dict(saved, maps=saved["maps"] + [dict(saved["maps"][0], key="midi:APC mini:1:note:12", to="z:gone-zone")])
+    g = tempfile.NamedTemporaryFile("w", suffix=".noupixmidi", delete=False); json.dump(other, g); g.close()
+    ev("project.midi.maps = []; commit()"); settle()
+    load(g.name); settle()
+    check("into a project without mappings it loads straight away; what this project hasn't is said and shown as missing",
+          ev("project.midi.maps.length") == 3 and ev("project.midi.maps.filter(w => !midiTarget(w.to)).length") == 1 and "missing" in W.inner_text("#toasts").lower(), W.inner_text("#toasts"))
+    b = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False); b.write('{"hello": 1}'); b.close()
+    load(b.name)
+    check("a file with no mappings is refused, nothing changed", ev("project.midi.maps.length") == 3 and "no MIDI mappings" in W.inner_text("#toasts"))
+    ev("setMidiOn(false)")
+
     boot("{ ports: ['nanoKONTROL2'], refuse: true }"); W = window(); settle(0.3)
     check("MIDI refused by the browser says how to allow it", ev("midi.status") == "blocked" and "refused" in W.inner_text(".mports") and pg.locator("#btnMidi.warn").count() == 1)
     W.locator(".vpad").first.click(); settle()

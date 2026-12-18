@@ -79,13 +79,18 @@ const ui = {
   // MIDI on this computer: whether it is on, the ports switched off (by name), whether the MIDI window shows its
   // monitor and its virtual controller
   midiOn: false, midiOff: [], midiMon: false, midiVc: false, midiView: 'list', bayOpen: [],
+  vcMode: 'midi', vcSet: null,   // what the virtual controller sends, and each fader's and pad's address (ui-midi.js)
+  // OSC and DMX in on this computer (ctlin.js): on, the UDP port OSC listens on; on, Art-Net or sACN, the universe
+  // a desk sends on (as nouPix counts it: sACN's shown one higher); which inputs the Control window shows ('all', 'midi'…: All at every start, kept
+  // while nouPix runs, so a filter left on never makes controls look lost)
+  oscOn: false, oscPort: 8000, dmxInOn: false, dmxInProto: 'artnet', dmxInUni: 0, ctlShow: 'all',
   // the parts of the macros opened ('color1', 'color2', 'shared'; 'links': what an effect follows, in its Parameters)
   macroOpen: [],
   theme: 'dark',   // the interface: 'dark' (black) or 'light' (white), on this computer
   autosave: false,   // every change written to the project's file too (project-io.js)
   updates: true, updateAt: 0, updateSkip: '',   // looking for a new version once a day; when it last looked; a version not to tell of (app.js)
 };
-const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
+const UI_PREFS = ['patchHelped', 'tapSpace', 'hlMode', 'contentOp', 'showContent', 'guideOp', 'showGuide', 'showGrid', 'snap', 'showLabels', 'showWiring', 'showZones', 'dockTab', 'rightTab', 'dockH', 'dockCollapsed', 'places', 'sideOpen', 'sideW', 'sceneSize', 'tlZoom', 'tlRowH', 'tlAudioFold', 'tlZFold', 'srcH', 'rightHidden', 'leftHidden', 'scanOff', 'discFilter', 'colorMode', 'midiOn', 'midiOff', 'midiMon', 'midiVc', 'midiView', 'vcMode', 'vcSet', 'oscOn', 'oscPort', 'dmxInOn', 'dmxInProto', 'dmxInUni', 'bayOpen', 'macroOpen', 'theme', 'autosave', 'updates', 'updateAt', 'updateSkip', 'supportFirst', 'supportDays', 'supportLast', 'supportNext', 'supportNever',
   'tempoSrc', 'tempoIn', 'tempoTrim', 'tempoBpb', 'tempoOn', 'tempoBpm', 'tempoLo', 'tempoHi'];
 let geomDirty = true, patchDirty = true;
 const markGeom = () => { geomDirty = true; };
@@ -106,6 +111,12 @@ function blankProject(name = 'Untitled') {
 // blackout, xf (the crossfader), z:<zone>, sc:<zone>:<scene>, nx:<zone>, pl:<zone>:<playlist>, m:<macro>, p:<source>:<control>).
 // takeover: pickup or jump, for a fader; mode: toggle or hold, for something that is on or off.
 const MIDI_KEY = /^midi:(.*):(\d{1,2}):(cc|note):(\d{1,3})$/;
+// Controls from OSC and DMX in go into the same mappings (ctlin.js): an OSC address (osc:/fader/3) or a channel of the
+// universe DMX comes in on (dmx:<universe as nouPix counts it>:<channel 1–512>). The kind of a key is its protocol.
+const OSC_KEY = /^osc:(\/[^\s#*,?[\]{}]{0,250})$/;
+const DMX_KEY = /^dmx:(\d{1,5}):(\d{1,3})$/;
+const ctlKeyOk = k => typeof k === 'string' && (MIDI_KEY.test(k) || OSC_KEY.test(k) || (DMX_KEY.test(k) && +DMX_KEY.exec(k)[2] >= 1 && +DMX_KEY.exec(k)[2] <= 512));
+const ctlProto = k => (k.startsWith('osc:') ? 'osc' : k.startsWith('dmx:') ? 'dmx' : 'midi');
 const newMidiMap = (key, to) => ({ id: uid(), key, to, takeover: 'pickup', mode: 'toggle' });
 // A group is a named set of fixtures. Its fixtures stay next to each other in the list (and so in drawing
 // order), where its first one is. One level only: no groups inside groups.

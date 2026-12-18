@@ -16,6 +16,8 @@ Pure black, so the light on the stage is the brightest thing on screen.
 | **Red** `#FF3B3B` (`--accent`) | acts | the active tool, the tab underline, the chosen half of a grouped button (a line under it), focus, the primary button, Blackout, every scene's small mark (unless the user gives it another colour; dim, bright while it plays), the red dot of the i and the arrows in the logo |
 | **White** `#FFFFFF` (`--live`) | a light is on | Art-Net on (with the app's one glow), the playing scene's edge, the playlist playing (its tab's name, play button and progress line), the source playing, the beat dot by the master and the beat lit in the Tempo bar |
 | **Yellow** `#FFD23F` (`--midi`) | MIDI, and nothing else | learn, the fader lines, CC / Note tags, MIDI wires (Tap tempo learnt onto a pad too) |
+| **Cyan** `#3FD0FF` (`--osc`) | OSC, as yellow is MIDI's | its controls, tags, wires and monitor lines in the Control window |
+| **Violet** `#C08BFF` (`--dmx`) | DMX in, as yellow is MIDI's | its controls, tags, wires and monitor lines in the Control window |
 | **Aluminium** `#DCE1E6` (`--fader`) | something you move | sliders and their fill, levels, the X-Fader, the macros' links in the patch bay, the beat band's bars and the hits under it in Tempo |
 
 What is selected (fixtures and groups on the stage and in the lists, patch rows, the selected zone and step) is

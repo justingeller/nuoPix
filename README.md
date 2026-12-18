@@ -1,4 +1,4 @@
-# nouPix 1.6.7
+# nouPix 1.7.0
 
 <img src="icons/noupix-256.png" alt="" width="96" align="right">
 
@@ -38,11 +38,11 @@ Free, open-source LED pixel mapping software for LED installations, by nouled.st
 
 ![The Patch panel: two controllers, one on Art-Net and one on DDP with its outputs set by pixels, with their fixtures and channels](docs/images/feature-patch.webp)
 
-**Control it live.** MIDI controllers (with Learn, a patch bay and Flash pads; see [MIDI mapping](docs/midi-mapping.md)), phones and tablets on the network, and HTTP triggers for show control software.
+**Control it live.** MIDI controllers, OSC apps (TouchOSC, QLab, Resolume, TouchDesigner…) and lighting desks over DMX in (Art-Net or sACN), all learnt the same way, with a patch bay and Flash pads (see [MIDI, OSC and DMX in](docs/midi-mapping.md)); phones and tablets on the network, and HTTP triggers for show control software.
 
 <table>
 <tr>
-<td width="68%"><img src="docs/images/feature-midi.webp" alt="The MIDI patch bay: controller faders and pads wired to the master, blackout, zone levels, scenes and an effect's control"></td>
+<td width="68%"><img src="docs/images/feature-midi.webp" alt="The Control window's patch bay: OSC addresses and DMX in channels wired to the master, blackout, zone levels, a cue list and a macro"></td>
 <td width="32%"><img src="docs/images/feature-phone.webp" alt="The Remote page on a phone: each zone with its level, its playlist and its scenes"></td>
 </tr>
 </table>
@@ -82,7 +82,7 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 ## Learn it
 
 - **[Getting started guide (PDF)](docs/nouPix-getting-started.pdf):** from an empty project to a running show, step by step, with pictures.
-- **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
+- **[MIDI, OSC and DMX in](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, OSC app or lighting desk, macros for all zones or one zone, how each mapping moves, the patch bay.
 - **[User guide](docs/user-guide.md):** everything nouPix does, in detail.
 - To see it working first: **Project ▾ → Load demo layout**, or open one of the [examples](examples/).
 

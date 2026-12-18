@@ -16,9 +16,28 @@ const midi = {
   learnt: null,            // the control learnt last
   t0: performance.now(),
 };
-function midiKeyParts(key) { const m = MIDI_KEY.exec(key); return m ? { port: m[1], ch: +m[2], type: m[3], num: +m[4] } : null; }
-const midiKeyLabel = key => { const k = midiKeyParts(key); return k ? `${k.type === 'cc' ? 'CC' : 'Note'} ${k.num}` : '?'; };
-const midiKeyFull = key => { const k = midiKeyParts(key); return k ? `${midiKeyLabel(key)} · ch${k.ch}` : '?'; };
+// A control's key in parts. MIDI's: its port, channel, cc or note and number; OSC's and DMX in's have a port of their own
+// (the protocol's name, so they list together), OSC its address, DMX its universe and channel (num).
+const CTL_PORTS = { osc: 'OSC', dmx: 'DMX in' };
+function midiKeyParts(key) {
+  let m = MIDI_KEY.exec(key);
+  if (m) return { proto: 'midi', port: m[1], ch: +m[2], type: m[3], num: +m[4] };
+  if ((m = OSC_KEY.exec(key))) return { proto: 'osc', port: CTL_PORTS.osc, ch: 0, type: 'osc', num: 0, addr: m[1] };
+  if ((m = DMX_KEY.exec(key))) return { proto: 'dmx', port: CTL_PORTS.dmx, ch: 0, type: 'dmx', num: +m[2], uni: +m[1] };
+  return null;
+}
+const midiKeyLabel = key => {
+  const k = midiKeyParts(key);
+  return !k ? '?' : k.proto === 'osc' ? k.addr : k.proto === 'dmx' ? `Ch ${k.num}` : `${k.type === 'cc' ? 'CC' : 'Note'} ${k.num}`;
+};
+const midiKeyFull = key => {
+  const k = midiKeyParts(key);
+  return !k ? '?' : k.proto === 'osc' ? 'OSC ' + k.addr : k.proto === 'dmx' ? `DMX ${dmxUniLabel(k.uni)} · ch ${k.num}` : `${midiKeyLabel(key)} · ch${k.ch}`;
+};
+// A short tag for what a control drives (the yellow tags in the interface): OSC's last part of its address
+const midiKeyTag = key => { const k = midiKeyParts(key); return !k ? '?' : k.proto === 'osc' ? 'OSC' : k.proto === 'dmx' ? 'DMX ' + k.num : midiKeyLabel(key); };
+// The universe DMX comes in on, as the desk counts it: sACN's one higher
+const dmxUniLabel = u => (ui.dmxInProto === 'sacn' ? 'U' + (u + 1) : 'U' + u);
 // The virtual controller (on screen, in the MIDI window) is a port too, there while it is shown
 const MIDI_VIRTUAL = 'Virtual controller';
 const midiPortLive = name => (name === MIDI_VIRTUAL ? !!(ui.midiOn && ui.midiVc) : midi.ports.some(p => p.name === name && p.state !== 'disconnected'));
@@ -58,6 +77,16 @@ function midiTarget(t) {
     const L = cueListOf(t.slice(3));
     return L ? { kind: 'trigger', label: L.name + ' · GO', get: () => 0, set: () => cueTileGo(L) } : null;
   }
+  // picked by value: a channel's value is the number of the cue (or, in a zone, of its scene or its playlist's step)
+  if (t.startsWith('cv:')) {
+    const L = cueListOf(t.slice(3));
+    return L ? { kind: 'pick', label: L.name + ' · cue by value', get: () => 0, set: () => {}, count: () => L.cues.length,
+      now: () => { const c = cueOf(L, cueState(L).cur); return c ? 'Cue ' + c.num : '—'; }, pick: i => { const c = L.cues[i - 1]; if (c) cueGo(L, c); } } : null;
+  }
+  if (t.startsWith('clb:')) {
+    const L = cueListOf(t.slice(4));
+    return L ? { kind: 'trigger', label: L.name + ' · Back', get: () => 0, set: () => cueBack(L) } : null;
+  }
   if (t.startsWith('tlp:')) {
     const T = tlOf(t.slice(4));
     return T ? { kind: 'trigger', label: T.name + ' · play', get: () => (tl.id === T.id && tl.playing ? 1 : 0), set: () => tlTilePlay(T) } : null;
@@ -72,6 +101,19 @@ function midiTarget(t) {
     return sc ? { kind: 'trigger', label: `${z.name} · ${sc.name}`, get: () => (z.scene === sc.id ? 1 : 0), set: () => goScene(z, sc), flash: () => zoneBack(z) } : null;
   }
   if (k === 'nx') return { kind: 'trigger', label: z.name + ' · next scene', get: () => 0, set: () => midiNextScene(z), flash: () => zoneBack(z) };
+  if (k === 'sv') return { kind: 'pick', label: z.name + ' · scene by value', get: () => 0, set: () => {}, count: () => z.scenes.length,
+    now: () => { const sc = z.scenes.find(s => s.id === z.scene); return sc ? sc.name : '—'; }, pick: i => { const sc = z.scenes[i - 1]; if (sc) goScene(z, sc); } };
+  if (k === 'pv') {
+    const pl = z.playlists.find(p => String(p.id) === id);
+    return pl ? { kind: 'pick', label: `${z.name} · ${pl.name} · step by value`, get: () => 0, set: () => {}, count: () => pl.steps.length,
+      now: () => (playingList(z) === pl && z._play ? 'Step ' + (z._play.i + 1) : '—'), pick: i => { if (pl.steps[i - 1]) playlistDo(z, pl, 'play', i - 1); } } : null;
+  }
+  // a playlist's next step; a press starts it when it doesn't play, so one button plays a show through
+  if (k === 'pn') {
+    const pl = z.playlists.find(p => String(p.id) === id);
+    return pl ? { kind: 'trigger', label: `${z.name} · ${pl.name} · next step`, get: () => 0,
+      set: () => { if (!pl.steps.length) return; playlistDo(z, pl, playingList(z) === pl && z._play.on ? 'next' : 'start'); } } : null;
+  }
   if (k === 'pl') {
     const pl = z.playlists.find(p => String(p.id) === id);
     return pl ? { kind: 'toggle', label: `${z.name} · ${pl.name}`, get: () => (playingList(z) === pl && z._play.on ? 1 : 0), set: v => { if (pl.steps.length) playlistDo(z, pl, v ? 'start' : 'pause'); } } : null;
@@ -195,7 +237,8 @@ function midiMapsFor(key) {
   const maps = project.midi.maps, mine = maps.filter(w => w.key === key);
   if (mine.length) return mine;
   const k = midiKeyParts(key);
-  return maps.filter(w => { const o = midiKeyParts(w.key); return o && o.ch === k.ch && o.type === k.type && o.num === k.num && !midiPortLive(o.port); });
+  if (!k || k.proto !== 'midi') return mine;
+  return maps.filter(w => { const o = midiKeyParts(w.key); return o && o.proto === 'midi' && o.ch === k.ch && o.type === k.type && o.num === k.num && !midiPortLive(o.port); });
 }
 // m: { port, ch, type: 'cc' | 'on' | 'off', num, val 0–127 }
 function midiIn(m) {
@@ -204,25 +247,31 @@ function midiIn(m) {
   const entry = { time: (performance.now() - midi.t0) / 1000, port: m.port, key, val: m.val, to: [], note: '',
     text: m.type === 'cc' ? `CC ${m.num} · ch${m.ch}` : `Note ${m.type === 'off' ? 'off' : 'on'} ${m.num} · ch${m.ch}` };
   if (!midiPortOn(m.port)) { entry.note = 'port off'; midiLog(entry); return; }
+  ctlIn(key, c, m.type, entry, m.type === 'cc' && m.val > 0 && m.val < 127);
+}
+// A control moved, whatever it comes from (MIDI, OSC, DMX in): c from 0 to 1; type 'cc' for a value (a fader, or a
+// button sending its ends), 'on' and 'off' for a pad pressed and let go; mid: it sent a value between the ends (a fader).
+// entry: the monitor's line for it.
+function ctlIn(key, c, type, entry, mid) {
   const was = midi.controls.get(key);
-  if (m.type !== 'off') midi.controls.set(key, { last: m.type === 'on' ? 1 : c, t: performance.now(), range: !!(was && was.range) || (m.type === 'cc' && m.val > 0 && m.val < 127) });
+  if (type !== 'off') midi.controls.set(key, { last: type === 'on' ? 1 : c, t: performance.now(), range: !!(was && was.range) || !!mid });
   else if (was) was.last = 0;   // a pad let go: its bar goes down
   if (midi.learn.on) {
     // A note off or a CC at 0 (a button let go, a fader at its bottom) never starts learning. The control learnt last
     // is done: its release or the rest of its move doesn't start it again, so the next click waits for a new control.
     // It goes to something clicked first, though.
-    const start = m.type !== 'off' && !(m.type === 'cc' && m.val === 0);
+    const start = type !== 'off' && !(type === 'cc' && c === 0);
     if (start && midi.learn.target) { midiConnect(key, midi.learn.target, midi.learn.only); entry.note = 'learnt'; }
-    else if (start && midi.learnt !== key) { midi.learn.pending = key; entry.note = 'learning: choose what it should move'; }
+    else if (start && midi.learnt !== key) { midi.learn.pending = key; ctlReveal(key); entry.note = 'learning: choose what it should move'; }
     else if (midi.learnt === key) {
       // the control just learnt already does what it was learnt onto, learning on or not: it is seen to work
       const ws = midiMapsFor(key);
-      for (const w of ws) midiApply(w, c, m.type);
+      for (const w of ws) midiApply(w, c, type);
       entry.to = ws.map(w => midiTargetLabel(w.to)); entry.note = 'just learnt';
     }
   } else {
     const ws = midiMapsFor(key);
-    for (const w of ws) midiApply(w, c, m.type);
+    for (const w of ws) midiApply(w, c, type);
     entry.to = ws.map(w => midiTargetLabel(w.to));
     if (!ws.length) entry.note = 'not mapped';
   }
@@ -241,8 +290,14 @@ function midiApply(w, c, type) {
   const T = midiTarget(w.to);
   if (!T) return;
   w._hit = performance.now();
+  // picked by value: plays when the number it picks changes (0 picks nothing), so a value held doesn't play again
+  if (T.kind === 'pick') {
+    const i = ctlPickOf(w, c);
+    if (i !== w._sv) { w._sv = i; if (i > 0 && i <= T.count()) T.pick(i); }
+    return;
+  }
   if (T.kind !== 'fader' || type !== 'cc') {
-    const press = type === 'cc' ? c >= 0.5 : type === 'on', was = !!w._down;
+    const was = !!w._down, press = type === 'cc' ? ctlPressed(w, c, was) : type === 'on';
     w._down = press;
     // Flash: on while held (a scene plays, a fader goes full), and back to how it was when let go
     if (w.mode === 'flash') {
@@ -268,6 +323,25 @@ function midiApply(w, c, type) {
   T.set(c);
   w._set = T.get();   // where it went: a list or whole numbers go in steps
 }
+// A control's value as its protocol counts it: DMX 0–255, MIDI and the rest 0–127
+const ctlRaw = (w, c) => Math.round(c * (w.key.startsWith('dmx:') ? 255 : 127));
+// The number a value picks: each value one (value 3, the third), or steps of 5 (1–5 the first, 6–10 the second…)
+const ctlPickOf = (w, c) => { const v = ctlRaw(w, c); return v <= 0 ? 0 : w.step === 5 ? Math.ceil(v / 5) : v; };
+// Where a DMX channel counts as pressed: its mapping's 'at' (1–255, 128 at first). Let go once it is back below that by
+// a margin (up to 25), so a slow fade around it never plays twice; at 255 it plays only at full.
+const ctlAt = w => (Number.isInteger(w.at) && w.at >= 1 && w.at <= 255 ? w.at : 128);
+function ctlPressed(w, c, was) {
+  if (!w.key.startsWith('dmx:')) return c >= 0.5;
+  const v = ctlRaw(w, c), at = ctlAt(w);
+  return was ? v >= at - Math.min(25, at - 1) : v >= at;
+}
+// A DMX mapping takes where its channel already is as its starting point: a fader parked up when the desk connects, or
+// when the mapping is made, isn't a fresh press, nor a value a fresh pick
+function ctlPrime(w, c) {
+  const T = midiTarget(w.to);
+  if (T && T.kind === 'pick') w._sv = ctlPickOf(w, c);
+  else w._down = ctlPressed(w, c, false);
+}
 // Whether a fader mapped to t has picked it up: a slider shows the fader's line faint until it has
 function midiPicked(w) {
   const T = midiTarget(w.to);
@@ -291,7 +365,10 @@ function midiLearnTarget(t, only = false) {
 // the MIDI window, from a mapping's list). A control that drives something already does this as well (only this, with
 // only: Alt held on the click). A fader or knob learnt onto something that is on or off follows it (Hold: on while it
 // is past the middle); a button toggles it.
+// A control being learnt or mapped is never hidden by the Control window's filter by protocol: it goes back to All
+function ctlReveal(key) { if (ui.ctlShow && ui.ctlShow !== 'all' && ctlProto(key) !== ui.ctlShow) { ui.ctlShow = 'all'; savePrefs(); } }
 function midiConnect(key, to, only = false) {
+  ctlReveal(key);
   midi.learn.pending = null; midi.learn.target = null;
   midi.learnt = key;
   const mine = project.midi.maps.filter(w => w.key === key && w.to !== to);
@@ -314,6 +391,7 @@ function midiNewMap(key, to) {
 }
 // A mapping made by hand (a wire drawn in the patch bay): another control on the same thing stays
 function midiAddMap(key, to) {
+  ctlReveal(key);
   if (!midiTarget(to)) return;
   if (project.midi.maps.some(w => w.key === key && w.to === to)) { toast(`${midiKeyLabel(key)} already does that.`); return; }
   project.midi.maps.push(midiNewMap(key, to));
@@ -335,6 +413,33 @@ function midiDisconnect(id) {
   commit(); updateMidiUI();
   if (w) toast(`Removed ${midiKeyFull(w.key)} → ${midiTargetLabel(w.to)}. ${MOD}Z brings it back.`);
 }
+// Every mapping removed at once (one step of undo); the controls stay known
+function midiClearMaps() {
+  const n = project.midi.maps.length;
+  project.midi.maps = [];
+  midi.learn.pending = null;
+  commit(); updateMidiUI();
+  toast(`Removed ${n} mapping${n === 1 ? '' : 's'}. ${MOD}Z brings them back.`);
+}
+// The mappings as a file of their own, to keep a controller's setup and load it into this show or another
+function midiMapsFile() {
+  return JSON.stringify({ format: 'noupix-midi', version: 1, maps: project.midi.maps, order: project.midi.order }, replacer, 2);
+}
+// A mappings file read back: in place of the mappings there (replace) or added to them; repaired as a project's are, and
+// what it drives that this project hasn't said. False when the file holds no mappings.
+function midiLoadMaps(data, add) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.maps)) return false;
+  const now = add ? project.midi : { maps: [], order: [] };
+  // (each mapping with an id of its own; the order of the controls as it was, then the file's)
+  const m = fixMidi({ maps: now.maps.concat(data.maps.map(w => Object.assign({}, w, { id: null }))), order: now.order.concat(Array.isArray(data.order) ? data.order : []) });
+  const got = m.maps.length - now.maps.length;
+  project.midi = m;
+  for (const w of project.midi.maps) w._picked = false;
+  commit(); updateMidiUI();
+  const missing = m.maps.slice(now.maps.length).filter(w => !midiTarget(w.to)).length;
+  toast(`${add ? 'Added' : 'Loaded'} ${got} mapping${got === 1 ? '' : 's'}.` + (missing ? ` ${missing} drive${missing === 1 ? 's' : ''} something this project hasn't: shown as missing.` : ''), missing ? 'warn' : undefined);
+  return true;
+}
 // A control not wanted any more: its mappings go, and it is forgotten until it moves again
 function midiForget(key) {
   project.midi.maps = project.midi.maps.filter(w => w.key !== key);
@@ -345,7 +450,7 @@ function midiForget(key) {
 }
 // The controls in order: as the user put them, then the others by port, type, channel and number
 function midiKeyOrder(keys) {
-  const at = new Map(project.midi.order.map((k, i) => [k, i])), parts = k => { const p = midiKeyParts(k); return [p.port, p.type, p.ch, p.num]; };
+  const at = new Map(project.midi.order.map((k, i) => [k, i])), parts = k => { const p = midiKeyParts(k); return [p.proto === 'midi' ? 0 : p.proto === 'osc' ? 1 : 2, p.port, p.type, p.ch, p.num, p.addr || '']; };
   return [...new Set(keys)].filter(k => midiKeyParts(k)).sort((a, b) => {
     const x = at.has(a) ? at.get(a) : Infinity, y = at.has(b) ? at.get(b) : Infinity;
     if (x !== y) return x - y;

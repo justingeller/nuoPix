@@ -34,6 +34,12 @@
   --midi: #ffd23f;
   --midi-ink: #000000;
   --midi-soft: rgba(255, 210, 63, 0.16);
+  --midi0: var(--midi);   /* MIDI's own yellow, kept where --midi is another protocol's (.p-osc, .p-dmx) */
+  --midi0-soft: var(--midi-soft);
+  --osc: #3fd0ff;      /* OSC's controls and wires, as yellow is MIDI's */
+  --osc-soft: rgba(63, 208, 255, 0.16);
+  --dmx: #c08bff;      /* DMX in's */
+  --dmx-soft: rgba(192, 139, 255, 0.16);
   --scrim: rgba(0, 0, 0, 0.66);
   /* the stage (ui-stage.js reads these): the canvas, and its pixels while they are off, and the grey
      ring around every pixel that keeps fixtures easy to find on the black */
@@ -83,6 +89,10 @@
   --midi: #8a6400;
   --midi-ink: #ffffff;
   --midi-soft: rgba(138, 100, 0, 0.14);
+  --osc: #00708f;
+  --osc-soft: rgba(0, 112, 143, 0.12);
+  --dmx: #6b3fb8;
+  --dmx-soft: rgba(107, 63, 184, 0.12);
   --scrim: rgba(20, 20, 20, 0.28);
   /* the canvas stays black (it shows light), around it the stage is white */
   --canvas: #000000;
@@ -1214,6 +1224,8 @@ body.midiwin { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 
 .mwtitle { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; }
 .mwtitle svg { width: 18px; height: 18px; color: var(--midi); }
 .mwhint { flex: 1; min-width: 0; color: var(--text2); font-size: 12.5px; line-height: 1.4; }
+/* at most two lines, so the bar keeps its height whatever the hint says (all of it on pointing at it) */
+.mwhint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mwhint.on { color: var(--midi); }
 .mwhint b { font-family: var(--mono); font-weight: 500; }
 .midipanel { min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; }
@@ -1221,6 +1233,25 @@ body.midiwin { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 
 .midipanel.off { display: grid; place-items: center; }
 .moff { max-width: 480px; display: grid; gap: 12px; justify-items: start; padding: 20px; color: var(--text2); font-size: 14px; line-height: 1.5; }
 .moff p { margin: 0; }
+.mofbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.mhow { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.mat { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.mat input { width: 52px; font-family: var(--mono); font-size: 12px; padding: 2px 4px; }
+.bpick { font-family: var(--mono); font-size: 11.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+/* OSC and DMX in: whatever is theirs takes their colour where MIDI's is yellow */
+.p-midi { --midi: var(--midi0); --midi-soft: var(--midi0-soft); }
+.p-osc { --midi: var(--osc); --midi-soft: var(--osc-soft); }
+.p-dmx { --midi: var(--dmx); --midi-soft: var(--dmx-soft); }
+.cin .row { margin: 4px 0; }
+.cin .note { margin: 6px 0; }
+.cin > .btn { margin-top: 2px; }
+.cswitch { display: inline-flex; align-items: center; gap: 6px; font: 400 12px var(--ui); letter-spacing: 0; text-transform: none; color: var(--muted); cursor: pointer; }
+.mwhead .ctlshow { flex: none; }
+.ctlshow .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--midi); display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.mmon .mrow.p-osc .m, .mmon .mrow.p-dmx .m { color: var(--midi); }
+.oscl { display: grid; gap: 2px; max-height: 50vh; overflow: auto; margin-top: 10px; }
+.oscr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--text2); }
+.oscr code { font: 400 12px var(--mono); color: var(--osc); overflow-wrap: anywhere; user-select: all; }
 .mcol { min-height: 0; overflow: auto; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
 .mcol + .mcol { border-left: 1px solid var(--line); }
 .mcol h3 { margin: 2px 0 4px; font: 600 10.5px/1.2 var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--text2); display: flex; align-items: center; gap: 6px; min-height: 22px; }
@@ -1378,6 +1409,20 @@ body.sceneswin > .dockbody { height: 100%; }
 .vpad .nm { font-family: var(--mono); font-size: 10.5px; color: var(--text); }
 .vpad.down { background: var(--midi); border-color: var(--midi); }
 .vpad.down .nm, .vpad.down .tg { color: var(--midi-ink); }
+.vchead .vcmode { flex: none; }
+.vchead .vcmode .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--midi); display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.vcch { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+.vcch input { width: 52px; }
+.vced { cursor: text; border-bottom: 1px dotted transparent; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vced:hover, .vced:focus-visible { border-bottom-color: var(--muted); outline: none; }
+.vpw { display: grid; gap: 4px; justify-items: center; min-width: 0; }
+.vpw .vpad { width: 100%; }
+.vc .vf .nm.vced, .vpw .nm.vced { font-family: var(--mono); font-size: 10.5px; color: var(--midi); }
+.vpad .nk { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.vpad.down .nk { color: var(--midi-ink); }
+.vcin { width: 100%; min-width: 0; font: 400 11px var(--mono); padding: 2px 4px; }
+.vc.p-osc .vf { width: 96px; }
+
 
 /* ---------- macros (Content tab) ---------- */
 .slider > .mslot { width: 100%; }
@@ -1393,7 +1438,7 @@ body.sceneswin > .dockbody { height: 100%; }
 .note.via { margin: -5px 0 0; font-size: 11px; color: var(--fader); }
 .row.mlinks { margin-top: 4px; }
 /* the macros in the MIDI window, under the controllers */
-.mcol h3.mmhead { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mcol h3.mmhead, .mcol h3.cinhead { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .mmacros { display: grid; gap: 7px; }
 .mmacros .note { margin: 0 0 4px; }
 .cswatch.still { cursor: default; }
