@@ -12,7 +12,7 @@ Free, open-source LED pixel mapping software for LED installations. JGPix is bas
 
 ![The stage with rings, triangles and a diamond matrix turned 45°, one ring selected, the Inspector open](docs/images/feature-map.webp)
 
-**Play content.** 71 built-in effects, Fixture Colors (a colour for each fixture or group, as on a lighting console), your own ISF shaders, images, video, window capture, Syphon (Mac) and Spout (Windows, not yet tried on a real PC), and NDI or OMT streams, in zones with layers and blend modes.
+**Play content.** 72 built-in effects, Fixture Colors (a colour for each fixture or group, as on a lighting console), your own ISF shaders, images, video, window capture, Syphon (Mac) and Spout (Windows, not yet tried on a real PC), and NDI or OMT streams, in zones with layers and blend modes.
 
 **Follow the music.** JGPix listens to a sound input and finds the beat, or you tap it (from MIDI too). Effects pulse, chase and swell with the beat, the bass or the part of the spectrum you choose. The Fixture Chase lights your groups or fixtures one after another on the beat, on its own or as a mask over any content.
 

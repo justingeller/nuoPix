@@ -11,7 +11,7 @@ fails = []
 def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("  " + str(detail)[:400] if detail != "" else ""), flush=True); ok or fails.append(name)
 NEW = ["wash", "cascade", "orbit", "marble", "embers", "nebula", "caustics", "fireflies", "bokeh", "kaleido", "lasers", "tunnel",
-       "chevrons", "lightning", "heartbeat", "ganzfeld", "infinity", "sunhaze", "tubes", "opwave", "constellation", "colorrings"]
+       "chevrons", "lightning", "heartbeat", "ganzfeld", "infinity", "sunhaze", "tubes", "opwave", "constellation", "colorrings", "colorbars"]
 GONE = ["ripples", "chromatic", "datastream", "colorfield"]
 
 bridge = start_bridge(PORT)
@@ -21,7 +21,7 @@ try:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if app_error(m) else None)
     pg.goto(f"http://127.0.0.1:{PORT}/"); pg.wait_for_function("window.olm && olm.bridge.connected"); time.sleep(0.5)
     ev = pg.evaluate
-    check("all 22 are in the library", ev("ids => ids.every(id => BUILTINS.some(b => b.id === id))", NEW) and ev("BUILTINS.length") == 75, ev("BUILTINS.length"))   # (73, Paint and Fixture Colors)
+    check("all 23 are in the library", ev("ids => ids.every(id => BUILTINS.some(b => b.id === id))", NEW) and ev("BUILTINS.length") == 76, ev("BUILTINS.length"))   # (73, Paint, Fixture Colors and Color bars)
 
     # ---------- Radar sweep: the strong line first, its glow fading behind it (a point lights at once, then fades)
     rad = ev("""(() => { const src = srcById('b-sweep'), rt = runtimeOf(src), out = [];
@@ -119,6 +119,21 @@ try:
           [id, {"palette": 1, "count": 2, "colorA": [1, 0, 0, 1], "colorB": [0, 0, 1, 1], "saturation": 1}])
         reds, blues = max(d[i] for i in range(0, len(d), 4)), max(d[i + 2] for i in range(0, len(d), 4))
         check(f"{id} with Color A to B goes between its two colours (red to blue: no green)", greens(d) < 12 and reds > 200 and blues > 200, (greens(d), reds, blues))
+
+    # ---------- Color bars: 1 to 5 colours bar after bar, the background between them, none at full width
+    bars = ev("""() => { const src = srcById('b-colorbars'), rt = runtimeOf(src), c = document.createElement('canvas'); c.width = 200; c.height = 8;
+      const C = { colorA: [1, 0, 0, 1], colorB: [0, 1, 0, 1], colorC: [0, 0, 1, 1], colorD: [1, 1, 0, 1], colorE: [1, 0, 1, 1], background: [0, 1, 1, 1] };
+      const at = P => { isfTime = 1; applyParams(rt, { params: { 'b-colorbars': Object.assign({ speed: 0, softness: 0, width: 0.5, density: 0.4 }, C, P) } }, src); rt.R.draw({ width: 200, height: 8 }); isfTime = null;
+        const g = c.getContext('2d'); g.drawImage(glCanvas, 0, glCanvas.height - 8, 200, 8, 0, 0, 200, 8); const d = g.getImageData(0, 4, 200, 1).data, out = [];
+        for (let i = 0; i < 200; i++) { const k = [0, 1, 2].map(j => d[i * 4 + j] > 127 ? 1 : 0).join(''); if (out[out.length - 1] !== k) out.push(k); } return out; };
+      return [1, 2, 3, 4, 5].map(n => at({ count: n })).concat([at({ count: 5, width: 1 })], [at({ count: 5, width: 1, softness: 1 }).includes('011')]); }""")
+    names = ["100", "010", "001", "110", "101"]
+    def in_turn(seq, n): w = [names.index(k) for k in seq]; return set(w) == set(range(n)) and all((b - a) % n == 1 % n for a, b in zip(w, w[1:]))
+    check("Color bars: 1 to 5 colours in turn, the background between every two bars", all(in_turn([k for k in bars[n - 1] if k != "011"], n) and all((a == "011") != (b == "011") for a, b in zip(bars[n - 1], bars[n - 1][1:])) for n in range(1, 6)), bars[:5])
+    check("at full width the bars touch: no background, soft or not", in_turn(bars[5], 5) and not bars[6], bars[5:])
+    cb = ev("(() => { const ins = controlsOf(srcById('b-colorbars')); return [ins.filter(i => i.TYPE === 'color').map(i => i.LABEL), ins.filter(i => inputShown(i, { params: { 'b-colorbars': { count: 2 } } }, srcById('b-colorbars'))).filter(i => i.TYPE === 'color').map(i => i.LABEL)]; })()")
+    check("its colours and its background; with 2 colours, only those two and the background show", cb == [["Color 1", "Color 2", "Color 3", "Color 4", "Color 5", "Background"], ["Color 1", "Color 2", "Background"]], cb)
+    check("a project from before it gets it", ev("hydrate(Object.assign(JSON.parse(projectText()), { sources: JSON.parse(projectText()).sources.filter(s => s.id !== 'b-colorbars') })).sources.some(s => s.id === 'b-colorbars')"))
 
     # ---------- Rainbow's own colors: 1 to 5, red to violet at first (the rainbow), each with its alpha over the layers below
     rb = ev("(() => { const ins = controlsOf(srcById('b-rainbow')), c = ins.find(i => i.NAME === 'count'); return [c.DEFAULT, c.VALUES, ins.filter(i => i.TYPE === 'color').map(i => i.LABEL)]; })()")
