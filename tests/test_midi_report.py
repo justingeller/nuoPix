@@ -60,7 +60,7 @@ try:
     check("the MIDI button, with the window open: no second window, and the app is asked to bring it to the front (#raise)",
           len(ctx.pages) == pages and W.evaluate("location.hash").startswith("#raise") and W.locator(".mmaps").count() == 1, (len(ctx.pages), W.evaluate("location.hash")))
     main = open(os.path.join(ROOT, "desktop", "main.js")).read()
-    check("the app restores it, also from minimised, and the Window menu has it", "did-navigate-in-page" in main and "isMinimized()) w.restore()" in main and "label: 'MIDI window'" in main)
+    check("the app restores it, also from minimised, and the Window menu has it", "did-navigate-in-page" in main and "isMinimized()) w.restore()" in main and "label: 'Control window'" in main)
 
     # ---------- 2. the list keeps where it was scrolled
     col = W.locator(".mcol.mmaps")
