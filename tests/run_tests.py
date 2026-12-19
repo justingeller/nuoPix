@@ -119,6 +119,7 @@ SUITES = [   # name, function, part of --quick
     ("showtiles", simple("test_showtiles.py", 8286, 200), True),
     ("shots", simple("test_shots.py", 8232, 300), True),
     ("midi", simple("test_midi.py", 8182, 400), True),
+    ("ctlin", simple("test_ctlin.py", 8288, 300), True),
     ("macros", simple("test_macros.py", 8184, 400), True),
     ("links", simple("test_links.py", 8186, 400), True),
     ("bay", simple("test_bay.py", 8188, 400), True),
@@ -169,7 +170,7 @@ if __name__ == "__main__":
     quick = "--quick" in args
     names = [a for a in args if not a.startswith("--")]
     if "--midi" in args:   # a change to MIDI, the macros or the MIDI window only: their suites, and the page's files
-        names = names or ["static", "midi", "macros", "links", "bay", "midirep", "flash"]
+        names = names or ["static", "midi", "ctlin", "macros", "links", "bay", "midirep", "flash"]
     todo = [s for s in SUITES if (s[0] in names if names else (s[2] or not quick))]
     print("Logs in", OUT)
     bad = 0

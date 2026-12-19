@@ -44,7 +44,7 @@ function reloadPage() {
 // or installed, as that would put the original app in JGPix's place. By itself only on the main computer, with
 // Settings → Updates on, when JGPix starts (atStart) and at most once a day while it runs, and never in a browser driven
 // by tests (they check it themselves); with no internet it says nothing. Asked for (Check now), it always answers.
-const UPSTREAM_VERSION = '1.6.7';   // raise it after every merge of a nouPix release (CLAUDE.md, Versions)
+const UPSTREAM_VERSION = '1.7.0';   // raise it after every merge of a nouPix release (CLAUDE.md, Versions)
 const UPDATE_URL = 'https://api.github.com/repos/nouled-studio/nouPix/releases/latest';
 const RELEASE_PAGE = 'https://github.com/nouled-studio/nouPix/releases/';
 const versionParts = v => (String(v || '').match(/\d+/g) || []).slice(0, 3).map(Number);

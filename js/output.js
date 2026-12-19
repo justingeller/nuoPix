@@ -281,7 +281,7 @@ function connectBridge() {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     // started again as the other one (the player, or the editor) on the same address: the page it serves now
     if (m.t === 'hello' && !!m.player !== PLAYER && location.protocol !== 'file:') { reloadPage(); return; }
-    if (m.t === 'hello') { bridge.hello = m; if (usesDdp()) markPatch(); renderSrcList(); showVersion(m.version, m.build); (m.nodes || []).forEach(n => bridge.nodes.set(n.ip + '#' + n.bindIndex, n)); updateBridgeUI(); updateDiscoveryUI(); if (PLAYER) playerHello(); else remoteHello(m.remote); if (m.startupProject) openStartupProject(m.startupProject); }
+    if (m.t === 'hello') { bridge.hello = m; if (usesDdp()) markPatch(); renderSrcList(); showVersion(m.version, m.build); (m.nodes || []).forEach(n => bridge.nodes.set(n.ip + '#' + n.bindIndex, n)); updateBridgeUI(); updateDiscoveryUI(); if (PLAYER) playerHello(); else remoteHello(m.remote); if (m.startupProject) openStartupProject(m.startupProject); if (!PLAYER) ctlInConfigure(); }
     else if (m.t === 'stats') { bridge.stats = m; updateBridgeUI(); }
     else if (m.t === 'node') { bridge.nodes.set(m.node.ip + '#' + m.node.bindIndex, m.node); updateDiscoveryUI(); }
     else if (m.t === 'nodegone') { (m.keys || []).forEach(k => bridge.nodes.delete(k)); updateDiscoveryUI(); }
@@ -294,6 +294,7 @@ function connectBridge() {
     else if (m.t === 'vin') streamMessage(m);
     else if (m.t === 'player') playerMessage(m);
     else if (m.t === 'rec') recMessage(m);
+    else if (m.t === 'osc' || m.t === 'dmxin' || m.t === 'ctlin') ctlInMessage(m);
     else if (m.t === 'takeover' && ui.outputOn) { ui.outputOn = false; keepAwake(false); updateBridgeUI(); toast(`${outName()} was switched on in another JGPix window, so this window stopped sending.`, 'warn'); }
     else remoteHostMessage(m);
   };

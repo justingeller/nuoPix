@@ -119,6 +119,8 @@ const LINE_ICONS = {
 LINE_ICONS.lenfit = '<rect x="1.5" y="5" width="9" height="6"/><path d="M13.5 2.5v11"/><path d="M10.5 8h3"/>';
 // flip: an axis (dashed) with the picture on one side and its mirror, filled, on the other
 LINE_ICONS.flipH = '<path d="M8 1.5v13" stroke-dasharray="1.6 1.4"/><path d="M6 4.5L2 8l4 3.5z"/><path d="M10 4.5L14 8l-4 3.5z" fill="currentColor"/>';
+// a file of MIDI mappings: a sheet with its corner folded and a fader on it (the MIDI window's Mappings)
+LINE_ICONS.mapfile = '<path d="M3 1.5h6.5l3.5 3.5v9.5H3z"/><path d="M9.5 1.5V5H13"/><path d="M6 7.5v5"/><path d="M4.5 9.5h3"/><path d="M10 7.5v5"/><path d="M8.5 11h3"/>';
 LINE_ICONS.flipV = '<path d="M1.5 8h13" stroke-dasharray="1.6 1.4"/><path d="M4.5 6L8 2l3.5 4z"/><path d="M4.5 10L8 14l3.5-4z" fill="currentColor"/>';
 const lineIcon = k => `<svg class="li" viewBox="0 0 16 16" aria-hidden="true">${LINE_ICONS[k] || ''}</svg>`;
 const ICONS = {

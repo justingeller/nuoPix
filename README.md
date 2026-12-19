@@ -1,8 +1,8 @@
-# JGPix 1.6.7
+# JGPix 1.7.0
 
 <img src="icons/noupix-256.png" alt="" width="96" align="right">
 
-Free, open-source LED pixel mapping software for LED installations. JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) 1.6.7 by nouled studio, and adds [Player mode](docs/player.md) for permanent installations, [recording](docs/recording.md) and Syphon and Spout in. It opens and saves the same `.noupix` files. Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
+Free, open-source LED pixel mapping software for LED installations. JGPix is based on [nouPix](https://github.com/nouled-studio/nouPix) 1.7.0 by nouled studio, and adds [Player mode](docs/player.md) for permanent installations, [recording](docs/recording.md) and Syphon and Spout in. It opens and saves the same `.noupix` files. Draw or import your LED fixtures, play effects, shaders, images, video or live streams on them, store looks as scenes and playlists, and send it all out over Art-Net, sACN or DDP.
 
 ![JGPix playing a geometric show: rings, triangles and a diamond matrix in four zones; the fixture list, the stage, the scenes of the X-Fader's two zones side by side with their playlists, the X-Fader under them, and the Content panel](docs/images/app-hero.webp)
 
@@ -22,23 +22,27 @@ Free, open-source LED pixel mapping software for LED installations. JGPix is bas
 
 ![Touch Smoke in white and red: the smoke a finger stirred, curling across the prism and the diamond, with Interact in the effect's Parameters](docs/images/feature-touch.webp)
 
-**Scenes and playlists.** Store looks per zone, with a snapshot of each on its button; the scene playing keeps what you change live. Fade between them, play them in playlists, mix two zones with the X-Fader, their scenes side by side.
+**Scenes and playlists.** Store looks per zone, with a snapshot of each on its button; the scene playing keeps what you change live. Fade between them, play them in playlists, mix two zones with the X-Fader, their scenes side by side. Keep your show's colours in palettes: change one, and every scene using it follows.
 
-![The Scenes panel with the X-Fader on: its two zones side by side, their scenes showing a snapshot of what each plays, a playlist under each, and the X-Fader under them](docs/images/feature-scenes.webp)
+![The Scenes panel: each zone's scenes showing a snapshot of what each plays, then a cue list's and a timeline's tiles in their own rows, each row with its master](docs/images/feature-scenes.webp)
 
-**Cue lists and a timeline (both in beta).** Run a show cue by cue with GO: each cue plays scenes, sets levels and effects' controls over its fade, and can go on by itself. Or lay scenes on a timeline, a track per zone, in time with your music on as many audio tracks as you need, with fades, lanes, loops, markers and keyframes on any control; its tempo is found in the audio. Both can open in a window of their own. Both are betas: they work, and they are still growing.
+**Colour palettes.** Name your show's colours and keep them in palettes, under Presets in the colour picker: pick one and the effect's colour stays linked to it. Change it once, and every layer and scene using it changes with it. Start from a mood or from colour theory round a hue.
 
-![The Timeline: two audio tracks with markers, a track per zone with scene clips showing their snapshots, one clip unfolded with keyframes on its level and two of its controls, the ruler in bars and the playhead in red](docs/images/feature-timeline.webp)
+![The colour picker open over the stage: Color 1 linked to Stage red from the Festival palette, with the Festival, Sunset and Ice palettes under the presets](docs/images/feature-palettes.webp)
+
+**Cue lists and a timeline.** Run a show cue by cue with GO: each cue plays or stops scenes, sets levels and effects' controls over its fade, and can go on by itself. Or lay scenes on a timeline, a track per zone, in time with your music on as many audio tracks as you need, with eased fades, lanes, loops, markers and a track per control with keys; its tempo is found in the audio. Both can open in a window of their own, or sit as tiles in the Scenes panel, next to your scenes.
+
+![The Timeline: the audio with markers, a head per zone over scene clips showing their snapshots with their opacity line and fade ramps, one clip unfolded with a track for its speed and a colour band, the ruler in bars and the playhead in red](docs/images/feature-timeline.webp)
 
 **Send it out.** Art-Net, sACN and DDP together (each controller on its own), each controller patched as the device is set up (universes or pixels per output, or every fixture at its own address), automatic addressing, discovery, 8 or 16-bit and tunable white fixtures, dimming curves, a Channel monitor in its own window and test patterns to check the installation on site.
 
 ![The Patch panel: two controllers, one on Art-Net and one on DDP with its outputs set by pixels, with their fixtures and channels](docs/images/feature-patch.webp)
 
-**Control it live.** MIDI controllers (with Learn, a patch bay and Flash pads; see [MIDI mapping](docs/midi-mapping.md)), phones and tablets on the network, and HTTP triggers for show control software.
+**Control it live.** MIDI controllers, OSC apps (TouchOSC, QLab, Resolume, TouchDesigner…) and lighting desks over DMX in (Art-Net or sACN), all learnt the same way, with a patch bay and Flash pads (see [MIDI, OSC and DMX in](docs/midi-mapping.md)); phones and tablets on the network, and HTTP triggers for show control software.
 
 <table>
 <tr>
-<td width="68%"><img src="docs/images/feature-midi.webp" alt="The MIDI patch bay: controller faders and pads wired to the master, blackout, zone levels, scenes and an effect's control"></td>
+<td width="68%"><img src="docs/images/feature-midi.webp" alt="The Control window's patch bay: OSC addresses and DMX in channels wired to the master, blackout, zone levels, a cue list and a macro"></td>
 <td width="32%"><img src="docs/images/feature-phone.webp" alt="The Remote page on a phone: each zone with its level, its playlist and its scenes"></td>
 </tr>
 </table>
@@ -82,7 +86,7 @@ On Windows or macOS you can also double-click `start-noupix.bat` or `start-noupi
 The PDFs and the pictures come from the original nouPix, so they show its name.
 
 - **[Getting started guide (PDF)](docs/nouPix-getting-started.pdf):** from an empty project to a running show, step by step, with pictures.
-- **[MIDI mapping](docs/midi-mapping.md)** ([PDF](docs/nouPix-midi-mapping.pdf)): learn your controller, macros for all zones or one zone, how each mapping moves, the patch bay.
+- **[MIDI, OSC and DMX in](docs/midi-mapping.md)** ([PDF](docs/JGPix-midi-mapping.pdf)): learn your controller, OSC app or lighting desk, macros for all zones or one zone, how each mapping moves, the patch bay.
 - **[User guide](docs/user-guide.md):** everything JGPix does, in detail.
 - **[Player mode](docs/player.md):** permanent installations that run by themselves, on a date schedule.
 - **[Recording](docs/recording.md):** the output in a file, for Player mode on a small computer for Falcon Player (.fseq) and for Advatek PixLite controllers (.scn).

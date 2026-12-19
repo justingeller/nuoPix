@@ -313,7 +313,7 @@ function setUpMenu() {
     { label: 'Window', submenu: [
       { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' },
       // the MIDI and Scenes windows, from here too: also minimised, or behind the main window
-      { label: 'MIDI window', accelerator: 'CmdOrCtrl+Shift+M', click: () => raisePopup('olm-midi') },
+      { label: 'Control window', accelerator: 'CmdOrCtrl+Shift+M', click: () => raisePopup('olm-midi') },
       { label: 'Scenes window', click: () => raisePopup('olm-scenes') },
       { label: 'Channel monitor', click: () => raisePopup('olm-monitor') },
       { label: 'Main window', click: () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } },
