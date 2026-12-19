@@ -13,7 +13,7 @@ def get(p):
 b = start_bridge(PORT)
 try:
     page = get('/')[2].decode()
-    import re
+    import re, ast
     files = re.findall(r'(?:src|href)="((?:js|css)/[^"]+)"', page)
     check("the page loads its styles (fonts.css, app.css, paint.css, player.css) and 47 scripts", len(files) == 51 and files[:4] == ['css/fonts.css', 'css/app.css', 'css/paint.css', 'css/player.css'], files)
     for f in files:
@@ -42,14 +42,17 @@ finally:
 # what tells of its new versions (a comment here is a line, or the end of one, from // or # on, and /* to */)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # what may name it: the update check, and what is copied from the nouPix app's data folder
-MAY = re.compile(r"JGPix is based on|No newer nouPix|nouPix \$\{latest\} is out|[Nn]ew nouPix version|Support nouPix|\['nouPix', 'openLedMapper'\]")
+MAY = re.compile(r"JGPix is based on|No newer nouPix|nouPix \$\{latest\} is out|[Nn]ew nouPix version|Support nouPix|another JGPix or nouPix|\['nouPix', 'openLedMapper'\]")
 left = []
 names = ['index.html', 'login.html', 'remote.html', 'status.html', 'remote.webmanifest', 'noupix.py', 'player.py', 'desktop/main.js', 'desktop/package.json'] + ['js/' + n for n in sorted(os.listdir(os.path.join(ROOT, 'js'))) if n.endswith('.js')]
 for name in names:
     text = open(os.path.join(ROOT, name), encoding='utf-8').read()
     if name.endswith('.js'): text = re.sub(r'(?:^|(?<=\s))/\*\s.*?\*/', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S | re.M)
+    # (what a Python function says of itself is for who reads the code, as a comment)
+    defs = [n.body[0] for n in ast.walk(ast.parse(text)) if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Module)) and n.body and ast.get_docstring(n)] if name.endswith('.py') else []
+    docs = {k for d in defs for k in range(d.lineno, d.end_lineno + 1)}
     for i, line in enumerate(text.split('\n')):
         line = re.sub(r'(^|\s)(//|#) .*$' if name.endswith(('.js', '.py')) else r'$^', '', line).replace('\\"CREDIT\\":\\"nouPix\\"', '').replace('nouled-studio/nouPix', '')
-        if 'nouPix' in line and not MAY.search(line): left.append((name, i + 1, line.strip()[:80]))
+        if 'nouPix' in line and i + 1 not in docs and not MAY.search(line): left.append((name, i + 1, line.strip()[:80]))
 check("the user reads JGPix everywhere, nouPix only where JGPix is said to be based on it", not left, left)
 print("FAILED:", fails or "none")

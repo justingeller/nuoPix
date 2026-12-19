@@ -4,7 +4,7 @@ JGPix keeps the look and the icon of nouPix, which it is based on. This page is 
 holds for JGPix too, except for the name (section 7) and the wordmark (section 8), which JGPix doesn't use.
 
 The look of the interface, the login page and the phone remote, and the logo. It began as the restyle brief of the
-nouPix brand kit; this is what the app does (checked against 1.6.7), with the choices made while mocking it up. `css/app.css` and
+nouPix brand kit; this is what the app does (checked against 1.7.0), with the choices made while mocking it up. `css/app.css` and
 `css/remote.css` are the source of truth for the values; this page says what they mean.
 
 The same rules with pictures, for designers, video and web (logo use, colour, type, icons, controls, writing), are in the

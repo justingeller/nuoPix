@@ -110,7 +110,7 @@ function playlistTick() {
     if (!pl || !pl.steps.length) { stopPlaylist(z); continue; }
     if (p.i < 0) { playStep(z, 0); continue; }   // set to play when the project opened
     if (p.i >= pl.steps.length) { playStep(z, pl.steps.length - 1); continue; }
-    if (!p.on || clockT - p.start < pl.steps[p.i].time) continue;
+    if (!p.on || clockT - p.start < pl.steps[p.i].time - 1e-6) continue;   // (frames' lengths added up fall a hair short)
     if (p.i + 1 < pl.steps.length) { playStep(z, p.i + 1); continue; }
     const nx = pl.end !== 'loop' && pl.end !== 'stop' && playlistOf(z, pl.end);
     if (pl.end === 'loop') playStep(z, 0);

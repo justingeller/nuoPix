@@ -606,7 +606,7 @@ For an installation that runs unattended by a date schedule, with no editor, see
 
 ## Recording
 
-**Rec** in the top bar records the output into a file: live, one video from start to end, or a scene rendered at a length you give. Recordings play in Player mode, and export as `.fseq` for Falcon Player or `.scn` for a PixLite. See [Recording](recording.md).
+**Rec** in the top bar records the output into a file: live, one video from start to end, or a scene rendered, at a length you give or as a perfect loop: it ends where the look comes back to its first frame. Recordings play in Player mode, and export as `.fseq` for Falcon Player or `.scn` for a PixLite. See [Recording](recording.md).
 
 ## Examples
 

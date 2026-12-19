@@ -3,7 +3,7 @@
 // (what to record, its name, frame rate and folder, how big it gets, and the recordings already there: export as
 // Falcon Player's .fseq, download, delete), opened from the top bar, the Project menu, a scene's and a video's menu.
 
-const recForm = { kind: 'video', name: '', video: '', look: '', seconds: 30, blend: 2, fps: 40, dir: null };
+const recForm = { kind: 'video', name: '', video: '', look: '', seconds: 30, blend: 2, loop: 'find', min: 10, max: 120, fps: 40, dir: null };
 const recTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let recWindow = null;   // { redraw, list } while it is open
 
@@ -13,11 +13,12 @@ function updateRecUI() {
   b.hidden = REMOTE_CLIENT || PLAYER;
   b.classList.toggle('on', recOn());
   const t = rec.frames / (rec.fps || 1), n = rec.total ? `${recTime(t)} of ${recTime(rec.total / (rec.fps || 1))}` : recTime(t);
-  b.querySelector('span').textContent = !recOn() ? 'Rec' : rec.stopping ? 'Saving…' : rec.sent ? `${n} · Stop` : 'Getting ready…';
+  b.querySelector('span').textContent = !recOn() ? 'Rec' : rec.stopping ? 'Saving…' : rec.finding >= 0 ? `Finding the loop… ${recTime(rec.finding)} · Stop` : rec.sent ? `${n} · Stop` : 'Getting ready…';
   b.setAttribute('aria-label', recOn() ? 'Stop recording' : 'Record');
 }
 function recDone(m) {
-  toast(`Recorded ${m.file}: ${recTime(m.seconds)}, ${fmtBytes(m.bytes)}.${m.note ? ' ' + m.note : ''}`, m.note ? 'warn' : '');
+  toast(`Recorded ${m.file}: ${recTime(m.seconds)}, ${fmtBytes(m.bytes)}.${m.note ? ' ' + m.note : ''}${rec.said ? ' ' + rec.said : ''}`, m.note ? 'warn' : '');
+  rec.said = '';
   if (recWindow) recWindow.list();
 }
 async function recAsk(path, body) {
@@ -58,7 +59,7 @@ function recordDialog(given = {}) {
 
   const close = () => { D.removeEventListener('keydown', key, true); bg.remove(); recWindow = null; };
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  const seconds = () => (o.kind === 'video' ? videoSeconds(srcById(o.video) || {}) : o.kind === 'render' ? o.seconds : 0);
+  const seconds = () => (o.kind === 'video' ? videoSeconds(srcById(o.video) || {}) : o.kind === 'render' && o.loop !== 'find' ? o.seconds : 0);
   const name = () => (own.name || suggested()).trim() || 'Recording';
 
   const draw = () => {
@@ -74,13 +75,19 @@ function recordDialog(given = {}) {
     } else if (o.kind === 'live') {
       parts.push(h('p', { class: 'note' }, 'Records what goes out, whatever you do meanwhile, until you press Stop in the top bar.'));
     } else {
-      parts.push(h('p', { class: 'note' }, 'Draws every frame in its own time, so nothing is dropped on a slow computer, and it loops cleanly. The lights hold still until it is done.'));
+      parts.push(h('p', { class: 'note' }, 'Draws every frame in its own time, so nothing is dropped on a slow computer. The lights hold still until it is done.'));
       if (looks.length) {
         const len = h('input', { type: 'number', min: 1, max: 3600, step: 'any', value: +o.seconds.toFixed(2), 'aria-label': 'Length in seconds', oninput: e => { o.seconds = clamp(numOr(parseFloat(e.currentTarget.value), 30), 0.1, 3600); tell(); } });
         const v = recLookSeconds(o.look);
+        const secs = (k, label, min, max) => h('input', { type: 'number', min, max, step: 'any', value: o[k], 'aria-label': label, oninput: e => { o[k] = clamp(numOr(parseFloat(e.currentTarget.value), recForm[k]), min, max); tell(); } }), unit = () => h('span', { class: 'unit' }, 's');
         parts.push(field('Scene', selectEl(looks.map(n => [n, n]), o.look, n => { o.look = n; draw(); }, { aria: 'Scene' })),
-          field('Length', len, h('span', { class: 'unit' }, 's'), v ? h('button', { class: 'btn sm', type: 'button', onclick: () => { o.seconds = v; o.blend = 0; draw(); } }, 'As its video') : null),
-          tipRow(field('Loop blend', h('input', { type: 'number', min: 0, max: 30, step: 0.5, value: o.blend, 'aria-label': 'Loop blend in seconds', oninput: e => { o.blend = clamp(numOr(parseFloat(e.currentTarget.value), 0), 0, 30); } }), h('span', { class: 'unit' }, 's')),
+          field('Loop', seg([['find', 'Find the perfect loop'], ['set', 'Set the length']], o.loop, k => { o.loop = k; draw(); })));
+        if (o.loop === 'find') parts.push(
+          tipRow(field('At least', secs('min', 'At least, in seconds', 0.5, 3600), unit()), 'The shortest the recording may be. From there on, it ends where the look comes back to its first frame.'),
+          tipRow(field('Look up to', secs('max', 'Look up to, in seconds', 1, 3600), unit()), 'How far to look. A look that never comes back by then gets the closest place, with its end faded into its start.'));
+        else parts.push(
+          field('Length', len, unit(), v ? h('button', { class: 'btn sm', type: 'button', onclick: () => { o.seconds = v; o.blend = 0; draw(); } }, 'As its video') : null),
+          tipRow(field('Loop blend', h('input', { type: 'number', min: 0, max: 30, step: 0.5, value: o.blend, 'aria-label': 'Loop blend in seconds', oninput: e => { o.blend = clamp(numOr(parseFloat(e.currentTarget.value), 0), 0, 30); } }), unit()),
             'Its last seconds fade into its first ones, so it loops without a jump. 0 for a look that already loops.'));
         const only = recLiveOnly(o.look);
         if (only.length) says.push(`${only.join(', ')} ${only.length === 1 ? 'follows' : 'follow'} something live (music, a camera, a stream or touch). Record this one live instead.`);
@@ -106,6 +113,7 @@ function recordDialog(given = {}) {
     if (!el) return;
     const size = mapNow.size, s = seconds(), t = [];
     if (size) t.push(`${mapNow.unis.length} universe${mapNow.unis.length === 1 ? '' : 's'}${s ? `, ${recTime(s)}` : ''}: at most ${fmtBytes(size * o.fps * (s || 60))}${s ? '' : ' a minute'}, usually much less.`);
+    if (o.kind === 'render' && o.loop === 'find') t.push('It draws the scene once to find the loop, then once more to record it.');
     if (o.kind === 'live') t.push('It ends by itself after an hour.');
     if (project.settings.master < 1) t.push(`Master is at ${pct(project.settings.master)}, and the recording keeps that.`);
     if (files.some(f => f.file.toLowerCase() === (name().replace(/[\\/:*?"<>|]/g, '-') + '.npxrec').toLowerCase())) t.push('It replaces the recording with that name.');
@@ -195,7 +203,7 @@ function recordDialog(given = {}) {
     close();
     if (o.kind === 'video') await recordVideo(srcById(o.video), all);
     else if (o.kind === 'live') recordLive(all);
-    else await recordRender(o.look, Object.assign(all, { seconds: o.seconds, blend: o.blend }));
+    else await recordRender(o.look, Object.assign(all, o.loop === 'find' ? { find: { min: o.min, max: Math.max(o.min, o.max) } } : { seconds: o.seconds, blend: o.blend }));
   };
   const D = uiDocNow();
   const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(); } },

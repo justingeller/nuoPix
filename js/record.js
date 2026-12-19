@@ -4,11 +4,12 @@
 //   live     what plays, from Start to Stop
 //   video    one video from its first frame to its last: it plays, is recorded, and the recording ends with it
 //   render   a look at a fixed frame rate and length, each frame drawn in its own time, however slow the computer,
-//            its end blended into its start so it loops without a jump
+//            its end blended into its start so it loops without a jump, or, for a perfect loop, first drawn without
+//            recording until it comes back to its first frames (loopFinder), then recorded for exactly that long
 // What the window shows of it is in ui-record.js. One recording at a time (the bridge's rule too).
 
 const REC_RATES = [20, 25, 40, 50];   // whole milliseconds a frame, which .fseq needs
-const rec = { mode: '', name: '', fps: 0, frames: 0, bytes: 0, total: 0, offline: false, stopping: false, sent: false, back: null, video: null, trig: false, turn: null };
+const rec = { mode: '', name: '', fps: 0, frames: 0, bytes: 0, total: 0, offline: false, stopping: false, sent: false, back: null, video: null, trig: false, turn: null, finding: -1, said: '' };
 const recOn = () => !!rec.mode;
 const TRIG_LOW = 700;   // milliseconds the trigger is 0 before it goes on
 
@@ -68,7 +69,7 @@ function recRefused() {
 }
 function recStart(mode, o) {
   const m = recMap();
-  Object.assign(rec, { mode, name: o.name, fps: o.fps, frames: 0, bytes: 0, total: o.frames || 0, offline: mode === 'render', stopping: false });
+  Object.assign(rec, { mode, name: o.name, fps: o.fps, frames: 0, bytes: 0, total: o.frames || 0, offline: mode === 'render', stopping: false, finding: -1 });
   rec.sent = true;
   bridgeSend({ t: 'rec', op: 'start', dir: o.dir || '', mode: mode === 'render' ? 'each' : 'timed', frames: o.frames || 0,
     header: { name: o.name, fps: o.fps, show: project.name, controllers: m.controllers, fixtures: m.fixtures, outputs: m.outputs, patch: m.patch, priority: project.settings.sacnPriority } });
@@ -89,7 +90,7 @@ function recEnded() {
   if (!recOn()) return;
   trigOff();
   const back = rec.back, live = !rec.offline;
-  Object.assign(rec, { mode: '', fps: 0, offline: false, stopping: false, sent: false, back: null, video: null });
+  Object.assign(rec, { mode: '', fps: 0, offline: false, stopping: false, sent: false, back: null, video: null, finding: -1 });
   if (live) startClock();
   if (back) { try { back(); } catch (e) { report('after recording', e); } }
   updateRecUI();
@@ -255,15 +256,82 @@ function recLookSeconds(name) {
   for (const z of project.zones) { const { sc } = presetIn(z, name); for (const L of sc ? sc.layers : []) { const s = srcById(L.src); if (L.on && s && s.kind === 'video') t = Math.max(t, videoSeconds(s)); } }
   return t;
 }
+/* ---------- the perfect loop ---------- */
+// Where a look comes back to its start. Given its frames in turn (every pixel's colours, 0 to 255), it answers once the
+// frames from some frame on go as the first ones did: { n: how many frames the loop has, shift: the part of a frame
+// its real length differs by (-0.5 to 0.5), perfect }. One frame alike isn't enough (a pulse shows every colour on its
+// way up and again on its way down), so `span` frames in a row are compared, each colour having to be where the first
+// ones were at that moment, give or take a frame and a little rounding. Nothing before `min`; past `max` the closest
+// it came, not perfect, or, when nothing ever moved, min and `still`. No browser in it.
+const LOOP_NEAR = 3;   // of 255: rounding, never seen
+function loopFinder(min, max, span) {
+  const first = [], dd = new Float64Array(max + 2), dv = new Float64Array(max + 2), off = new Uint32Array(max + 2), vv = [];
+  let count = 0, left = false, leaving = false, run = null, since = 0, best = null;
+  const compare = (F, k, N) => {
+    const P = first[k - 1], A = first[k], B = first[k + 1];
+    let d2 = 0, dw = 0, out = 0;
+    for (let j = 0; j < F.length; j++) {
+      const p = P[j], a = A[j], b = B[j], x = F[j], d = x - a;
+      d2 += d * d; dw += d * (b - p) / 2;
+      if (x < Math.min(p, a, b) - LOOP_NEAR || x > Math.max(p, a, b) + LOOP_NEAR) out++;
+    }
+    dd[N] += d2; dv[N] += dw; off[N] += out;
+  };
+  const judge = N => {   // every frame of the span is compared
+    if (off[N]) left = true;
+    if (N < min) return null;
+    const alike = left && !off[N];
+    if (off[N] && best && dd[N] > best.worst) return run;   // given up on early (below)
+    const V = vv.reduce((a, b) => a + b, 0), shift = V ? clamp(-dv[N] / V, -0.5, 0.5) : 0, rest = dd[N] + 2 * shift * dv[N] + shift * shift * V;
+    if (left && (!best || rest < best.rest)) best = { n: N, shift: 0, rest, worst: dd[N] };
+    if (!alike) { leaving = false; return run; }
+    // still leaving a match that came before min: the next one counts
+    if (N === min && min > 1 && !off[N - 1] && dd[N - 1] < dd[N]) leaving = true;
+    if (leaving) return null;
+    if (!run || rest < run.rest) { run = { n: N, shift, rest }; since = 0; return null; }
+    return ++since >= span / 8 ? run : null;
+  };
+  return {
+    add(frame) {
+      const i = count++;
+      if (i < span) {
+        first.push(frame.slice());
+        if (i >= 2) { let v = 0; for (let j = 0; j < frame.length; j++) { const w = (frame[j] - first[i - 2][j]) / 2; v += w * w; } vv.push(v); }
+      }
+      for (let k = 1; k <= Math.min(span - 2, i - 1); k++) {
+        const N = i - k;
+        if (N > max || (off[N] && (N < min || (best && dd[N] > best.worst)))) continue;   // it can't be the one
+        compare(frame, k, N);
+      }
+      const N = i - span + 2, got = N >= 1 && N <= max ? judge(N) : null;
+      if (got) return { n: got.n, shift: got.shift, perfect: true };
+      if (N < max) return null;
+      if (run) return { n: run.n, shift: run.shift, perfect: true };
+      return left && best ? { n: best.n, shift: 0, perfect: false } : { n: min, shift: 0, perfect: true, still: true };
+    },
+  };
+}
+const LOOP_SPAN = 2, LOOP_BLEND = 1;   // seconds: how much of the start it has to repeat; the blend of one that never does
+// What a look shows needs before its frames repeat: a playlist's first step starts with no fade, and fades in the next
+// time round; a shader that draws over its own last frame starts from nothing.
+function recLead() {
+  let t = 0;
+  for (const z of project.zones) {
+    const pl = z._play && playlistOf(z, z._play.list);
+    for (const st of pl ? pl.steps : []) t = Math.max(t, stepFade(z, pl, st).v);
+    for (const L of z.layers) { const src = L.on && srcById(L.src), H = src && src.kind === 'isf' && headerOf(src); if (H && (H.PASSES || []).some(p => p.PERSISTENT)) t = Math.max(t, 2); }
+  }
+  return t;
+}
+
 const recBreath = (() => { const c = new MessageChannel(); let go = null; c.port1.onmessage = () => { const f = go; go = null; if (f) f(); }; return () => new Promise(r => { go = r; c.port2.postMessage(0); }); })();
+// o: { name, fps, dir } and either seconds and blend, or find: { min, max }, seconds too
 async function recordRender(look, o) {
-  const N = Math.max(2, Math.round(o.seconds * o.fps)), X = Math.min(Math.round((o.blend || 0) * o.fps), N >> 1), dt = 1 / o.fps;
-  // the zones as they are, given back after it; the clock only goes forward, so what ran on it is moved along
-  const was = project.zones.map(z => ({ z, layers: z.layers, scene: z.scene, play: z._play, fade: z._fade })), t0 = clockT, plays = tl.playing;
+  // the zones as they are, given back after it; what ran on the clock meanwhile is moved along
+  const was = project.zones.map(z => ({ z, layers: z.layers, scene: z.scene, play: z._play, fade: z._fade })), t0 = clockT, plays = tl.playing, me = {};
+  const clocks = [...speedClocks].map(([k, c]) => [k, { tau: c.tau, t: c.t }]), vids = new Map();
   if (plays) tlPause();
-  const ready = new Promise(r => { rec.ready = r; });
-  recStart('render', Object.assign({}, o, { frames: N }));
-  const vids = new Map();
+  rec.turn = me; rec.said = '';
   rec.back = () => {
     const on = clockT - t0;
     for (const w of was) if (project.zones.includes(w.z)) { if (w.play) w.play.start += on; if (w.fade) w.fade.start += on; Object.assign(w.z, { layers: w.layers, scene: w.scene, _play: w.play, _fade: w.fade }); }
@@ -272,16 +340,17 @@ async function recordRender(look, o) {
     lastTick = performance.now();
     syncMedia(); refreshScenes();
   };
-  const went = await ready;
-  rec.ready = null;
-  if (!went) return;
-  let ended = false;
-  try {
+  const going = () => rec.turn === me && rec.offline && !rec.stopping && bridge.connected;
+  // The look from its start: the same every time, as the clocks begin where they did, so what is found in one go is
+  // there in the next. each(i) gets every frame once its colours are in f._col, until it returns true.
+  const draw = async (dt, each) => {
+    clockT = t0; speedClocks.clear(); for (const [k, c] of clocks) speedClocks.set(k, { tau: c.tau, t: c.t });
+    for (const v of vids.values()) v.from = null;
     playPreset(look);
     for (const z of project.zones) z._fade = null;
-    const first = [];
+    const lead = o.find ? Math.ceil(recLead() / dt) : 0;
     let breath = performance.now();
-    for (let i = 0; i < N + X && rec.offline && !rec.stopping; i++) {
+    for (let i = 0; going(); i++) {
       clockDT = dt; clockT += dt; frameIndex++;
       playlistTick();
       // each video stands at this frame's moment, looping within its length
@@ -290,13 +359,54 @@ async function recordRender(look, o) {
       for (const id of used) {
         const src = srcById(id), el = mediaEls.get(id);
         if (!src || src.kind !== 'video' || !(el instanceof HTMLVideoElement)) continue;
-        if (!vids.has(el)) { vids.set(el, { src, held: el._held, from: i }); el._held = true; el._done = false; el.loop = false; el.pause(); }
-        const [a, b] = videoSpan(src, el), len = b - a, t = (i - vids.get(el).from) * dt * (src.rate || 1), to = a + (src.loop === false ? Math.min(t, len - 0.001) : t % len);
+        if (!vids.has(el)) { vids.set(el, { src, held: el._held, from: null }); el._held = true; el._done = false; el.loop = false; el.pause(); }
+        const v = vids.get(el); v.from = v.from ?? i;
+        const [a, b] = videoSpan(src, el), len = b - a, t = (i - v.from) * dt * (src.rate || 1), to = a + (src.loop === false ? Math.min(t, len - 0.001) : t % len);
         if (Math.abs(el.currentTime - to) > 1e-4) seeks.push(seekTo(el, to));
       }
       if (seeks.length) await Promise.all(seeks);
       renderContent();
       sampleMix();   // the colours read now are the frame before's (mixer.sample): read again, they are this one's
+      if (i >= lead && each(i - lead)) return true;
+      while (bridge.connected && bridge.ws.bufferedAmount > 4e6) await new Promise(r => setTimeout(r, 5));
+      if (performance.now() - breath > 30) { await recBreath(); breath = performance.now(); }
+    }
+    return false;
+  };
+  let ended = false;
+  try {
+    let N = Math.max(2, Math.round((o.seconds || 0) * o.fps)), X = Math.min(Math.round((o.blend || 0) * o.fps), N >> 1), dt = 1 / o.fps;
+    if (o.find) {
+      Object.assign(rec, { mode: 'render', name: o.name, fps: o.fps, frames: 0, bytes: 0, total: 0, offline: true, stopping: false, sent: false, finding: 0 });
+      updateRecUI();
+      if (geomDirty) rebuildGeometry();
+      ensurePatch();
+      const min = Math.max(2, Math.ceil(o.find.min * o.fps - 1e-6)), max = Math.max(min, Math.round(o.find.max * o.fps));
+      const finder = loopFinder(min, max, Math.round(LOOP_SPAN * o.fps)), all = new Uint8ClampedArray(project.fixtures.reduce((n, f) => n + f._col.length, 0));
+      let found = null;
+      await draw(dt, i => {
+        let at = 0;
+        for (const f of project.fixtures) { all.set(f._col, at); at += f._col.length; }
+        found = finder.add(all);
+        if (Math.floor(i / o.fps) !== rec.finding) { rec.finding = Math.floor(i / o.fps); updateRecUI(); }
+        return !!found;
+      });
+      if (!found) { if (rec.turn === me && recOn()) recEnded(); return; }
+      N = found.n; X = found.perfect ? 0 : Math.min(Math.round(LOOP_BLEND * o.fps), N >> 1);
+      // A loop is rarely a whole number of frames. Run that bit faster or slower (under half a frame in all), it is.
+      // (Not with a playlist: its steps end on whole frames as it is.)
+      if (Math.abs(found.shift) > 0.01 && !project.zones.some(z => z._play)) dt *= (N + found.shift) / N;
+      const long = `${+(N / o.fps).toFixed(2)} s`;
+      rec.said = found.still ? 'Nothing in it moved, so any length loops.' : found.perfect ? `A perfect loop: it comes back to its first frame after ${long}.`
+        : `It never came back to its start exactly within ${recTime(o.find.max)}. This is the closest, ${long}, with its end faded into its start.`;
+    }
+    const ready = new Promise(r => { rec.ready = r; });
+    recStart('render', Object.assign({}, o, { frames: N }));
+    const went = await ready;
+    rec.ready = null;
+    if (!went) return;
+    const first = [];
+    ended = await draw(dt, i => {
       // The loop: the first X frames are kept back, and at the end the ones after the last blend into them. It starts
       // at frame X, so its last frame leads straight into its first.
       if (i < X) first.push(project.fixtures.map(f => f._col.slice()));
@@ -305,13 +415,11 @@ async function recordRender(look, o) {
         buildOutput();
         recFrame();
       }
-      while (bridge.connected && bridge.ws.bufferedAmount > 4e6) await new Promise(r => setTimeout(r, 5));
-      if (!bridge.connected) break;
-      if (performance.now() - breath > 30) { await recBreath(); breath = performance.now(); }
-    }
-    ended = rec.offline && !rec.stopping && bridge.connected;
+      return i === N + X - 1;
+    });
   } catch (e) { report('rendering', e); }
-  if (ended) recStop(true, true); else if (recOn() && !rec.stopping) recStop(false);
+  if (rec.turn !== me || !recOn()) return;
+  if (!rec.sent) recEnded(); else if (ended) recStop(true, true); else if (!rec.stopping) recStop(false);
 }
 
 /* ---------- looking at one ---------- */

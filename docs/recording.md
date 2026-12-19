@@ -12,7 +12,13 @@ Press **Rec** in the top bar, or choose **Project → Record…**. While one is 
 
 **Live.** Records what goes out, whatever you do meanwhile, until you press Stop. It ends by itself after an hour. Use this for anything that follows music, a camera, a stream or a finger.
 
-**Render.** Draws a scene frame by frame, each in its own time, at the length you give. Nothing is dropped, even on a slow computer. **Loop blend** fades the last seconds into the first, so it loops without a jump. Use 0 for a look that already loops, or a whole video. The lights hold still until it is done.
+**Render.** Draws a scene frame by frame, each in its own time. Nothing is dropped, even on a slow computer. The lights hold still until it is done. How it loops:
+
+- **Find the perfect loop.** Give the shortest time you want (**At least**, 10 seconds at first). JGPix draws the scene until it comes back to its first frame after that time, then records exactly that much, so the end runs straight into the start. It compares two seconds of frames, not one: a pulse shows the same brightness on its way up and on its way down. When the pattern's length falls between two frames, it plays very slightly faster or slower so that it fits.
+- Many effects never repeat exactly: noise, clouds, fire, rain, twinkles. After **Look up to** (120 seconds at first) JGPix takes the place that came closest and fades the last second into the first. The message at the end says which of the two you got. Looking can take a minute; **Stop** in the top bar ends it.
+- **Set the length.** Exactly the length you give. **Loop blend** fades the last seconds into the first. Use 0 for a look that already loops, or a whole video.
+
+Only Render finds the loop. What is recorded live has the small irregularities of real time, so no two rounds are quite alike. To get a perfect loop, store the look as a scene and render that.
 
 The frame rate is 20, 25, 40 (the usual) or 50 a second. The master's level is part of the recording, and so are dimmers, gamma and white.
 
